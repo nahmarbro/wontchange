@@ -1,0 +1,117 @@
+import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tanstack/react-router";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import type { CSSProperties } from "react";
+import { profileQuery } from "@/lib/profiles";
+import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
+import { reportContent } from "@/lib/posts.functions";
+import { useUser } from "@/lib/session";
+import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
+import { MusicBar, PostCard } from "@/components/PostCard";
+import { StoriesBar } from "@/components/StoriesBar";
+
+export const Route = createFileRoute("/u/$username")({
+  loader: async ({ context, params }) => {
+    const u = params.username.toLowerCase();
+    const p = await context.queryClient.ensureQueryData(profileQuery(u));
+    if (!p) throw notFound();
+    await Promise.all([
+      context.queryClient.ensureQueryData(feedQuery({ username: u })),
+      context.queryClient.ensureQueryData(storiesQuery(u)),
+      context.queryClient.ensureQueryData(profileExtrasQuery(u)),
+    ]);
+    return { name: p.display_name || p.username, bio: p.bio };
+  },
+  head: ({ loaderData, params }) => {
+    const title = loaderData ? `${loaderData.name} (@${params.username}) — WONTCHANGE` : "Profile — WONTCHANGE";
+    const desc = loaderData?.bio || "A member of WONTCHANGE.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: desc },
+        { property: "og:title", content: title },
+        { property: "og:description", content: desc },
+        { property: "og:type", content: "profile" },
+        { name: "twitter:card", content: "summary" },
+        ...(loaderData ? [] : [{ name: "robots", content: "noindex" }]),
+      ],
+    };
+  },
+  component: ProfilePage,
+  notFoundComponent: () => (
+    <main className="mx-auto max-w-6xl px-5 py-20 text-center sm:px-12">
+      <h1 className="font-display text-4xl font-extrabold">NO ONE HERE.</h1>
+      <Link to="/people" className="mt-6 inline-block text-xs tracking-wider underline">SEE ALL MEMBERS</Link>
+    </main>
+  ),
+  errorComponent: ({ error }: ErrorComponentProps) => (
+    <main className="mx-auto max-w-6xl px-5 py-20 text-center text-sm text-muted-foreground">{error instanceof Error ? error.message : "Something went wrong."}</main>
+  ),
+});
+
+function ProfilePage() {
+  const { username } = Route.useParams();
+  const u = username.toLowerCase();
+  const { user } = useUser();
+  const { data: p } = useSuspenseQuery(profileQuery(u));
+  const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
+  const { data: stories } = useSuspenseQuery(storiesQuery(u));
+  const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
+  const report = useServerFn(reportContent);
+  const send = useMutation({
+    mutationFn: (reason: string) => report({ data: { profileId: p?.id ?? "", reason } }),
+    onSuccess: () => toast.success("Thanks. A moderator will review this profile."),
+  });
+  if (!p) return null;
+  const name = p.display_name || p.username;
+
+  // The member's own colors, applied only inside their profile.
+  const theme = {
+    "--background": p.theme_bg,
+    "--foreground": p.theme_fg,
+    "--card": p.theme_card,
+    "--card-foreground": p.theme_fg,
+    "--verified": p.theme_accent,
+    "--primary": p.theme_accent,
+    "--primary-foreground": p.theme_bg,
+    "--muted-foreground": `color-mix(in oklab, ${p.theme_fg} 65%, transparent)`,
+    "--border": `color-mix(in oklab, ${p.theme_fg} 18%, transparent)`,
+    backgroundImage: extras?.background_url ? `linear-gradient(color-mix(in oklab, ${p.theme_bg} 55%, transparent), ${p.theme_bg}), url("${extras.background_url}")` : undefined,
+  } as CSSProperties;
+
+  if (extras?.suspended)
+    return <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">This profile is paused while our safety team reviews it.</main>;
+
+  return (
+    <div style={theme} className="bg-background bg-cover bg-fixed bg-center text-foreground">
+      <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
+        <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+          <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
+          <div className="min-w-0 max-w-full sm:flex-1">
+            <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+              <span className="truncate">{name}</span>
+              {p.verified && <VerifiedBadge className="size-7 sm:size-8" />}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
+            {p.verified && <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>}
+          </div>
+        </div>
+        {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
+        {extras?.music_url && <div className="max-w-md"><MusicBar url={extras.music_url} title={extras.music_title} /></div>}
+        <StoriesBar stories={stories} />
+        <h2 className="mt-12 font-display text-lg font-bold tracking-wider">POSTS · {posts.length}</h2>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {posts.map((post, i) => <PostCard key={post.id} post={post} eager={i < 3} />)}
+        </div>
+        {posts.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>}
+        <div className="mt-12 flex items-center justify-between text-[11px] tracking-[0.2em] text-muted-foreground">
+          <span>MEMBER SINCE {new Date(p.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase()}</span>
+          {user && user.id !== p.id && (
+            <button onClick={() => { const r = prompt("Why are you reporting this profile?"); if (r?.trim()) send.mutate(r.trim()); }} className="underline">REPORT PROFILE</button>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

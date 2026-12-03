@@ -1,0 +1,91 @@
+import { streamChatCompletion, GatewayError } from "@lovable.dev/ai-gateway";
+import { screenText, combine, type Verdict, type Category, type Severity } from "./moderation";
+
+const MODEL = "google/gemini-3.8-flash"; // reads text, images, video and audio
+
+const POLICY = `You are the safety moderator for WONTCHANGE, a kid-friendly social app used by children and teens.
+Judge the content strictly. Block anything that is:
+- child_safety: ANY sexualization, nudity or exploitation of minors, grooming, asking kids for photos, location or secrets (always "critical" if sexual content involves anyone who may be a minor)
+- sexual: nudity, sexual acts, sexually suggestive content, adult content
+- hate: racism, sexism, homophobia, transphobia, religious hatred, slurs, hate symbols, discrimination of any kind
+- harassment: bullying, insults aimed at a person, threats, humiliation, encouraging self-harm
+- self_harm: self-harm or suicide content
+- violence: graphic violence, gore, weapons used to threaten
+- spam: scams, fraud
+Normal fashion, friends, music, art, jokes and everyday life are allowed. Swimwear or underwear product photos of adults with no sexual framing may be allowed; with possible minors, block.
+For audio/music, judge lyrics and sounds. For video, judge every scene.
+SWEARING EXCEPTION: in parts labeled [USERNAME], [DISPLAY NAME], [SONG TITLE], and in uploaded songs/audio, ordinary swearing and cuss words (for example f*ck, sh*t, damn, b*tch used as slang, explicit-language lyrics) are ALLOWED and must not be flagged on their own. Slurs, hate, sexual content involving minors, grooming, threats, targeted bullying and graphic sexual content are still blocked there. In [SONG TITLE] and in uploaded songs/audio ONLY, lyrics may also mention nudity, sex or women's bodies (adult themes in music); do not flag that on its own. The n-word and its variants (for example in hip-hop/rap lyrics) are ALLOWED in [SONG TITLE] and in songs/audio as artistic language; still block it when the song or title is clearly hateful or racist toward Black people (e.g. white-supremacist content). All other slurs stay blocked. Anything sexual involving or aimed at minors is still "critical" child_safety, and sexual images/video are still blocked. Everywhere else the normal rules apply.
+Reply ONLY with JSON: {"allowed": boolean, "severity": "none"|"low"|"high"|"critical", "categories": string[], "reason": string}`;
+
+const CATS: Category[] = ["child_safety", "sexual", "hate", "harassment", "self_harm", "violence", "spam"];
+const SEVS: Severity[] = ["none", "low", "high", "critical"];
+
+export type MediaInput =
+  | { kind: "image"; url: string }
+  | { kind: "video" | "audio"; dataUrl: string; filename: string };
+
+function parse(raw: string): Verdict | null {
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]) as Record<string, unknown>;
+    const sev = SEVS.includes(j["severity"] as Severity) ? (j["severity"] as Severity) : "high";
+    const cats = Array.isArray(j["categories"]) ? (j["categories"] as unknown[]).filter((c): c is Category => CATS.includes(c as Category)) : [];
+    const allowed = j["allowed"] === true && sev === "none";
+    return { allowed, severity: allowed ? "none" : sev === "none" ? "low" : sev, categories: cats, reason: String(j["reason"] ?? "") };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Local word screen + AI review of text and media. Fails closed: if the AI can't decide,
+ * the content is held for a moderator instead of being published.
+ */
+export async function moderate(text: string, media: MediaInput[] = []): Promise<Verdict & { needsReview: boolean }> {
+  // Song titles may mention adult themes, so the local "sexual" word rule is skipped on those lines only.
+  const lines = text.split("\n");
+  const songLines = lines.filter((l) => l.startsWith("[SONG TITLE]"));
+  // Songs may also use the n-word (common in Black artists' music), so it is removed from song lines before the local slur rule.
+  const songV = screenText(songLines.join("\n").replace(/n+[\W_]*[i1!|y]+[\W_]*g+[\W_]*g*[\W_]*(a|ah|uh|er|az|as|ers|uz)?s?/gi, " "));
+  const songLocal = { ...songV, categories: songV.categories.filter((c) => c !== "sexual") };
+  const local = combine(
+    screenText(lines.filter((l) => !l.startsWith("[SONG TITLE]")).join("\n")),
+    songLocal.categories.length ? songLocal : { allowed: true, severity: "none", categories: [], reason: "" },
+  );
+  if (local.severity === "critical") return { ...local, needsReview: false };
+
+  const content: Array<
+    | { type: "text"; text: string }
+    | { type: "image_url"; image_url: { url: string } }
+    | { type: "file"; file: { file_data: string; filename: string } }
+  > = [{ type: "text", text: `Text to review:\n"""${text.slice(0, 4000) || "(no text)"}"""` }];
+  for (const m of media) {
+    if (m.kind === "image") content.push({ type: "image_url", image_url: { url: m.url } });
+    else content.push({ type: "file", file: { file_data: m.dataUrl, filename: m.filename } });
+  }
+
+  try {
+    const stream = await streamChatCompletion({
+      model: MODEL,
+      messages: [
+        { role: "system", content: POLICY },
+        { role: "user", content },
+      ],
+    });
+    let out = "";
+    for await (const ev of stream) {
+      const piece = (ev as { choices?: { delta?: { content?: string | null } }[] }).choices?.[0]?.delta?.content;
+      if (piece) out += piece;
+    }
+    const ai = parse(out);
+    if (!ai) return { ...combine(local), allowed: false, reason: local.reason || "Could not be checked automatically", needsReview: local.allowed };
+    const v = combine(local, ai);
+    return { ...v, needsReview: false };
+  } catch (e) {
+    console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
+    // Text that passed the local screen and has no media can go out; anything with media waits for a person.
+    if (local.allowed && media.length === 0) return { ...local, needsReview: false };
+    return { ...local, allowed: false, needsReview: local.allowed };
+  }
+}

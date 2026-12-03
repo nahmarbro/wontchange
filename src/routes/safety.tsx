@@ -1,0 +1,55 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/safety")({
+  head: () => ({
+    meta: [
+      { title: "Safety & community rules — WONTCHANGE" },
+      { name: "description", content: "How WONTCHANGE keeps everyone, especially kids, safe and respected." },
+      { property: "og:title", content: "Safety & community rules — WONTCHANGE" },
+      { property: "og:description", content: "How WONTCHANGE keeps everyone, especially kids, safe and respected." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Safety,
+});
+
+const RULES = [
+  ["Protect kids. Always.", "Any content that sexualizes, exploits or endangers a child is blocked instantly, the account is paused, and our team reviews it for reporting to authorities."],
+  ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
+  ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves."],
+  ["Keep it kid-friendly.", "No nudity, sexual content, gore or graphic violence."],
+  ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets from your parents, tell a trusted adult and report them."],
+  ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
+];
+
+function Safety() {
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-14 sm:px-12">
+      <h1 className="font-display text-5xl font-extrabold tracking-tight">SAFE HERE.</h1>
+      <p className="mt-4 text-sm text-muted-foreground">Every post, story, photo, video, song and profile is checked before anyone else sees it.</p>
+      <ol className="mt-10 space-y-6">
+        {RULES.map(([t, d], i) => (
+          <li key={t} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+            <span className="font-display text-2xl font-extrabold text-verified">{i + 1}</span>
+            <div><h2 className="font-bold">{t}</h2><p className="mt-1 text-sm text-muted-foreground">{d}</p></div>
+          </li>
+        ))}
+      </ol>
+      <section className="mt-12 border border-border bg-card p-6 text-sm">
+        <h2 className="font-display text-lg font-bold tracking-wider">HOW WE KEEP YOU SAFE</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+          <li>Words are screened for slurs, bullying and grooming — even when letters are swapped to hide them.</li>
+          <li>Photos, videos and music are reviewed by an automatic safety checker before they go live.</li>
+          <li>Anything the checker isn't sure about waits for a human moderator.</li>
+          <li>Repeated or serious problems pause the account automatically.</li>
+          <li>Tap the flag on any post to report it. Reports about children hide the post right away.</li>
+        </ul>
+      </section>
+      <section className="mt-6 border border-border p-6 text-sm">
+        <h2 className="font-bold">Need help now?</h2>
+        <p className="mt-2 text-muted-foreground">If you feel unsafe, talk to a parent, teacher or another adult you trust. In the US you can call or text 988 any time. To report child exploitation, use the NCMEC CyberTipline at report.cybertip.org or call 1-800-843-5678.</p>
+      </section>
+    </main>
+  );
+}

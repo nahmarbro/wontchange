@@ -1,0 +1,3 @@
+- [x] Allow repeat profile-picture selection and unique uploads.
+- [x] Show saved backgrounds in settings and preserve them through later edits.
+- [x] Verify repeat changes and persistence using a signed-in test account.

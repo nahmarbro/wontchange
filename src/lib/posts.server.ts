@@ -1,0 +1,98 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Verdict } from "./moderation";
+
+export type FeedPost = {
+  id: string;
+  kind: "post" | "story";
+  caption: string;
+  hashtags: string[];
+  media_url: string | null;
+  media_type: "image" | "video" | null;
+  music_url: string | null;
+  music_title: string;
+  status: string;
+  created_at: string;
+  author: { id: string; username: string; display_name: string; avatar_url: string | null; verified: boolean };
+};
+
+type Row = {
+  id: string; kind: string; caption: string; hashtags: string[]; media_path: string | null; media_type: string | null;
+  music_path: string | null; music_title: string; status: string; created_at: string;
+  profiles: { id: string; username: string; display_name: string; avatar_url: string | null; verified: boolean } | null;
+};
+
+export const POST_SELECT = "id, kind, caption, hashtags, media_path, media_type, music_path, music_title, status, created_at, profiles!inner(id, username, display_name, avatar_url, verified, suspended)";
+
+async function sign(bucket: string, path: string | null): Promise<string | null> {
+  if (!path) return null;
+  if (/^https?:\/\//.test(path)) return path;
+  const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 60 * 60 * 6);
+  return data?.signedUrl ?? null;
+}
+
+export async function toFeedPosts(rows: unknown[]): Promise<FeedPost[]> {
+  return Promise.all(
+    (rows as Row[]).map(async (r) => ({
+      id: r.id,
+      kind: r.kind === "story" ? "story" : "post",
+      caption: r.caption,
+      hashtags: r.hashtags,
+      media_url: await sign("media", r.media_path),
+      media_type: r.media_type === "image" || r.media_type === "video" ? r.media_type : null,
+      music_url: await sign("media", r.music_path),
+      music_title: r.music_title,
+      status: r.status,
+      created_at: r.created_at,
+      author: {
+        id: r.profiles?.id ?? "",
+        username: r.profiles?.username ?? "",
+        display_name: r.profiles?.display_name ?? "",
+        avatar_url: await sign("avatars", r.profiles?.avatar_url ?? null),
+        verified: r.profiles?.verified ?? false,
+      },
+    })),
+  );
+}
+
+export async function signPath(bucket: "media" | "avatars", path: string | null) {
+  return sign(bucket, path);
+}
+
+/** Download an uploaded file as a data URL for the AI check (video/audio). */
+export async function fileAsDataUrl(bucket: "media" | "avatars", path: string): Promise<{ dataUrl: string; size: number; type: string }> {
+  const { data, error } = await supabaseAdmin.storage.from(bucket).download(path);
+  if (error || !data) throw new Error("Upload not found.");
+  const buf = new Uint8Array(await data.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return { dataUrl: `data:${data.type};base64,${btoa(bin)}`, size: buf.length, type: data.type };
+}
+
+/** Record a safety flag; any child-safety violation, or 3 serious flags in 24h, pauses the account. */
+export async function recordFlag(userId: string, source: string, v: Verdict, excerpt: string, postId?: string) {
+  if (v.severity === "none") return;
+  await supabaseAdmin.from("moderation_flags").insert({
+    user_id: userId,
+    source,
+    severity: v.severity === "critical" ? "critical" : v.severity === "high" ? "high" : "low",
+    categories: v.categories,
+    reason: v.reason,
+    excerpt: excerpt.slice(0, 300),
+    ...(postId ? { post_id: postId } : {}),
+  });
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { count } = await supabaseAdmin
+    .from("moderation_flags")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .in("severity", ["high", "critical"])
+    .gte("created_at", since);
+  if ((v.severity === "critical" && v.categories.includes("child_safety")) || (count ?? 0) >= 3) {
+    await supabaseAdmin.from("profiles").update({ suspended: true }).eq("id", userId);
+  }
+}
+
+export async function assertStaff(userId: string) {
+  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "moderator"]);
+  if (!data || data.length === 0) throw new Error("Moderators only.");
+}

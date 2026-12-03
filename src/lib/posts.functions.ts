@@ -1,0 +1,322 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { extractHashtags } from "./hashtags";
+import { blockedMessage } from "./moderation";
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const ownPath = z.string().max(300).nullable();
+
+async function admin() {
+  return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+}
+
+// ---------- Public reads (only published posts from active members) ----------
+
+export const getFeed = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ tag: z.string().max(40).optional(), username: z.string().max(24).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const { POST_SELECT, toFeedPosts } = await import("./posts.server");
+    let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post");
+    if (data.tag) q = q.contains("hashtags", [data.tag.toLowerCase()]);
+    if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
+    const { data: rows, error } = await q.order("created_at", { ascending: false }).limit(60);
+    if (error) throw new Error("Couldn't load posts.");
+    return toFeedPosts(rows ?? []);
+  });
+
+export const getStories = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ username: z.string().max(24).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const { POST_SELECT, toFeedPosts } = await import("./posts.server");
+    let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "story").gt("expires_at", new Date().toISOString());
+    if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
+    const { data: rows, error } = await q.order("created_at", { ascending: false }).limit(40);
+    if (error) throw new Error("Couldn't load stories.");
+    return toFeedPosts(rows ?? []);
+  });
+
+export const getTrendingTags = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await admin();
+  const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
+  const { data } = await db.from("posts").select("hashtags").eq("status", "published").gte("created_at", since).limit(1000);
+  const counts = new Map<string, number>();
+  for (const r of data ?? []) for (const t of r.hashtags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([tag, count]) => ({ tag, count }));
+});
+
+export const getProfileExtras = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ username: z.string().max(24) }).parse(d))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const { signPath } = await import("./posts.server");
+    const { data: p } = await db.from("profiles").select("background_path, music_path, music_title, music_status, suspended").eq("username", data.username.toLowerCase()).maybeSingle();
+    if (!p) return null;
+    return {
+      suspended: p.suspended,
+      background_url: await signPath("avatars", p.background_path),
+      music_url: p.music_status === "approved" ? await signPath("media", p.music_path) : null,
+      music_title: p.music_title,
+    };
+  });
+
+// ---------- Creating posts ----------
+
+const createInput = z.object({
+  kind: z.enum(["post", "story"]),
+  caption: z.string().max(2200),
+  mediaPath: ownPath,
+  mediaType: z.enum(["image", "video"]).nullable(),
+  musicPath: ownPath,
+  musicTitle: z.string().max(100),
+});
+
+export const createPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => createInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const db = await admin();
+    const { moderate } = await import("./moderation.server");
+    const { recordFlag, fileAsDataUrl } = await import("./posts.server");
+
+    const { data: me } = await db.from("profiles").select("suspended").eq("id", userId).single();
+    if (me?.suspended) return { ok: false as const, message: "Your account is paused while our safety team reviews it." };
+    for (const p of [data.mediaPath, data.musicPath]) if (p && !p.startsWith(`${userId}/`)) throw new Error("Invalid file.");
+    if (!data.caption.trim() && !data.mediaPath) return { ok: false as const, message: "Add a photo, video or some words." };
+    if (data.kind === "story" && !data.mediaPath) return { ok: false as const, message: "Stories need a photo or video." };
+
+    const media: import("./moderation.server").MediaInput[] = [];
+    if (data.mediaPath && data.mediaType === "image") {
+      const f = await fileAsDataUrl("media", data.mediaPath);
+      media.push({ kind: "image", url: f.dataUrl });
+    }
+    for (const [path, kind] of [[data.mediaType === "video" ? data.mediaPath : null, "video"], [data.musicPath, "audio"]] as const) {
+      if (!path) continue;
+      const f = await fileAsDataUrl("media", path);
+      if (f.size > 20 * 1024 * 1024) return { ok: false as const, message: "Videos and songs must be under 20 MB so we can safety-check them." };
+      media.push({ kind, dataUrl: f.dataUrl, filename: path.split("/").pop() ?? "file" });
+    }
+
+    const text = [data.caption, data.musicTitle ? `[SONG TITLE] ${data.musicTitle}` : ""].filter(Boolean).join("\n");
+    const v = await moderate(text, media);
+    const status = v.allowed ? "published" : v.needsReview ? "pending" : "removed";
+
+    const { data: row, error } = await db
+      .from("posts")
+      .insert({
+        user_id: userId,
+        kind: data.kind,
+        caption: data.caption,
+        media_path: data.mediaPath,
+        media_type: data.mediaType,
+        music_path: data.musicPath,
+        music_title: data.musicTitle,
+        hashtags: extractHashtags(data.caption),
+        status,
+        moderation_note: v.reason,
+        ...(data.kind === "story" ? { expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString() } : {}),
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error("Couldn't save your post.");
+
+    if (status === "removed") {
+      await recordFlag(userId, data.kind, v, text, row.id);
+      // Never keep files that failed the safety check where they could be shared.
+      if (v.severity !== "critical") {
+        const paths = [data.mediaPath, data.musicPath].filter((p): p is string => !!p);
+        if (paths.length) await db.storage.from("media").remove(paths);
+      }
+      return { ok: false as const, message: blockedMessage(v) };
+    }
+    if (status === "pending") return { ok: true as const, message: "Thanks! A moderator will check your post before it goes live." };
+    return { ok: true as const, message: data.kind === "story" ? "Story posted for 24 hours." : "Posted!" };
+  });
+
+export const deletePost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    // RLS lets owners and moderators delete; anyone else deletes nothing.
+    const { data: rows, error } = await context.supabase.from("posts").delete().eq("id", data.id).select("media_path, music_path");
+    if (error || !rows?.length) throw new Error("You can't delete this post.");
+    const paths = rows.flatMap((r) => [r.media_path, r.music_path]).filter((p): p is string => !!p);
+    if (paths.length) await (await admin()).storage.from("media").remove(paths);
+    return { ok: true };
+  });
+
+export const myPosts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { POST_SELECT, toFeedPosts } = await import("./posts.server");
+    const { data } = await (await admin()).from("posts").select(POST_SELECT).eq("user_id", context.userId).neq("status", "removed").order("created_at", { ascending: false }).limit(100);
+    return toFeedPosts(data ?? []);
+  });
+
+export const reportContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ postId: z.string().uuid().optional(), profileId: z.string().uuid().optional(), reason: z.string().min(1).max(500) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("reports").insert({
+      reporter_id: context.userId,
+      reason: data.reason,
+      ...(data.postId ? { post_id: data.postId } : {}),
+      ...(data.profileId ? { profile_id: data.profileId } : {}),
+    });
+    if (error) throw new Error("Couldn't send the report.");
+    // Serious reports hide the post right away until a moderator looks.
+    if (data.postId && /child|minor|kid|abuse|naked|nude|groom/i.test(data.reason)) {
+      await (await admin()).from("posts").update({ status: "pending" }).eq("id", data.postId);
+    }
+    return { ok: true };
+  });
+
+// ---------- Profile ----------
+
+export const saveProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        username: z.string().regex(/^[a-z0-9_]{3,24}$/),
+        display_name: z.string().max(50),
+        bio: z.string().max(280),
+        theme_bg: hex,
+        theme_fg: hex,
+        theme_accent: hex,
+        theme_card: hex,
+        avatarPath: ownPath.optional(),
+        backgroundPath: ownPath.optional(),
+        musicPath: ownPath.optional(),
+        music_title: z.string().max(100),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const db = await admin();
+    const { moderate } = await import("./moderation.server");
+    const { recordFlag, fileAsDataUrl } = await import("./posts.server");
+    for (const p of [data.avatarPath, data.backgroundPath, data.musicPath]) if (p && !p.startsWith(`${userId}/`)) throw new Error("Invalid file.");
+
+    const media: import("./moderation.server").MediaInput[] = [];
+    for (const p of [data.avatarPath, data.backgroundPath]) {
+      if (!p) continue;
+      const f = await fileAsDataUrl("avatars", p);
+      media.push({ kind: "image", url: f.dataUrl });
+    }
+    if (data.musicPath) {
+      const f = await fileAsDataUrl("media", data.musicPath);
+      if (f.size > 20 * 1024 * 1024) return { ok: false as const, message: "Songs must be under 20 MB." };
+      media.push({ kind: "audio", dataUrl: f.dataUrl, filename: "song" });
+    }
+    const text = [`[USERNAME] ${data.username}`, `[DISPLAY NAME] ${data.display_name}`, `[BIO] ${data.bio}`, `[SONG TITLE] ${data.music_title}`].join("\n");
+    const v = await moderate(text, media);
+    if (!v.allowed && !v.needsReview) {
+      await recordFlag(userId, "profile", v, text);
+      return { ok: false as const, message: blockedMessage(v) };
+    }
+    if (!v.allowed && v.needsReview && !data.musicPath) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
+
+    const { error } = await db
+      .from("profiles")
+      .update({
+        username: data.username,
+        display_name: data.display_name,
+        bio: data.bio,
+        theme_bg: data.theme_bg,
+        theme_fg: data.theme_fg,
+        theme_accent: data.theme_accent,
+        theme_card: data.theme_card,
+        music_title: data.music_title,
+        ...(data.avatarPath !== undefined ? { avatar_url: data.avatarPath } : {}),
+        ...(data.backgroundPath !== undefined ? { background_path: data.backgroundPath } : {}),
+        ...(data.musicPath !== undefined
+          ? { music_path: data.musicPath, music_status: data.musicPath ? (v.allowed ? "approved" : "pending") : "none" }
+          : {}),
+      })
+      .eq("id", userId);
+    if (error) return { ok: false as const, message: error.code === "23505" ? "That username is taken." : "Couldn't save your profile." };
+    return { ok: true as const, message: v.allowed ? "Saved." : "Saved. Your song will play once a moderator checks it." };
+  });
+
+// ---------- Moderators ----------
+
+export const getModQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { assertStaff, POST_SELECT, toFeedPosts, signPath } = await import("./posts.server");
+    await assertStaff(context.userId);
+    const db = await admin();
+    const [pending, flags, reports, songs] = await Promise.all([
+      db.from("posts").select(POST_SELECT).eq("status", "pending").order("created_at").limit(50),
+      db.from("moderation_flags").select("id, user_id, source, categories, severity, reason, excerpt, created_at").eq("resolved", false).order("created_at", { ascending: false }).limit(100),
+      db.from("reports").select("id, post_id, profile_id, reason, created_at").eq("resolved", false).order("created_at", { ascending: false }).limit(100),
+      db.from("profiles").select("id, username, music_path, music_title").eq("music_status", "pending").limit(50),
+    ]);
+    const ids = [...new Set((flags.data ?? []).map((f) => f.user_id).filter((x): x is string => !!x))];
+    const { data: people } = ids.length ? await db.from("profiles").select("id, username, suspended").in("id", ids) : { data: [] };
+    return {
+      pending: await toFeedPosts(pending.data ?? []),
+      flags: (flags.data ?? []).map((f) => ({ ...f, person: (people ?? []).find((p) => p.id === f.user_id) ?? null })),
+      reports: reports.data ?? [],
+      songs: await Promise.all((songs.data ?? []).map(async (s) => ({ id: s.id, username: s.username, title: s.music_title, url: await signPath("media", s.music_path) }))),
+    };
+  });
+
+export const modAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        action: z.enum(["approve_post", "remove_post", "resolve_flag", "resolve_report", "suspend", "unsuspend", "verify", "unverify", "approve_song", "reject_song"]),
+        id: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { assertStaff } = await import("./posts.server");
+    await assertStaff(context.userId);
+    const db = await admin();
+    const id = data.id;
+    switch (data.action) {
+      case "approve_post": await db.from("posts").update({ status: "published" }).eq("id", id); break;
+      case "remove_post": await db.from("posts").update({ status: "removed" }).eq("id", id); break;
+      case "resolve_flag": await db.from("moderation_flags").update({ resolved: true }).eq("id", id); break;
+      case "resolve_report": await db.from("reports").update({ resolved: true }).eq("id", id); break;
+      case "suspend": await db.from("profiles").update({ suspended: true }).eq("id", id); break;
+      case "unsuspend": await db.from("profiles").update({ suspended: false }).eq("id", id); break;
+      case "verify": await db.from("profiles").update({ verified: true }).eq("id", id); break;
+      case "unverify": await db.from("profiles").update({ verified: false }).eq("id", id); break;
+      case "approve_song": await db.from("profiles").update({ music_status: "approved" }).eq("id", id); break;
+      case "reject_song": await db.from("profiles").update({ music_status: "removed" }).eq("id", id); break;
+    }
+    return { ok: true };
+  });
+
+// ---------- Roles (admins only): "co-owner" = admin, "moderator" = moderator ----------
+
+export const getRoles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { assertStaff } = await import("./posts.server");
+    await assertStaff(context.userId);
+    const { data } = await (await admin()).from("user_roles").select("user_id, role").in("role", ["admin", "moderator"]);
+    return data ?? [];
+  });
+
+export const setRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), role: z.enum(["admin", "moderator", "none"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: me } = await db.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "admin");
+    if (!me?.length) throw new Error("Only co-owners can change roles.");
+    if (data.userId === context.userId) throw new Error("You can't change your own role.");
+    await db.from("user_roles").delete().eq("user_id", data.userId).in("role", ["admin", "moderator"]);
+    if (data.role !== "none") await db.from("user_roles").insert({ user_id: data.userId, role: data.role });
+    return { ok: true };
+  });
