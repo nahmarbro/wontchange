@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { adminSignUp } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -32,14 +33,14 @@ function Auth() {
     setBusy(true);
     setMsg(null);
     if (mode === "up") {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: window.location.origin, data: { username: username.toLowerCase() } },
-      });
-      if (error) setMsg(error.message);
-      else if (!data.session) setMsg("Check your email to confirm your account.");
-      else navigate({ to: "/settings" });
+      try {
+        await adminSignUp({ data: { email, password, username: username.toLowerCase() } });
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) setMsg(error.message);
+        else navigate({ to: "/settings" });
+      } catch (err) {
+        setMsg(err instanceof Error ? err.message : "Couldn't create account.");
+      }
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setMsg(error.message);
