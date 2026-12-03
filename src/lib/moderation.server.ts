@@ -84,8 +84,9 @@ export async function moderate(text: string, media: MediaInput[] = []): Promise<
     return { ...v, needsReview: false };
   } catch (e) {
     console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
-    // Text that passed the local screen and has no media can go out; anything with media waits for a person.
-    if (local.allowed && media.length === 0) return { ...local, needsReview: false };
-    return { ...local, allowed: false, needsReview: local.allowed };
+    // Light mode: the AI safety service is unavailable (off-Lovable). Fall back to the
+    // local word screen only — allow anything it didn't flag, text and media alike.
+    // (Add an AI key later to restore full image/context screening.)
+    return { ...local, needsReview: false };
   }
 }
