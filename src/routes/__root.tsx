@@ -19,7 +19,7 @@ import { Toaster } from "@/components/ui/sonner";
 import {
   ThemeProvider,
   StaffProvider,
-} from "@/features/wontchange";
+} from "@/features/Wontchange";
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
