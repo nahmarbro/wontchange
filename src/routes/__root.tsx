@@ -137,7 +137,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 
 function RootComponent() {
-function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
@@ -177,67 +176,6 @@ function RootComponent() {
           </BagProvider>
         </StaffProvider>
       </ThemeProvider>
-    </QueryClientProvider>
-  );
-}
-
-  const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
-    });
-    return () => data.subscription.unsubscribe();
-  }, [router, queryClient]);
-
-  return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <StaffProvider>
-          <BagProvider>
-            <div className="flex min-h-screen flex-col">
-              <SiteHeader />
-              <div className="flex-1">
-                <Outlet />
-              </div>
-              <SiteFooter />
-            </div>
-            <Toaster position="top-center" />
-          </BagProvider>
-        </StaffProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
-  );
-}
-
-  const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
-    });
-    return () => data.subscription.unsubscribe();
-  }, [router, queryClient]);
-
-  return (
-    <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <BagProvider>
-        <div className="flex min-h-screen flex-col">
-          <SiteHeader />
-          <div className="flex-1">
-            <Outlet />
-          </div>
-          <SiteFooter />
-        </div>
-        <Toaster position="top-center" />
-      </BagProvider>
     </QueryClientProvider>
   );
 }
