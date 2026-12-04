@@ -49,6 +49,7 @@ export const STAFF_SCHEMES: readonly StaffScheme[] = [
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const APPEARANCE_EVENT = "wc5:appearance-changed";
+const IDENTITY_EVENT = "wc5:identity-changed";
 
 export function normalizeHexColor(value: string): string {
   const color = value.trim().toUpperCase();
@@ -110,11 +111,17 @@ export function StaffIdentity({
     let active = true;
     if (skipLoad) return;
     setLoadedStyle(null);
-    supabase.from("wc5_staff_styles")
-      .select("user_id, badge_symbol, badge_color, name_color")
-      .eq("user_id", userId).maybeSingle()
-      .then(({ data }: any) => { if (active) setLoadedStyle(data ?? null); });
-    return () => { active = false; };
+    const load = async () => {
+      try {
+        const { data, error } = await supabase.from("wc5_staff_styles")
+          .select("user_id, badge_symbol, badge_color, name_color")
+          .eq("user_id", userId).maybeSingle();
+        if (active) setLoadedStyle(error ? null : data ?? null);
+      } catch { if (active) setLoadedStyle(null); }
+    };
+    void load();
+    window.addEventListener(IDENTITY_EVENT, load);
+    return () => { active = false; window.removeEventListener(IDENTITY_EVENT, load); };
   }, [supabase, userId, skipLoad]);
   const style = skipLoad ? staffStyle : loadedStyle;
   const nameStyle: React.CSSProperties = {
@@ -163,6 +170,9 @@ function applyStaffAppearance(row: StaffAppearanceRow | null): () => void {
   const accent = normalizeHexColor(row.accent);
   const onAccent = readableTextOn(accent);
   const variables: Record<string, string> = {
+    "--wc-bg": background, "--wc-text": foreground, "--wc-surface": card,
+    "--wc-muted": `color-mix(in oklab, ${foreground} 68%, ${background})`,
+    "--wc-border": `color-mix(in oklab, ${foreground} 20%, ${background})`, "--wc-accent": accent,
     "--background": background, "--foreground": foreground,
     "--card": card, "--card-foreground": foreground,
     "--popover": card, "--popover-foreground": foreground,
@@ -191,14 +201,19 @@ export function StaffAppearance({ supabase, currentUserId }: { supabase: Supabas
   useEffect(() => {
     let active = true;
     let restore: () => void = () => {};
+    let revision = 0;
     async function load() {
-      restore(); restore = () => {};
-      if (!currentUserId) return;
-      const { data } = await supabase.from("wc5_staff_appearance")
-        .select("user_id, scheme_id, background, foreground, card, accent")
-        .eq("user_id", currentUserId).maybeSingle();
-      if (!active || !data || appearanceIssue(data)) return;
-      restore = applyStaffAppearance(data as StaffAppearanceRow);
+      const version = ++revision;
+      try {
+        if (!currentUserId) return;
+        const { data, error } = await supabase.from("wc5_staff_appearance")
+          .select("user_id, scheme_id, background, foreground, card, accent")
+          .eq("user_id", currentUserId).maybeSingle();
+        if (!active || version !== revision) return;
+        restore(); restore = () => {};
+        if (error || !data || appearanceIssue(data)) return;
+        restore = applyStaffAppearance(data as StaffAppearanceRow);
+      } catch { /* Keep the original appearance when the private read is unavailable. */ }
     }
     void load();
     const listener = () => { void load(); };
@@ -234,7 +249,8 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
 }
 
 export function StaffDashboardPanel({ supabase, currentUserId }: { supabase: SupabaseLike; currentUserId: string | null }) {
-  const initial = STAFF_SCHEMES[0]!;
+  const initial = STAFF_SCHEMES[0];
+  if (!initial) throw new Error("Staff schemes are not configured.");
   const [role, setRole] = useState<StaffRole | null>(null);
   const [checked, setChecked] = useState(false);
   const [schemeId, setSchemeId] = useState(initial.id);
@@ -252,6 +268,7 @@ export function StaffDashboardPanel({ supabase, currentUserId }: { supabase: Sup
   useEffect(() => {
     let active = true;
     async function load() {
+      setRole(null); setChecked(false); setError(""); setMessage("");
       if (!currentUserId) { if (active) setChecked(true); return; }
       const roleResult = await supabase.rpc("wc3_my_role");
       const nextRole = roleResult.data as StaffRole | null;
@@ -311,7 +328,8 @@ export function StaffDashboardPanel({ supabase, currentUserId }: { supabase: Sup
         badge_color: normalizeHexColor(badgeColor), name_color: normalizeHexColor(nameColor),
       });
       if (result.error) throw result.error;
-      setMessage("Your staff badge and colored name are saved. Refresh the feed to see them everywhere.");
+      window.dispatchEvent(new CustomEvent(IDENTITY_EVENT));
+      setMessage("Your staff badge and colored name are saved.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your staff identity could not be saved.");
     } finally { setBusy(null); }

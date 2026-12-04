@@ -286,7 +286,14 @@ function CommentsSection_impl({
           supabase.from("wc5_staff_styles").select("user_id, badge_symbol, badge_color, name_color").in("user_id", ids),
         ]);
         if (profileResult.error) throw profileResult.error;
-        profileMap = Object.fromEntries((profileResult.data ?? []).map((p: KitCommentProfile) => [p.id, p]));
+        const resolvedProfiles = await Promise.all((profileResult.data ?? []).map(async (p: KitCommentProfile) => {
+          if (!p.avatar_url || /^https?:\/\//i.test(p.avatar_url)) return p;
+          try {
+            const { data, error } = await supabase.storage.from("avatars").createSignedUrl(p.avatar_url, 3600);
+            return { ...p, avatar_url: error ? null : data?.signedUrl ?? null };
+          } catch { return { ...p, avatar_url: null }; }
+        }));
+        profileMap = Object.fromEntries(resolvedProfiles.map((p: KitCommentProfile) => [p.id, p]));
         // Staff styling is optional; profile names and avatars still work if its read fails.
         styleMap = Object.fromEntries((styleResult.data ?? []).map((s: StaffStyleRow) => [s.user_id, s]));
       }
@@ -306,8 +313,11 @@ function CommentsSection_impl({
     const channel = supabase.channel?.(`wc-comments-${postId}-${version}`)
       ?.on("postgres_changes", { event: "*", schema: "public", table: "post_comments", filter: `post_id=eq.${postId}` }, () => void load(version))
       ?.subscribe();
+    const identityChanged = () => { void load(version); };
+    window.addEventListener("wc5:identity-changed", identityChanged);
     return () => {
       generation.current++;
+      window.removeEventListener("wc5:identity-changed", identityChanged);
       if (channel) void supabase.removeChannel?.(channel);
     };
   }, [supabase, postId, currentUserId]);
