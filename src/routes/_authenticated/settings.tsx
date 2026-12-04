@@ -10,6 +10,7 @@ import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
+import { MusicSelection } from "@/components/social-kit";
 import { profileExtrasQuery } from "@/lib/posts";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -187,6 +188,12 @@ function Settings() {
         {(mine.data ?? []).map((post) => <PostCard key={post.id} post={post} />)}
       </div>
       {mine.data?.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nothing yet — share your first post from the feed.</p>}
+
+      <h2 className="mt-16 font-display text-lg font-bold tracking-wider">SHARED MUSIC LIBRARY</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Upload music you have the rights to share. It becomes available to everyone to add to their posts.</p>
+      <div className="mt-6">
+        <MusicSelection client={supabase} currentUserId={userId} />
+      </div>
 
       <h2 className="mt-16 font-display text-lg font-bold tracking-wider">ACCOUNT, MESSAGING & SUPPORT</h2>
       <div className="mt-6">
