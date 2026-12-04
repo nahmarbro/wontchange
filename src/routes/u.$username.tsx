@@ -2,7 +2,9 @@ import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tans
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { ProfileRoleTags, DirectMessagesPanel } from "@/components/wontchange-addons-kit";
 import { profileQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
 import { reportContent } from "@/lib/posts.functions";
@@ -58,6 +60,7 @@ function ProfilePage() {
   const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
   const { data: stories } = useSuspenseQuery(storiesQuery(u));
   const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
+  const [showDm, setShowDm] = useState(false);
   const report = useServerFn(reportContent);
   const send = useMutation({
     mutationFn: (reason: string) => report({ data: { profileId: p?.id ?? "", reason } }),
@@ -95,6 +98,7 @@ function ProfilePage() {
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             {p.verified && <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>}
+            <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
           </div>
         </div>
         {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
@@ -105,6 +109,18 @@ function ProfilePage() {
           {posts.map((post, i) => <PostCard key={post.id} post={post} eager={i < 3} />)}
         </div>
         {posts.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>}
+        {user && user.id !== p.id && (
+          <div className="mt-12">
+            <button onClick={() => setShowDm((v) => !v)} className="rounded-full border border-border px-4 py-2 text-xs font-bold tracking-wider">
+              {showDm ? "CLOSE MESSAGES" : `MESSAGE @${p.username}`}
+            </button>
+            {showDm && (
+              <div className="mt-4">
+                <DirectMessagesPanel supabase={supabase} currentUserId={user.id} peerUserId={p.id} peerHandle={p.username} />
+              </div>
+            )}
+          </div>
+        )}
         <div className="mt-12 flex items-center justify-between text-[11px] tracking-[0.2em] text-muted-foreground">
           <span>MEMBER SINCE {new Date(p.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase()}</span>
           {user && user.id !== p.id && (
