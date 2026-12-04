@@ -1,0 +1,36 @@
+/* ===== WONTCHANGE phone fit + theme variables ===== */
+:root {
+  --wc-bg: #070707; --wc-surface: #111111; --wc-text: #f2f2f2;
+  --wc-muted: #8a8a8a; --wc-border: #2a2a2a; --wc-accent: #3b9eff;
+  --wc-safe-top: env(safe-area-inset-top, 0px);
+  --wc-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html, body { background: var(--wc-bg); color: var(--wc-text); }
+body { padding-top: var(--wc-safe-top); padding-bottom: var(--wc-safe-bottom);
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+  overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+/* Put class="wc-header" on your top header so it sits below the notch / clock */
+.wc-header { position: sticky; top: 0; z-index: 50; background: var(--wc-bg);
+  padding-top: max(12px, var(--wc-safe-top)); margin-top: calc(-1 * var(--wc-safe-top)); }
+/* Big titles (SAFETY CENTER., THE FEED.) shrink on small phones instead of overflowing */
+.wc-title { font-size: clamp(2.4rem, 13vw, 6rem); line-height: .9; word-break: break-word; }
+img, video { max-width: 100%; height: auto; }
+
+/* Comments */
+.wc-comment { display: grid; grid-template-columns: 36px minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 10px 0; }
+.wc-avatar { width: 36px; height: 36px; border-radius: 999px; object-fit: cover; background: var(--wc-border); flex-shrink: 0; }
+.wc-comment-body { min-width: 0; overflow-wrap: anywhere; }
+.wc-muted { color: var(--wc-muted); font-size: .8rem; }
+
+/* Staff names + badge */
+.wc-name { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.wc-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-badge { font-size: .9em; line-height: 1; flex-shrink: 0; }
+
+/* Admin panels */
+.wc-panel { border: 1px solid var(--wc-border); background: var(--wc-surface); padding: 16px; border-radius: 12px; display: grid; gap: 14px; }
+.wc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wc-btn { border: 1px solid var(--wc-border); background: transparent; color: var(--wc-text); padding: 8px 14px; border-radius: 999px; font-weight: 700; cursor: pointer; }
+.wc-btn[aria-pressed="true"], .wc-btn.primary { background: var(--wc-text); color: var(--wc-bg); }
+.wc-swatch { width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--wc-border); display: inline-block; }
+.wc-input { background: var(--wc-bg); color: var(--wc-text); border: 1px solid var(--wc-border); padding: 10px; border-radius: 8px; min-width: 0; flex: 1; }
