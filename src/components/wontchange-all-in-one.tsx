@@ -1,12 +1,12 @@
 // ============================================================================
-// WONTCHANGE ALL-IN-ONE DROP-IN KIT (v4)
-// Zero Lovable dependencies — imports only React (v4.3).
-// Zero global CSS — all styles are inline and scoped so your existing UI
-// stays 100% untouched. Drop this file into your GitHub repo and mount only
-// the pieces you want.
+// WONTCHANGE ALL-IN-ONE DROP-IN KIT (v5)
+// Zero Lovable dependencies — imports only React.
+// Existing kit styles stay inline and scoped. The optional v5 staff file adds
+// only the explicitly requested phone safe-area and personal-theme controls.
 // Support: wewontchange@yahoo.com
 // ============================================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { StaffIdentity } from "./wontchange-v5-staff";
 // ---------------------------------------------------------------------------
 // Standalone media-size helpers, inlined so this file needs no sibling files.
 // Browser-safe: no services, credentials, or UI. Validates bytes only.
@@ -225,6 +225,30 @@ function FollowStats_impl({
 // ============================================================================
 // 2. COMMENTING SYSTEM
 // ============================================================================
+export interface KitCommentProfile {
+  id: string;
+  username: string;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  verified?: boolean | null;
+}
+
+export interface StaffStyleRow {
+  user_id: string;
+  badge_symbol: string;
+  badge_color: string;
+  name_color: string;
+}
+
+function KitAvatar({ label, src, size = 32 }: { label: string; src?: string | null; size?: number }) {
+  const common: React.CSSProperties = {
+    width: size, height: size, borderRadius: "50%", flexShrink: 0,
+    border: "1px solid rgba(128,128,128,0.35)", boxSizing: "border-box",
+  };
+  if (src) return <img src={src} alt={`${label}'s profile picture`} loading="lazy" style={{ ...common, objectFit: "cover", display: "block" }} />;
+  return <span aria-label={`${label}'s profile picture`} style={{ ...common, display: "inline-grid", placeItems: "center", fontSize: Math.max(11, size * 0.38), fontWeight: 700 }}>{label.replace(/^@/, "").charAt(0).toUpperCase() || "?"}</span>;
+}
+
 function CommentsSection_impl({
   supabase, postId, currentUserId, people = [],
 }: {
@@ -234,6 +258,8 @@ function CommentsSection_impl({
   people?: PersonOption[];
 }) {
   const [comments, setComments] = useState<Array<{ id: string; user_id: string; body: string; created_at: string }>>([]);
+  const [profiles, setProfiles] = useState<Record<string, KitCommentProfile>>({});
+  const [staffStyles, setStaffStyles] = useState<Record<string, StaffStyleRow>>({});
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -249,9 +275,30 @@ function CommentsSection_impl({
       if (version !== generation.current) return;
       if (err) throw err;
       const blockedIds = currentUserId ? await getBlockedUserIds(supabase, currentUserId) : [];
+      const visible = (data ?? []).filter((c: { user_id: string }) => !blockedIds.includes(c.user_id));
+      const ids = [...new Set<string>(visible.map((c: { user_id: string }) => c.user_id))];
+      let profileMap: Record<string, KitCommentProfile> = {};
+      let styleMap: Record<string, StaffStyleRow> = {};
+      if (ids.length) {
+        // One batched profile read and one batched staff-style read per refresh.
+        const [profileResult, styleResult] = await Promise.all([
+          supabase.from("profiles").select("id, username, display_name, avatar_url, verified").in("id", ids),
+          supabase.from("wc5_staff_styles").select("user_id, badge_symbol, badge_color, name_color").in("user_id", ids),
+        ]);
+        if (profileResult.error) throw profileResult.error;
+        const resolvedProfiles = await Promise.all((profileResult.data ?? []).map(async (p: KitCommentProfile) => {
+          if (!p.avatar_url || /^https?:\/\//i.test(p.avatar_url)) return p;
+          try {
+            const { data, error } = await supabase.storage.from("avatars").createSignedUrl(p.avatar_url, 3600);
+            return { ...p, avatar_url: error ? null : data?.signedUrl ?? null };
+          } catch { return { ...p, avatar_url: null }; }
+        }));
+        profileMap = Object.fromEntries(resolvedProfiles.map((p: KitCommentProfile) => [p.id, p]));
+        // Staff styling is optional; profile names and avatars still work if its read fails.
+        styleMap = Object.fromEntries((styleResult.data ?? []).map((s: StaffStyleRow) => [s.user_id, s]));
+      }
       if (version !== generation.current) return;
-      setComments((data ?? []).filter((c: { user_id: string }) => !blockedIds.includes(c.user_id)));
-      setError("");
+      setComments(visible); setProfiles(profileMap); setStaffStyles(styleMap); setError("");
     } catch (err) {
       if (version === generation.current) setError(kitError(err, "Comments could not load. Try Refresh."));
     } finally {
@@ -261,18 +308,30 @@ function CommentsSection_impl({
 
   useEffect(() => {
     const version = ++generation.current;
-    setComments([]); setLoading(true); setError("");
+    setComments([]); setProfiles({}); setStaffStyles({}); setLoading(true); setError("");
     void load(version);
     const channel = supabase.channel?.(`wc-comments-${postId}-${version}`)
       ?.on("postgres_changes", { event: "*", schema: "public", table: "post_comments", filter: `post_id=eq.${postId}` }, () => void load(version))
       ?.subscribe();
+    const identityChanged = () => { void load(version); };
+    window.addEventListener("wc5:identity-changed", identityChanged);
     return () => {
       generation.current++;
+      window.removeEventListener("wc5:identity-changed", identityChanged);
       if (channel) void supabase.removeChannel?.(channel);
     };
   }, [supabase, postId, currentUserId]);
 
-  const labelFor = (id: string) => people.find((p) => p.id === id)?.label.replace(/^@/, "") ?? id.slice(0, 8);
+  function identityFor(userId: string) {
+    const profile = profiles[userId];
+    const fallback = people.find((p) => p.id === userId);
+    const username = profile?.username || fallback?.label.replace(/^@/, "") || "member";
+    return {
+      username,
+      avatarUrl: profile?.avatar_url || fallback?.avatarUrl || null,
+      href: profile?.username ? `/u/${encodeURIComponent(profile.username)}` : undefined,
+    };
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -308,18 +367,23 @@ function CommentsSection_impl({
         <strong>COMMENTS ({comments.length})</strong>
         <button type="button" onClick={() => void load()} disabled={busy} style={btnStyle}>Refresh</button>
       </div>
-      <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
+      <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }}>
         {loading ? <div>Loading comments…</div> : comments.length === 0 && !error ? <div>No comments yet.</div> : null}
-        {comments.map((c) => (
-          <div key={c.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 }}>
-            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}><strong>@{labelFor(c.user_id)}</strong> {c.body}</span>
-            {currentUserId === c.user_id && <button type="button" disabled={busy} onClick={() => void remove(c.id)} style={btnStyle}>Delete</button>}
-          </div>
-        ))}
+        {comments.map((c) => {
+          const identity = identityFor(c.user_id);
+          return <div key={c.id} style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) auto", alignItems: "start", gap: 8, fontSize: 12 }}>
+            {identity.href ? <a href={identity.href} aria-label={`Open @${identity.username}'s profile`} style={{ flexShrink: 0 }}><KitAvatar label={identity.username} src={identity.avatarUrl} /></a> : <KitAvatar label={identity.username} src={identity.avatarUrl} />}
+            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              <StaffIdentity supabase={supabase} userId={c.user_id} label={`@${identity.username}`} {...(identity.href ? { href: identity.href } : {})} staffStyle={staffStyles[c.user_id] ?? null} skipLoad textStyle={{ fontWeight: 700 }} />
+              <span style={{ display: "block", marginTop: 3 }}>{c.body}</span>
+            </div>
+            {currentUserId === c.user_id ? <button type="button" disabled={busy} onClick={() => void remove(c.id)} style={{ ...btnStyle, flexShrink: 0 }}>Delete</button> : <span />}
+          </div>;
+        })}
       </div>
-      {currentUserId ? <form onSubmit={submit} style={{ display: "flex", gap: 6 }}>
+      {currentUserId ? <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 6 }}>
         <input aria-label="Comment" value={draft} maxLength={280} onChange={(e) => setDraft(e.target.value)} placeholder="Add a comment..." style={{ ...inputStyle, minWidth: 0 }} />
-        <button type="submit" disabled={busy} style={primaryBtnStyle}>{busy ? "Posting…" : "Post comment"}</button>
+        <button type="submit" disabled={busy} style={{ ...primaryBtnStyle, whiteSpace: "normal" }}>{busy ? "Posting…" : "Post comment"}</button>
       </form> : <div>Sign in to comment.</div>}
       {error && <div role="alert" style={{ fontSize: 12, marginTop: 6 }}>{error}</div>}
     </section>
@@ -1169,7 +1233,7 @@ function ModerationDelete_impl({ supabase, endpoint, moderate, targetKind, targe
     supabase.rpc("wc3_my_role").then(({ data, error }: any) => { if (active) setRole(error ? null : data); });
     return () => { active = false; };
   }, [supabase]);
-  if (role !== "owner" && role !== "moderator") return null;
+  if (!["owner", "admin", "moderator"].includes(role ?? "")) return null;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (pending.current) return;
@@ -1211,7 +1275,7 @@ function OwnerBanControl_impl({ supabase, endpoint, moderate, targetId, onBanned
     supabase.rpc("wc3_my_role").then(({ data, error }: any) => { if (active) setRole(error ? null : data); });
     return () => { active = false; };
   }, [supabase]);
-  if (role !== "owner" && role !== "moderator") return null;
+  if (!["owner", "admin", "moderator"].includes(role ?? "")) return null;
   const word = action === "unban_account" ? "UNBAN" : "BAN";
   async function submit(e: React.FormEvent) {
     e.preventDefault();

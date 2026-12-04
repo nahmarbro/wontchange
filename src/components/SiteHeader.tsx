@@ -26,8 +26,8 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-border">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 sm:px-12">
-        <Link to="/" className="min-w-0 font-display text-base font-extrabold sm:text-3xl">WONTCHANGE</Link>
+      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 sm:flex sm:justify-between sm:gap-4 sm:px-12">
+        <Link to="/" className="min-w-0 truncate font-display text-sm font-extrabold sm:text-3xl">WONTCHANGE</Link>
         <div className="flex shrink-0 items-center gap-2">
           <input aria-label="Search" placeholder="SEARCH" className="hidden h-9 w-44 rounded-full border border-border bg-card px-4 text-xs placeholder:text-muted-foreground focus:outline-hidden sm:block" />
           <span className="rounded-full border border-border bg-card px-4 py-2 text-xs">BAG {count}</span>

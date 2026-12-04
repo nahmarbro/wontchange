@@ -13,6 +13,7 @@ import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { OutfitRating, LibraryAudio } from "@/components/social-kit";
 import { ModerationDelete, MusicSelection, PostFeatures, type ModerateCallback } from "@/components/wontchange-all-in-one";
+import { StaffIdentity } from "@/components/wontchange-v5-staff";
 import { wc3Moderate } from "@/lib/moderation-kit.functions";
 
 function PostLibraryMusic({ postId, revision }: { postId: string; revision: number }) {
@@ -132,8 +133,7 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <Link to="/u/$username" params={{ username: post.author.username }} className="flex min-w-0 items-center gap-2">
             <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
-            <span className="truncate text-xs font-bold">@{post.author.username}</span>
-            {post.author.verified && <VerifiedBadge className="size-3.5" />}
+            <StaffIdentity supabase={supabase} userId={post.author.id} label={`@${post.author.username}`} truncate textStyle={{ fontSize: 12, fontWeight: 700 }} fallbackBadge={post.author.verified ? <VerifiedBadge className="size-3.5" /> : null} />
           </Link>
           <div className="flex shrink-0 items-center gap-1">
             {post.status === "published" && <LikeButton postId={post.id} />}

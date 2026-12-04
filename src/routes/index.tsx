@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { posts as brandPosts } from "@/lib/catalog";
@@ -27,7 +27,15 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(trendingQuery()),
     ]),
   component: Feed,
-  errorComponent: () => <main className="p-10 text-sm text-muted-foreground">The feed didn't load. Refresh to try again.</main>,
+  errorComponent: ({ error }: ErrorComponentProps) => (
+    <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">
+      <h1 className="font-display text-2xl font-bold text-foreground">THE FEED DIDN'T LOAD.</h1>
+      <p className="mt-3">{error instanceof Error ? error.message : "Something went wrong while loading the feed."}</p>
+      <button type="button" onClick={() => window.location.reload()} className="mt-6 border border-border px-4 py-2 text-xs font-bold tracking-wider text-foreground">
+        TRY AGAIN
+      </button>
+    </main>
+  ),
   notFoundComponent: () => null,
 });
 

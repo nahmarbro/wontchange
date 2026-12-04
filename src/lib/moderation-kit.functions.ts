@@ -58,7 +58,7 @@ export const wc3Moderate = createServerFn({ method: 'POST' })
     const { error: inactive } = await caller.rpc('wc3_assert_active_user');
     if (inactive) return { deleted: false, error: 'Account access unavailable. Check the ban and upgrade setup.' };
     const { data: role, error: roleError } = await caller.rpc('wc3_my_role');
-    if (roleError || !['owner', 'moderator'].includes(role)) return { deleted: false, error: 'Staff role required' };
+    if (roleError || !['owner', 'admin', 'moderator'].includes(role)) return { deleted: false, error: 'Staff role required' };
     if (action === 'delete_post') {
       // Preserve the original post visibility/mapping, deletion, and audit RPC.
       const { error } = await caller.rpc('wc3_delete_post', { p_id: targetId, p_reason: reason });
@@ -86,7 +86,7 @@ export const wc3Moderate = createServerFn({ method: 'POST' })
     };
     try {
       const { data: roleNow, error: recheck } = await caller.rpc('wc3_role');
-      if (recheck || !['owner', 'moderator'].includes(roleNow)) throw new Error('Staff access changed');
+      if (recheck || !['owner', 'admin', 'moderator'].includes(roleNow)) throw new Error('Staff access changed');
       await removeKitAudio(db, targetId);
       const { error: deletionError } = await db.auth.admin.deleteUser(targetId);
       if (deletionError) throw deletionError;

@@ -11,6 +11,16 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
+function logReadError(operation: string, error: { message: string; code?: string; details?: string; hint?: string }) {
+  // Keep database diagnostics in server logs; never send raw database details to visitors.
+  console.error(`[WONTCHANGE] ${operation} failed`, {
+    code: error.code,
+    message: error.message,
+    details: error.details,
+    hint: error.hint,
+  });
+}
+
 // ---------- Public reads (only published posts from active members) ----------
 
 export const getFeed = createServerFn({ method: "GET" })
@@ -22,7 +32,10 @@ export const getFeed = createServerFn({ method: "GET" })
     if (data.tag) q = q.contains("hashtags", [data.tag.toLowerCase()]);
     if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
     const { data: rows, error } = await q.order("created_at", { ascending: false }).limit(60);
-    if (error) throw new Error("Couldn't load posts.");
+    if (error) {
+      logReadError("getFeed", error);
+      throw new Error("Couldn't load posts. Check the server logs for [WONTCHANGE] getFeed.");
+    }
     return toFeedPosts(rows ?? []);
   });
 
@@ -34,14 +47,18 @@ export const getStories = createServerFn({ method: "GET" })
     let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "story").gt("expires_at", new Date().toISOString());
     if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
     const { data: rows, error } = await q.order("created_at", { ascending: false }).limit(40);
-    if (error) throw new Error("Couldn't load stories.");
+    if (error) {
+      logReadError("getStories", error);
+      throw new Error("Couldn't load stories. Check the server logs for [WONTCHANGE] getStories.");
+    }
     return toFeedPosts(rows ?? []);
   });
 
 export const getTrendingTags = createServerFn({ method: "GET" }).handler(async () => {
   const db = await admin();
   const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
-  const { data } = await db.from("posts").select("hashtags").eq("status", "published").gte("created_at", since).limit(1000);
+  const { data, error } = await db.from("posts").select("hashtags").eq("status", "published").gte("created_at", since).limit(1000);
+  if (error) logReadError("getTrendingTags", error);
   const counts = new Map<string, number>();
   for (const r of data ?? []) for (const t of r.hashtags) counts.set(t, (counts.get(t) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([tag, count]) => ({ tag, count }));
@@ -52,7 +69,11 @@ export const getProfileExtras = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const db = await admin();
     const { signPath } = await import("./posts.server");
-    const { data: p } = await db.from("profiles").select("background_path, music_path, music_title, music_status, suspended").eq("username", data.username.toLowerCase()).maybeSingle();
+    const { data: p, error } = await db.from("profiles").select("background_path, music_path, music_title, music_status, suspended").eq("username", data.username.toLowerCase()).maybeSingle();
+    if (error) {
+      logReadError("getProfileExtras", error);
+      return null;
+    }
     if (!p) return null;
     return {
       suspended: p.suspended,
