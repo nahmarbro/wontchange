@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Flag, Heart, Music, Trash2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +11,24 @@ import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
+import { OutfitRating, ModerationDelete, MusicSelection, LibraryAudio } from "@/components/social-kit";
+import { wc3Moderate } from "@/lib/moderation-kit.server";
+
+function PostLibraryMusic({ postId }: { postId: string }) {
+  const [path, setPath] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    const db = supabase as any;
+    db.from("wc3_post_music").select("track_id").eq("post_id", postId).maybeSingle().then(async ({ data }: any) => {
+      if (!data?.track_id) return;
+      const { data: t } = await db.from("wc3_tracks").select("storage_path").eq("id", data.track_id).maybeSingle();
+      if (active && t?.storage_path) setPath(t.storage_path);
+    });
+    return () => { active = false; };
+  }, [postId]);
+  if (!path) return null;
+  return <div className="mt-3"><LibraryAudio client={supabase} bucket="wc3-music" path={path} /></div>;
+}
 
 export function Caption({ text }: { text: string }) {
   return (
@@ -86,6 +104,7 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
   const qc = useQueryClient();
   const del = useServerFn(deletePost);
   const report = useServerFn(reportContent);
+  const moderate = useServerFn(wc3Moderate);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
 
@@ -124,10 +143,23 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
                 <Flag className="size-4" />
               </button>
             ) : null}
+            {user && <ModerationDelete client={supabase} moderate={(p) => moderate({ data: p })} targetId={String(post.id)} targetKind="post" onDeleted={() => qc.invalidateQueries()} />}
           </div>
         </div>
         {post.caption && <Caption text={post.caption} />}
         <MusicBar url={post.music_url} title={post.music_title} />
+        <PostLibraryMusic postId={post.id} />
+        {user && post.status === "published" && (
+          <div className="mt-3 border-t border-border pt-3">
+            <OutfitRating client={supabase} currentUserId={user.id} postId={String(post.id)} />
+          </div>
+        )}
+        {mine && user && (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-[11px] tracking-wider text-muted-foreground">ADD LIBRARY MUSIC</summary>
+            <MusicSelection client={supabase} currentUserId={user.id} postId={String(post.id)} />
+          </details>
+        )}
         {reporting && (
           <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) send.mutate(); }}>
             <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Report reason" className="w-full border border-border bg-background px-2 py-2 text-xs">
