@@ -7,7 +7,7 @@ import { getModQueue, getRoles, modAction, setRole } from "@/lib/posts.functions
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Caption, MusicBar, PostMedia } from "@/components/PostCard";
-import { ThemeEditor, BadgeEditor } from "@/features/wontchange";
+import { ThemeEditor, BadgeEditor } from "@/features/Wontchange";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
