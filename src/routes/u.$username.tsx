@@ -1,11 +1,13 @@
 import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tanstack/react-router";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { useState, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { ProfileRoleTags, DirectMessagesPanel } from "@/components/wontchange-addons-kit";
-import { profileQuery } from "@/lib/profiles";
+import { ProfileRoleTags } from "@/components/wontchange-addons-kit";
+import { MessageSpot, ModerationDelete } from "@/components/social-kit";
+import { wc3Moderate } from "@/lib/moderation-kit.server";
+import { profileQuery, membersQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
 import { reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
@@ -60,7 +62,8 @@ function ProfilePage() {
   const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
   const { data: stories } = useSuspenseQuery(storiesQuery(u));
   const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
-  const [showDm, setShowDm] = useState(false);
+  const { data: members } = useQuery(membersQuery());
+  const moderate = useServerFn(wc3Moderate);
   const report = useServerFn(reportContent);
   const send = useMutation({
     mutationFn: (reason: string) => report({ data: { profileId: p?.id ?? "", reason } }),
@@ -110,15 +113,20 @@ function ProfilePage() {
         </div>
         {posts.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>}
         {user && user.id !== p.id && (
-          <div className="mt-12">
-            <button onClick={() => setShowDm((v) => !v)} className="rounded-full border border-border px-4 py-2 text-xs font-bold tracking-wider">
-              {showDm ? "CLOSE MESSAGES" : `MESSAGE @${p.username}`}
-            </button>
-            {showDm && (
-              <div className="mt-4">
-                <DirectMessagesPanel supabase={supabase} currentUserId={user.id} peerUserId={p.id} peerHandle={p.username} />
-              </div>
-            )}
+          <div className="mt-12 flex flex-wrap items-center gap-3">
+            <MessageSpot
+              client={supabase}
+              currentUserId={user.id}
+              people={(members ?? []).map((m) => ({ id: m.id, label: "@" + m.username }))}
+              initialRecipientId={p.id}
+            />
+            <ModerationDelete
+              client={supabase}
+              moderate={(payload) => moderate({ data: payload })}
+              targetId={p.id}
+              targetKind="account"
+              onDeleted={() => { window.location.href = "/people"; }}
+            />
           </div>
         )}
         <div className="mt-12 flex items-center justify-between text-[11px] tracking-[0.2em] text-muted-foreground">
