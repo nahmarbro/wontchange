@@ -7,7 +7,8 @@ import { getModQueue, getRoles, modAction, setRole } from "@/lib/posts.functions
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Caption, MusicBar, PostMedia } from "@/components/PostCard";
-import { ThemeEditor, BadgeEditor } from "@/features/Wontchange";
+import { supabase } from "@/integrations/supabase/client";
+import { StaffDashboardPanel } from "@/components/wontchange-v5-staff";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -122,13 +123,10 @@ function Admin() {
       m.display_name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const myProfile = (members.data ?? []).find((m) => m.id === userId);
-  const myName =
-    myProfile?.display_name || myProfile?.username || "WONTCHANGE STAFF";
 
   return (
     <main className="mx-auto max-w-4xl px-5 py-10 sm:px-12">
-      <h1 className="font-display text-5xl font-extrabold tracking-tight">
+      <h1 className="font-display text-3xl font-extrabold sm:text-5xl">
         SAFETY CENTER.
       </h1>
 
@@ -139,8 +137,7 @@ function Admin() {
 
       {/* WONTCHANGE UPGRADE: APP THEME AND STAFF BADGE EDITORS */}
       <div className="mt-8 grid gap-4">
-        <ThemeEditor />
-        <BadgeEditor myName={myName} />
+        <StaffDashboardPanel supabase={supabase} currentUserId={userId} />
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
