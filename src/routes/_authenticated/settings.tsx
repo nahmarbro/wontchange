@@ -9,6 +9,7 @@ import { myPosts, saveProfile } from "@/lib/posts.functions";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
+import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
 import { profileExtrasQuery } from "@/lib/posts";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -186,6 +187,11 @@ function Settings() {
         {(mine.data ?? []).map((post) => <PostCard key={post.id} post={post} />)}
       </div>
       {mine.data?.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nothing yet — share your first post from the feed.</p>}
+
+      <h2 className="mt-16 font-display text-lg font-bold tracking-wider">ACCOUNT, MESSAGING & SUPPORT</h2>
+      <div className="mt-6">
+        <AccountSettingsPanel supabase={supabase} currentUserId={userId} onAccountDeleted={() => { window.location.href = "/"; }} />
+      </div>
     </main>
   );
 }
