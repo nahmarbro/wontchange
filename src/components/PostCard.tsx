@@ -11,13 +11,15 @@ import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
-import { OutfitRating, ModerationDelete, MusicSelection, LibraryAudio } from "@/components/social-kit";
-import { wc3Moderate } from "@/lib/moderation-kit.server";
+import { OutfitRating, LibraryAudio } from "@/components/social-kit";
+import { ModerationDelete, MusicSelection, PostFeatures, type ModerateCallback } from "@/components/wontchange-all-in-one";
+import { wc3Moderate } from "@/lib/moderation-kit.functions";
 
-function PostLibraryMusic({ postId }: { postId: string }) {
+function PostLibraryMusic({ postId, revision }: { postId: string; revision: number }) {
   const [path, setPath] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
+    setPath(null);
     const db = supabase as any;
     db.from("wc3_post_music").select("track_id").eq("post_id", postId).maybeSingle().then(async ({ data }: any) => {
       if (!data?.track_id) return;
@@ -25,7 +27,7 @@ function PostLibraryMusic({ postId }: { postId: string }) {
       if (active && t?.storage_path) setPath(t.storage_path);
     });
     return () => { active = false; };
-  }, [postId]);
+  }, [postId, revision]);
   if (!path) return null;
   return <div className="mt-3"><LibraryAudio client={supabase} bucket="wc3-music" path={path} /></div>;
 }
@@ -105,7 +107,9 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
   const del = useServerFn(deletePost);
   const report = useServerFn(reportContent);
   const moderate = useServerFn(wc3Moderate);
+  const [libraryRevision, setLibraryRevision] = useState(0);
   const [reporting, setReporting] = useState(false);
+  const moderateAction: ModerateCallback = (request) => moderate({ data: request });
   const [reason, setReason] = useState("");
 
   const remove = useMutation({
@@ -143,12 +147,12 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
                 <Flag className="size-4" />
               </button>
             ) : null}
-            {user && <ModerationDelete client={supabase} moderate={(p) => moderate({ data: p })} targetId={String(post.id)} targetKind="post" onDeleted={() => qc.invalidateQueries()} />}
+            {user && <ModerationDelete client={supabase} moderate={moderateAction} targetId={String(post.id)} targetKind="post" onDeleted={() => qc.invalidateQueries()} />}
           </div>
         </div>
         {post.caption && <Caption text={post.caption} />}
         <MusicBar url={post.music_url} title={post.music_title} />
-        <PostLibraryMusic postId={post.id} />
+        <PostLibraryMusic postId={post.id} revision={libraryRevision} />
         {user && post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
             <OutfitRating client={supabase} currentUserId={user.id} postId={String(post.id)} />
@@ -157,8 +161,15 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
         {mine && user && (
           <details className="mt-2">
             <summary className="cursor-pointer text-[11px] tracking-wider text-muted-foreground">ADD LIBRARY MUSIC</summary>
-            <MusicSelection client={supabase} currentUserId={user.id} postId={String(post.id)} />
+            <MusicSelection client={supabase} currentUserId={user.id} postId={String(post.id)} schemaVersion="v3" onSelect={() => setLibraryRevision((value) => value + 1)} />
           </details>
+        )}
+        {post.status === "published" && (
+          <div className="mt-3 border-t border-border pt-3">
+            <PostFeatures client={supabase} postId={String(post.id)} currentUserId={user?.id ?? null}
+              authorId={post.author.id} people={[{ id: post.author.id, label: post.author.username }]}
+              moderate={moderateAction} />
+          </div>
         )}
         {reporting && (
           <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) send.mutate(); }}>
