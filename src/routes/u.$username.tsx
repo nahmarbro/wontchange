@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ProfileRoleTags } from "@/components/wontchange-addons-kit";
 import { MessageSpot, ModerationDelete } from "@/components/social-kit";
 import { BlockButton, ModerationBan, type ModerateCallback } from "@/components/wontchange-all-in-one";
+import { StaffIdentity } from "@/components/wontchange-v5-staff";
 import { wc3Moderate } from "@/lib/moderation-kit.functions";
 import { profileQuery, membersQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
@@ -99,8 +100,7 @@ function ProfilePage() {
           <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
-              <span className="truncate">{name}</span>
-              {p.verified && <VerifiedBadge className="size-7 sm:size-8" />}
+              <StaffIdentity supabase={supabase} userId={p.id} label={name} truncate fallbackBadge={p.verified ? <VerifiedBadge className="size-7 sm:size-8" /> : null} />
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             {p.verified && <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>}
