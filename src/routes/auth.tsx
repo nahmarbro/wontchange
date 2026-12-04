@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { adminSignUp } from "@/lib/auth.functions";
-
+import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
@@ -16,9 +16,7 @@ export const Route = createFileRoute("/auth")({
   }),
   component: Auth,
 });
-
 const field = "w-full border border-border bg-card px-4 py-3 text-sm focus:outline-hidden";
-
 function Auth() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -27,7 +25,6 @@ function Auth() {
   const [username, setUsername] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -48,7 +45,6 @@ function Auth() {
     }
     setBusy(false);
   };
-
   const social = async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -56,7 +52,6 @@ function Auth() {
     });
     if (error) setMsg("Sign-in didn't work. Please try again.");
   };
-
   return (
     <main className="mx-auto max-w-sm px-5 py-16">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">{mode === "in" ? "SIGN IN." : "JOIN."}</h1>
@@ -77,6 +72,7 @@ function Auth() {
           {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
         </button>
       </form>
+      {mode === "in" && <ForgotPasswordPanel client={supabase} />}
       <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">By joining you agree to be kind and follow our <Link to="/safety" className="underline">safety rules</Link>. Under 13? Ask a parent before joining.</p>
       {msg && <p className="mt-4 text-sm text-muted-foreground">{msg}</p>}
       <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-6 text-xs tracking-wider text-muted-foreground underline">
