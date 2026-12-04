@@ -6,7 +6,8 @@ import { type CSSProperties } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ProfileRoleTags } from "@/components/wontchange-addons-kit";
 import { MessageSpot, ModerationDelete } from "@/components/social-kit";
-import { wc3Moderate } from "@/lib/moderation-kit.server";
+import { BlockButton, ModerationBan, type ModerateCallback } from "@/components/wontchange-all-in-one";
+import { wc3Moderate } from "@/lib/moderation-kit.functions";
 import { profileQuery, membersQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
 import { reportContent } from "@/lib/posts.functions";
@@ -14,7 +15,6 @@ import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { MusicBar, PostCard } from "@/components/PostCard";
 import { StoriesBar } from "@/components/StoriesBar";
-
 export const Route = createFileRoute("/u/$username")({
   loader: async ({ context, params }) => {
     const u = params.username.toLowerCase();
@@ -53,7 +53,6 @@ export const Route = createFileRoute("/u/$username")({
     <main className="mx-auto max-w-6xl px-5 py-20 text-center text-sm text-muted-foreground">{error instanceof Error ? error.message : "Something went wrong."}</main>
   ),
 });
-
 function ProfilePage() {
   const { username } = Route.useParams();
   const u = username.toLowerCase();
@@ -64,14 +63,20 @@ function ProfilePage() {
   const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
   const { data: members } = useQuery(membersQuery());
   const moderate = useServerFn(wc3Moderate);
+  const moderateAction: ModerateCallback = (payload) => moderate({ data: payload });
   const report = useServerFn(reportContent);
   const send = useMutation({
     mutationFn: (reason: string) => report({ data: { profileId: p?.id ?? "", reason } }),
     onSuccess: () => toast.success("Thanks. A moderator will review this profile."),
   });
   if (!p) return null;
+  const accountGuards = user && user.id !== p.id ? (
+    <div className="mt-4 flex flex-wrap items-start gap-3">
+      <BlockButton client={supabase} currentUserId={user.id} targetUserId={p.id} />
+      <ModerationBan client={supabase} targetId={p.id} moderate={moderateAction} />
+    </div>
+  ) : null;
   const name = p.display_name || p.username;
-
   // The member's own colors, applied only inside their profile.
   const theme = {
     "--background": p.theme_bg,
@@ -85,10 +90,8 @@ function ProfilePage() {
     "--border": `color-mix(in oklab, ${p.theme_fg} 18%, transparent)`,
     backgroundImage: extras?.background_url ? `linear-gradient(color-mix(in oklab, ${p.theme_bg} 55%, transparent), ${p.theme_bg}), url("${extras.background_url}")` : undefined,
   } as CSSProperties;
-
   if (extras?.suspended)
-    return <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">This profile is paused while our safety team reviews it.</main>;
-
+    return <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">This profile is paused while our safety team reviews it.{accountGuards}</main>;
   return (
     <div style={theme} className="bg-background bg-cover bg-fixed bg-center text-foreground">
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
@@ -102,6 +105,7 @@ function ProfilePage() {
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             {p.verified && <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>}
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
+            {accountGuards}
           </div>
         </div>
         {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
