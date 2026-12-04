@@ -16,10 +16,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
 import { Toaster } from "@/components/ui/sonner";
-import {
-  ThemeProvider,
-  StaffProvider,
-} from "@/features/Wontchange";
+import "@/features/Wontchange/wontchange.css";
+import { useUser } from "@/lib/session";
+import { PhoneSafeArea, StaffAppearance } from "@/components/wontchange-v5-staff";
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -139,6 +138,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const { user } = useUser();
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -162,8 +162,8 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <StaffProvider>
+      <PhoneSafeArea />
+      <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />
           <BagProvider>
             <div className="flex min-h-screen flex-col">
               <SiteHeader />
@@ -174,8 +174,7 @@ function RootComponent() {
             </div>
             <Toaster position="top-center" />
           </BagProvider>
-        </StaffProvider>
-      </ThemeProvider>
+
     </QueryClientProvider>
   );
 }
