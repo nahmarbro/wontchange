@@ -4,7 +4,7 @@ create or replace function public.wc3_delete_chat_for_everyone(p_chat uuid)
 returns void
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = ''
 as $function$
 declare
   v_user_id uuid := auth.uid();
