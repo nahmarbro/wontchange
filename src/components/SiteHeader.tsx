@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useBag } from "@/lib/bag";
 import { useUser } from "@/lib/session";
 import { isStaffQuery, profileByIdQuery } from "@/lib/profiles";
@@ -20,6 +21,26 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const profile = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const admin = useQuery({ ...isStaffQuery(user?.id ?? ""), enabled: !!user });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const canUseColors = !!(user && (admin.data || profile.data?.verified));
 
   const signOut = async () => {
     await qc.cancelQueries();
@@ -44,6 +65,36 @@ export function SiteHeader() {
             BAG {count}
           </span>
 
+          {user && (
+            <>
+              <Link
+                to="/notifications"
+                aria-label={
+                  badges.notifications > 0
+                    ? `Notifications (${badges.notifications} unread)`
+                    : "Notifications"
+                }
+                title="Notifications"
+                className="relative inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-sm leading-none transition-colors hover:bg-muted"
+              >
+                <span aria-hidden="true">🔔</span>
+                {badges.notifications > 0 && (
+                  <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-primary-foreground">
+                    {badges.notifications > 99 ? "99+" : badges.notifications}
+                  </span>
+                )}
+              </Link>
+              <Link
+                to="/settings"
+                aria-label="Settings"
+                title="Settings"
+                className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-sm leading-none transition-colors hover:bg-muted"
+              >
+                <span aria-hidden="true">⚙️</span>
+              </Link>
+            </>
+          )}
+
           {user && profile.data && (
             <Link to="/settings" aria-label="Your profile">
               <ProfileAvatar
@@ -53,6 +104,46 @@ export function SiteHeader() {
               />
             </Link>
           )}
+
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              onClick={() => setMenuOpen((v) => !v)}
+              className="inline-flex size-9 flex-col items-center justify-center gap-1 rounded-full border border-border bg-card transition-colors hover:bg-muted"
+            >
+              <span className="block h-0.5 w-4 bg-foreground" />
+              <span className="block h-0.5 w-4 bg-foreground" />
+              <span className="block h-0.5 w-4 bg-foreground" />
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-11 z-50 min-w-44 rounded-lg border border-border bg-card p-1.5 shadow-md"
+              >
+                {canUseColors && (
+                  <Link
+                    to="/appearance"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="block rounded-md px-3 py-2 text-xs tracking-[0.14em] text-foreground transition-colors hover:bg-muted"
+                  >
+                    Colors
+                  </Link>
+                )}
+                <Link
+                  to="/safety"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-md px-3 py-2 text-xs tracking-[0.14em] text-foreground transition-colors hover:bg-muted"
+                >
+                  Safety features
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <nav className="flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-border px-4 py-3">
@@ -76,24 +167,8 @@ export function SiteHeader() {
                 <span aria-label={`${badges.messages} unread messages`}>({badges.messages})</span>
               )}
             </Link>
-            <Link to="/notifications" className={navClass} activeProps={active}>
-              NOTIFICATIONS{" "}
-              {badges.notifications > 0 && (
-                <span aria-label={`${badges.notifications} unread notifications`}>
-                  ({badges.notifications})
-                </span>
-              )}
-            </Link>
-            {(admin.data || profile.data?.verified) && (
-              <Link to="/appearance" className={navClass} activeProps={active}>
-                COLORS
-              </Link>
-            )}
           </>
         )}
-        <Link to="/safety" className={navClass} activeProps={active}>
-          SAFETY
-        </Link>
         {admin.data && (
           <Link to="/admin" className={navClass} activeProps={active}>
             MODERATE

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Music, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,7 @@ import { createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
 
 const field = "w-full border border-border bg-background px-3 py-2 text-sm focus:outline-hidden";
+const MAX_PHOTOS = 10;
 
 async function upload(userId: string, file: File) {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
@@ -22,30 +23,86 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const create = useServerFn(createPost);
   const [kind, setKind] = useState<"post" | "story">("post");
   const [caption, setCaption] = useState("");
-  const [media, setMedia] = useState<File | null>(null);
+  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [music, setMusic] = useState<File | null>(null);
   const [musicTitle, setMusicTitle] = useState("");
-  const preview = media ? URL.createObjectURL(media) : null;
+
+  const previews = useMemo(
+    () => mediaFiles.map((f) => ({ file: f, url: URL.createObjectURL(f) })),
+    [mediaFiles],
+  );
+  useEffect(() => {
+    return () => {
+      for (const p of previews) URL.revokeObjectURL(p.url);
+    };
+  }, [previews]);
+
+  const addFiles = (incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0) return;
+    const list = Array.from(incoming);
+    const firstVideo = list.find((f) => f.type.startsWith("video"));
+    if (firstVideo) {
+      setMediaFiles([firstVideo]);
+      return;
+    }
+    const images = list.filter((f) => f.type.startsWith("image"));
+    if (!images.length) return;
+    setMediaFiles((prev) => {
+      const existingImages = prev.filter((f) => f.type.startsWith("image"));
+      const combined = [...existingImages, ...images].slice(0, MAX_PHOTOS);
+      if (existingImages.length + images.length > MAX_PHOTOS) {
+        toast.info(`You can add up to ${MAX_PHOTOS} photos per post.`);
+      }
+      return combined;
+    });
+  };
 
   const submit = useMutation({
     mutationFn: async () => {
-      const mediaPath = media ? await upload(userId, media) : null;
+      const first = mediaFiles[0] ?? null;
+      const mediaPath = first ? await upload(userId, first) : null;
       const musicPath = music ? await upload(userId, music) : null;
-      return create({
+      const res = await create({
         data: {
           kind,
           caption,
           mediaPath,
-          mediaType: media ? (media.type.startsWith("video") ? "video" : "image") : null,
+          mediaType: first ? (first.type.startsWith("video") ? "video" : "image") : null,
           musicPath,
           musicTitle: music ? musicTitle || music.name.replace(/\.[^.]+$/, "") : "",
         },
       });
+      if (res.ok && mediaPath && mediaFiles.length > 1 && first && !first.type.startsWith("video")) {
+        const { data: created } = await supabase
+          .from("posts")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("media_path", mediaPath)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (created?.id) {
+          const extraPaths: string[] = [];
+          for (const extra of mediaFiles.slice(1)) {
+            extraPaths.push(await upload(userId, extra));
+          }
+          const rows = extraPaths.map((storage_path, idx) => ({
+            post_id: created.id,
+            storage_path,
+            position: idx + 1,
+          }));
+          const { error: extraErr } = await (supabase as any).from("wc62_post_media").insert(rows);
+          if (extraErr) {
+            toast.error("First photo posted, but extra photos couldn't be saved. Run upgrade-v6.2-all-in-one.sql first.");
+          }
+        }
+      }
+      return res;
     },
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.message, { duration: 8000 }); return; }
       toast.success(r.message);
-      setCaption(""); setMedia(null); setMusic(null); setMusicTitle("");
+      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle("");
       qc.invalidateQueries();
       onDone?.();
     },
@@ -53,6 +110,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   });
 
   const tags = extractHashtags(caption);
+  const isVideo = mediaFiles[0]?.type.startsWith("video") ?? false;
   return (
     <div className="max-w-md space-y-3 border border-border bg-card p-5">
       <div role="tablist" className="grid grid-cols-2 border border-border text-[11px] font-bold tracking-wider">
@@ -63,15 +121,66 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
         ))}
       </div>
 
-      {preview && media ? (
-        <div className="relative">
-          {media.type.startsWith("video") ? <video src={preview} controls className="max-h-80 w-full object-contain" /> : <img src={preview} alt="Preview" className="max-h-80 w-full object-contain" />}
-          <button aria-label="Remove photo or video" onClick={() => setMedia(null)} className="absolute right-2 top-2 bg-background/80 p-1"><X className="size-4" /></button>
+      {previews.length > 0 ? (
+        <div className="space-y-2">
+          {isVideo ? (
+            <div className="relative">
+              <video src={previews[0]?.url} controls className="max-h-80 w-full object-contain" />
+              <button aria-label="Remove video" onClick={() => setMediaFiles([])} className="absolute right-2 top-2 bg-background/80 p-1"><X className="size-4" /></button>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {previews.map((p, idx) => (
+                  <div key={`${p.file.name}-${idx}`} className="relative aspect-square overflow-hidden border border-border">
+                    <img src={p.url} alt={`Photo ${idx + 1}`} className="size-full object-cover" />
+                    <button
+                      type="button"
+                      aria-label={`Remove photo ${idx + 1}`}
+                      onClick={() => setMediaFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute right-1 top-1 bg-background/85 p-0.5"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{previews.length} / {MAX_PHOTOS} photos</span>
+                {previews.length < MAX_PHOTOS && (
+                  <label className="cursor-pointer font-bold tracking-wider text-foreground hover:underline">
+                    + ADD MORE PHOTOS
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      aria-label="Add more photos"
+                      className="sr-only"
+                      onChange={(e) => {
+                        addFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <label className="flex cursor-pointer items-center justify-center gap-2 border border-dashed border-border py-8 text-xs tracking-wider text-muted-foreground">
-          <ImagePlus className="size-4" /> ADD PHOTO OR VIDEO
-          <input type="file" accept="image/*,video/*" aria-label="Photo or video" className="sr-only" onChange={(e) => setMedia(e.target.files?.[0] ?? null)} />
+          <ImagePlus className="size-4" /> ADD PHOTOS OR VIDEO
+          <input
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            aria-label="Photos or video"
+            className="sr-only"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
         </label>
       )}
 
@@ -90,7 +199,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
         </label>
       )}
 
-      <button onClick={() => submit.mutate()} disabled={submit.isPending || (!media && !caption.trim())} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
+      <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim())} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
         {submit.isPending ? "SAFETY CHECK…" : kind === "story" ? "SHARE STORY" : "POST"}
       </button>
       <p className="text-[10px] leading-relaxed text-muted-foreground">Every post is safety-checked. Be kind — hate, bullying and adult content are never allowed.</p>

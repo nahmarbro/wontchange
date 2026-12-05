@@ -78,22 +78,100 @@ export function Caption({ text }: { text: string }) {
 }
 
 export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) {
+  const [extraUrls, setExtraUrls] = useState<string[]>([]);
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (!post.media_url || post.media_type === "video") return;
+    let active = true;
+    setExtraUrls([]);
+    setIndex(0);
+    const db = supabase as any;
+    db.from("wc62_post_media")
+      .select("storage_path, position")
+      .eq("post_id", post.id)
+      .order("position", { ascending: true })
+      .then(async ({ data }: { data: { storage_path: string }[] | null }) => {
+        if (!active || !data?.length) return;
+        const signed = await Promise.all(
+          data.map(async (row) => {
+            const { data: s } = await supabase.storage
+              .from("media")
+              .createSignedUrl(row.storage_path, 3600);
+            return s?.signedUrl ?? null;
+          }),
+        );
+        if (active) setExtraUrls(signed.filter((u): u is string => !!u));
+      });
+    return () => {
+      active = false;
+    };
+  }, [post.id, post.media_url, post.media_type]);
+
   if (!post.media_url) return null;
-  return post.media_type === "video" ? (
-    <video
-      src={post.media_url}
-      controls
-      playsInline
-      preload="none"
-      className="aspect-[4/5] w-full bg-background object-cover"
-    />
-  ) : (
-    <img
-      src={post.media_url}
-      alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
-      loading={eager ? "eager" : "lazy"}
-      className="aspect-[4/5] w-full object-cover"
-    />
+  if (post.media_type === "video") {
+    return (
+      <video
+        src={post.media_url}
+        controls
+        playsInline
+        preload="none"
+        className="aspect-[4/5] w-full bg-background object-cover"
+      />
+    );
+  }
+
+  const photos = [post.media_url, ...extraUrls];
+  const current = photos[index] ?? post.media_url;
+  const total = photos.length;
+
+  return (
+    <div className="relative">
+      <img
+        src={current}
+        alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
+        loading={eager ? "eager" : "lazy"}
+        className="aspect-[4/5] w-full object-cover"
+      />
+      {total > 1 && (
+        <>
+          <span className="absolute right-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold tracking-wider text-foreground">
+            {index + 1} / {total}
+          </span>
+          <button
+            type="button"
+            aria-label="Previous photo"
+            onClick={() => setIndex((i) => (i - 1 + total) % total)}
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label="Next photo"
+            onClick={() => setIndex((i) => (i + 1) % total)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"
+          >
+            ›
+          </button>
+          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {photos.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Photo ${i + 1}`}
+                onClick={() => setIndex(i)}
+                className={
+                  i === index
+                    ? "size-2 rounded-full bg-primary"
+                    : "size-2 rounded-full bg-background/70"
+                }
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
