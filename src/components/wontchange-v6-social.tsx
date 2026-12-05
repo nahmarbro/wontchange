@@ -1,0 +1,1545 @@
+import React, { useEffect, useRef, useState } from "react";
+import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
+import { StaffIdentity } from "./wontchange-v5-staff";
+export type ButtonComponent = React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>;
+// Standalone host adapter. Pass the app's design-system Button if desired.
+const NativeButton: ButtonComponent = (props) => <button {...props} />;
+type Base = { client?: Client; supabase?: Client; Button?: ButtonComponent };
+const dbFor = (p: Base): Client => p.supabase ?? p.client;
+export function check(error: unknown): void {
+  if (error)
+    throw new Error(
+      typeof error === "object" && "message" in error ? String(error.message) : "Please try again.",
+    );
+}
+const message = (e: unknown) => (e instanceof Error ? e.message : "Please try again.");
+const emit = (name: string) => window.dispatchEvent(new Event(`wc6:${name}`));
+function useAction() {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const pending = useRef(false);
+  const run = async (fn: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  return { busy, error, run };
+}
+function ErrorLine({ text }: { text: string }) {
+  return text ? (
+    <p role="alert" className="wc6-error">
+      {text}
+    </p>
+  ) : null;
+}
+export function Surface({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`wc6 ${className}`}>
+      <style>{CSS}</style>
+      {children}
+    </div>
+  );
+}
+const CSS = `
+.wc6{--wc6-bg:var(--background,#101114);--wc6-fg:var(--foreground,#f4f5f7);--wc6-muted:var(--muted-foreground,#a9aab2);--wc6-line:var(--border,#303239);--wc6-card:var(--card,#202228);--wc6-accent:var(--primary,#f4f5f7);--wc6-on-accent:var(--primary-foreground,#101114);--wc6-danger:var(--destructive,#ef6678);color:var(--wc6-fg);font:inherit;letter-spacing:0;min-width:0}
+.wc6 *{box-sizing:border-box}.wc6 button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}.wc6 button:disabled{opacity:.5;cursor:wait}.wc6 button:focus-visible,.wc6 input:focus-visible,.wc6 textarea:focus-visible{outline:2px solid var(--wc6-accent);outline-offset:3px}
+.wc6 .wc6-action{border:1px solid var(--wc6-line);border-radius:6px;padding:8px 12px;font-size:13px}.wc6 .wc6-primary{background:var(--wc6-accent);color:var(--wc6-on-accent)}.wc6 input:not([type=checkbox]):not([type=range]),.wc6 textarea{font:inherit;background:var(--wc6-bg);color:var(--wc6-fg);border:1px solid var(--wc6-line);border-radius:6px;padding:10px;min-width:0;width:100%}.wc6 .wc6-row{display:flex;align-items:center;gap:12px;min-width:0}.wc6 .wc6-grow{flex:1;min-width:0}.wc6 .wc6-muted{color:var(--wc6-muted);font-size:12px}.wc6 .wc6-error{color:var(--wc6-danger);font-size:13px}.wc6 .wc6-avatar{width:40px;height:40px;flex-shrink:0;border-radius:50%;object-fit:cover;background:var(--wc6-card);display:grid;place-items:center}.wc6 .wc6-list{display:grid;gap:16px;padding:12px 0}.wc6 .wc6-tabs{display:flex;gap:20px;border-bottom:1px solid var(--wc6-line);margin:18px 0}.wc6 .wc6-tabs button{padding:12px 0;font-weight:600}.wc6 .wc6-tabs button[aria-selected=true]{border-bottom:2px solid var(--wc6-fg)}.wc6 .wc6-comment{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start}.wc6 .wc6-comment p{margin:0;overflow-wrap:anywhere;font-size:14px}.wc6 .wc6-comment-foot{display:flex;gap:12px;margin-top:6px;color:var(--wc6-muted);font-size:11px}.wc6 .wc6-composer{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--wc6-line)}.wc6 .wc6-composer input{border-radius:999px!important}.wc6 .wc6-track{padding:14px 0;border-bottom:1px solid var(--wc6-line)}.wc6 audio{width:100%;max-width:360px;height:34px;margin-top:8px}.wc6 .wc6-upload{display:grid;gap:10px;margin:16px 0}.wc6 .wc6-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.wc6 .wc6-pin{position:relative;min-width:0}.wc6 .wc6-pin img,.wc6 .wc6-pin video{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}.wc6 .wc6-pin .wc6-action{position:absolute;top:6px;right:6px;background:var(--wc6-bg)}
+.wc6.wc6-chat{position:fixed;inset: max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));margin:auto;max-width:900px;height:min(760px,calc(100dvh - 40px));background:var(--wc6-bg);z-index:10000;border:1px solid var(--wc6-line);border-radius:8px;display:grid;grid-template-columns:310px minmax(0,1fr);overflow:hidden}.wc6 .wc6-inbox{border-right:1px solid var(--wc6-line);overflow-y:auto;padding:20px}.wc6 .wc6-chat-head{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid var(--wc6-line)}.wc6 .wc6-chat-head h2{font-size:18px;font-weight:700;margin:0}.wc6 .wc6-inbox-item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px 0}.wc6 .wc6-inbox-item .wc6-avatar{width:54px;height:54px}.wc6 .wc6-preview{display:block;font-size:13px;color:var(--wc6-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}.wc6 .wc6-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--wc6-accent)}.wc6 .wc6-thread{display:flex;flex-direction:column;min-height:0;min-width:0}.wc6 .wc6-messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}.wc6 .wc6-bubble{max-width:82%;align-self:flex-start;overflow-wrap:anywhere}.wc6 .wc6-bubble.mine{align-self:flex-end}.wc6 .wc6-bubble-body{background:var(--wc6-card);padding:10px 15px;border-radius:18px;font-size:14px;white-space:pre-wrap}.wc6 .mine .wc6-bubble-body{background:var(--wc6-accent);color:var(--wc6-on-accent)}.wc6 .wc6-thread .wc6-composer{padding:12px}.wc6 .wc6-thread-empty{margin:auto;padding:24px;text-align:center}.wc6 .wc6-emoji{display:flex;gap:10px;padding:8px 12px;overflow-x:auto}.wc6 .wc6-emoji button{font-size:20px}.wc6 .wc6-new{padding:20px;overflow-y:auto}.wc6 .wc6-back{display:none}.wc6 .wc6-icon{width:36px;height:36px;display:grid;place-items:center;flex-shrink:0;font-size:20px}
+.wc6.wc61-embedded{position:relative;inset:auto;margin:0;max-width:none;width:100%;height:720px;max-height:calc(100dvh - 180px);z-index:auto}.wc6.wc61-embedded .wc6-tabs{gap:14px}.wc6.wc61-embedded .wc6-tabs button{font-size:12px}
+@media(max-width:640px){.wc6.wc61-embedded{inset:auto;min-height:420px;height:calc(100dvh - 150px)}.wc6.wc6-chat{inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);height:auto;max-height:none;border-radius:0;grid-template-columns:minmax(0,1fr)}.wc6 .wc6-inbox{border:0}.wc6 .wc6-back{display:grid}.wc6.wc6-chat[data-thread=true] .wc6-inbox{display:none}.wc6.wc6-chat[data-thread=false] .wc6-thread{display:none}.wc6 .wc6-pins{grid-template-columns:repeat(2,minmax(0,1fr))}.wc6 .wc6-rating{flex-wrap:wrap}.wc6 .wc6-rating input{max-width:150px}}
+@media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
+`;
+function Avatar({ label, src }: { label: string; src?: string | null }) {
+  return src ? (
+    <img className="wc6-avatar" src={src} alt={`${label}'s profile picture`} />
+  ) : (
+    <span className="wc6-avatar" aria-label={`${label}'s profile picture`}>
+      {label.replace(/^@/, "").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+export async function resolvePeople(db: Client, ids: string[]): Promise<PersonOption[]> {
+  if (!ids.length) return [];
+  const r = await db.from("profiles").select("id,username,avatar_url").in("id", ids);
+  check(r.error);
+  return Promise.all(
+    (r.data ?? []).map(async (p: { id: string; username: string; avatar_url: string | null }) => {
+      let url = p.avatar_url;
+      if (url && !/^https?:\/\//.test(url)) {
+        const s = await db.storage.from("avatars").createSignedUrl(url, 3600);
+        url = s.error ? null : s.data?.signedUrl;
+      }
+      return { id: p.id, label: p.username, ...(url ? { avatarUrl: url } : {}) };
+    }),
+  );
+}
+export function FollowButton(
+  p: Base & {
+    currentUserId: string | null;
+    targetUserId: string;
+    onChange?: (next: boolean) => void;
+  },
+) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [following, setFollowing] = useState(false),
+    [loading, setLoading] = useState(true);
+  const a = useAction();
+  useEffect(() => {
+    let alive = true;
+    setFollowing(false);
+    setLoading(true);
+    if (!db || !p.currentUserId) {
+      setLoading(false);
+      return;
+    }
+    db.from("user_follows")
+      .select("follower_id")
+      .eq("follower_id", p.currentUserId)
+      .eq("following_id", p.targetUserId)
+      .maybeSingle()
+      .then((r: { data: unknown; error: unknown }) => {
+        if (alive) {
+          if (!r.error) setFollowing(Boolean(r.data));
+          setLoading(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [db, p.currentUserId, p.targetUserId]);
+  if (!db || !p.currentUserId || p.currentUserId === p.targetUserId) return null;
+  return (
+    <Surface>
+      <Button
+        className={`wc6-action ${following ? "" : "wc6-primary"}`}
+        disabled={a.busy || loading}
+        aria-pressed={following}
+        onClick={() =>
+          void a.run(async () => {
+            const r = following
+              ? await db
+                  .from("user_follows")
+                  .delete()
+                  .eq("follower_id", p.currentUserId)
+                  .eq("following_id", p.targetUserId)
+              : await db
+                  .from("user_follows")
+                  .insert({ follower_id: p.currentUserId, following_id: p.targetUserId });
+            check(r.error);
+            setFollowing(!following);
+            p.onChange?.(!following);
+            emit("follows");
+          })
+        }
+      >
+        {following ? "Following" : "Follow"}
+      </Button>
+      <ErrorLine text={a.error} />
+    </Surface>
+  );
+}
+export function FollowStats(p: Base & { profileUserId: string; people?: PersonOption[] }) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [counts, setCounts] = useState({ followers: 0, following: 0 }),
+    [open, setOpen] = useState<"followers" | "following" | null>(null),
+    [list, setList] = useState<PersonOption[]>([]),
+    [offset, setOffset] = useState(0);
+  const a = useAction();
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      if (!db) return;
+      const r = await db.rpc("wc6_follow_counts", { p_user: p.profileUserId });
+      if (alive && !r.error && r.data?.[0]) setCounts(r.data[0]);
+    };
+    void load();
+    window.addEventListener("wc6:follows", load);
+    return () => {
+      alive = false;
+      window.removeEventListener("wc6:follows", load);
+    };
+  }, [db, p.profileUserId]);
+  const loadList = (side: "followers" | "following", start = 0) =>
+    void a.run(async () => {
+      const r = await db
+        .from("user_follows")
+        .select(side === "followers" ? "follower_id" : "following_id")
+        .eq(side === "followers" ? "following_id" : "follower_id", p.profileUserId)
+        .order("created_at", { ascending: false })
+        .range(start, start + 49);
+      check(r.error);
+      const people = await resolvePeople(
+        db,
+        (r.data ?? []).map(
+          (x: Record<string, string>) => x[side === "followers" ? "follower_id" : "following_id"],
+        ),
+      );
+      setList((prev) => (start ? [...prev, ...people] : people));
+      setOffset(start);
+      setOpen(side);
+    });
+  if (!db) return null;
+  return (
+    <Surface>
+      <div className="wc6-row">
+        <Button onClick={() => loadList("followers")}>
+          <strong>{counts.followers}</strong> followers
+        </Button>
+        <Button onClick={() => loadList("following")}>
+          <strong>{counts.following}</strong> following
+        </Button>
+      </div>
+      {open && (
+        <section aria-label={open}>
+          <div className="wc6-row">
+            <h3 className="wc6-grow">{open}</h3>
+            <Button aria-label="Close follower list" onClick={() => setOpen(null)}>
+              ×
+            </Button>
+          </div>
+          <div className="wc6-list">
+            {list.map((person) => (
+              <a
+                className="wc6-row"
+                key={person.id}
+                href={`/u/${encodeURIComponent(person.label.replace(/^@/, ""))}`}
+              >
+                <Avatar label={person.label} src={person.avatarUrl ?? null} />@
+                {person.label.replace(/^@/, "")}
+              </a>
+            ))}
+            {!list.length && <p>No one yet.</p>}
+          </div>
+          {list.length < counts[open] && (
+            <Button
+              className="wc6-action"
+              disabled={a.busy}
+              onClick={() => loadList(open, offset + 50)}
+            >
+              Load more
+            </Button>
+          )}
+        </section>
+      )}
+      <ErrorLine text={a.error} />
+    </Surface>
+  );
+}
+export function OutfitRating(p: Base & { currentUserId: string | null; postId: string }) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [score, setScore] = useState(8),
+    [mine, setMine] = useState<number | null>(null),
+    [stats, setStats] = useState({ average: 0, total: 0 }),
+    [loaded, setLoaded] = useState(false);
+  const a = useAction();
+  const load = async () => {
+    const r = await db.rpc("wc6_rating_summary", { p_post: String(p.postId) });
+    check(r.error);
+    const s = r.data?.[0];
+    if (s) {
+      setStats({ average: Number(s.average), total: Number(s.total) });
+      setMine(s.mine);
+      setScore(s.mine ?? 8);
+    }
+    setLoaded(true);
+  };
+  useEffect(() => {
+    setLoaded(false);
+    setMine(null);
+    void a.run(load);
+  }, [db, p.postId, p.currentUserId]);
+  return (
+    <Surface>
+      <div className="wc6-row wc6-rating">
+        <span>
+          Rating <strong>{stats.total ? stats.average.toFixed(1) : "—"}/10</strong>{" "}
+          <span className="wc6-muted">({stats.total})</span>
+        </span>
+        {p.currentUserId && (
+          <>
+            <input
+              aria-label="Your rating"
+              type="range"
+              min={1}
+              max={10}
+              step={1}
+              value={score}
+              onChange={(e) => setScore(Number(e.target.value))}
+            />
+            <span>{score}/10</span>
+            <Button
+              className="wc6-action"
+              disabled={a.busy || !loaded}
+              onClick={() =>
+                void a.run(async () => {
+                  const r = await db.from("wc3_ratings").upsert(
+                    {
+                      post_id: String(p.postId),
+                      user_id: p.currentUserId,
+                      score,
+                      updated_at: new Date().toISOString(),
+                    },
+                    { onConflict: "post_id,user_id" },
+                  );
+                  check(r.error);
+                  await load();
+                })
+              }
+            >
+              {a.busy ? "Saving…" : mine === score ? "Saved" : "Rate"}
+            </Button>
+          </>
+        )}
+      </div>
+      {mine !== null && <p className="wc6-muted">Your saved rating: {mine}/10</p>}
+      <ErrorLine text={a.error} />
+    </Surface>
+  );
+}
+export function PinButton(p: Base & { currentUserId: string | null; postId: string }) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [pinned, setPinned] = useState(false);
+  const a = useAction();
+  useEffect(() => {
+    let alive = true;
+    setPinned(false);
+    if (p.currentUserId)
+      db.from("profile_pins")
+        .select("post_id")
+        .eq("user_id", p.currentUserId)
+        .eq("post_id", String(p.postId))
+        .maybeSingle()
+        .then((r: { data: unknown }) => {
+          if (alive) setPinned(Boolean(r.data));
+        });
+    return () => {
+      alive = false;
+    };
+  }, [db, p.currentUserId, p.postId]);
+  if (!p.currentUserId) return null;
+  return (
+    <Surface>
+      <Button
+        className="wc6-action"
+        aria-pressed={pinned}
+        disabled={a.busy}
+        onClick={() =>
+          void a.run(async () => {
+            const r = pinned
+              ? await db
+                  .from("profile_pins")
+                  .delete()
+                  .eq("user_id", p.currentUserId)
+                  .eq("post_id", String(p.postId))
+              : await db
+                  .from("profile_pins")
+                  .insert({ user_id: p.currentUserId, post_id: String(p.postId) });
+            check(r.error);
+            setPinned(!pinned);
+            emit("pins");
+          })
+        }
+      >
+        {pinned ? "Pinned" : "Pin"}
+      </Button>
+      <ErrorLine text={a.error} />
+    </Surface>
+  );
+}
+export function LibraryAudio(p: Base & { bucket: string; path: string }) {
+  const db = dbFor(p);
+  const [url, setUrl] = useState(""),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await db.storage.from(p.bucket).createSignedUrl(p.path, 3600);
+        check(r.error);
+        if (alive) setUrl(r.data.signedUrl);
+      } catch (e) {
+        if (alive) setError(message(e));
+      }
+    };
+    void load();
+    const timer = setInterval(load, 3300000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [db, p.bucket, p.path]);
+  return (
+    <Surface>
+      {url && <audio controls preload="none" src={url} aria-label="Play audio" />}
+      <ErrorLine text={error} />
+    </Surface>
+  );
+}
+export function MusicSelection(
+  p: Base & {
+    currentUserId: string | null;
+    postId?: string;
+    onSelect?: (t: Track) => void | Promise<void>;
+    maxUploadBytes?: number;
+    schemaVersion?: string;
+  },
+) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [tracks, setTracks] = useState<Track[]>([]),
+    [saved, setSaved] = useState<string[]>([]),
+    [tab, setTab] = useState<"library" | "saved">("library"),
+    [page, setPage] = useState(0),
+    [more, setMore] = useState(false),
+    [query, setQuery] = useState(""),
+    [title, setTitle] = useState(""),
+    [artist, setArtist] = useState(""),
+    [rights, setRights] = useState(false),
+    [file, setFile] = useState<File | null>(null),
+    [selected, setSelected] = useState<Track | null>(null),
+    [notice, setNotice] = useState("");
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const a = useAction();
+  const load = async (start = 0) => {
+    let q = db
+      .from("wc3_tracks")
+      .select("id,title,artist,storage_path")
+      .order("created_at", { ascending: false })
+      .range(start, start + 49);
+    if (query.trim()) q = q.ilike("title", `%${query.trim().replace(/[%_]/g, "")}%`);
+    if (tab === "saved") {
+      const s = await db
+        .from("wc6_music_saves")
+        .select("track_id")
+        .eq("user_id", p.currentUserId)
+        .order("created_at", { ascending: false });
+      check(s.error);
+      const ids = (s.data ?? []).map((x: { track_id: string }) => x.track_id);
+      setSaved(ids);
+      if (!ids.length) {
+        setTracks([]);
+        setMore(false);
+        return;
+      }
+      q = q.in("id", ids);
+    }
+    const r = await q;
+    check(r.error);
+    setTracks((prev) => (start ? [...prev, ...r.data] : (r.data ?? [])));
+    setMore((r.data ?? []).length === 50);
+    setPage(start);
+  };
+  useEffect(() => {
+    void a.run(async () => {
+      if (p.currentUserId) {
+        const s = await db
+          .from("wc6_music_saves")
+          .select("track_id")
+          .eq("user_id", p.currentUserId);
+        check(s.error);
+        setSaved((s.data ?? []).map((x: { track_id: string }) => x.track_id));
+      } else setSaved([]);
+      await load();
+    });
+  }, [db, p.currentUserId, tab, query]);
+  const upload = () =>
+    void a.run(async () => {
+      if (!p.currentUserId || !file || !title.trim() || !rights)
+        throw new Error("Add a title, audio and permission to share it.");
+      if (file.size <= 0 || file.size > (p.maxUploadBytes ?? 50 * 1024 * 1024))
+        throw new Error("Audio must be non-empty and at most 50 MB.");
+      if (!file.type.startsWith("audio/")) throw new Error("Choose an audio file.");
+      const path = `${p.currentUserId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const up = await db.storage.from("wc3-music").upload(path, file, { contentType: file.type });
+      check(up.error);
+      try {
+        const r = await db.from("wc3_tracks").insert({
+          uploader_id: p.currentUserId,
+          rights_confirmed: true,
+          title: title.trim(),
+          artist: artist.trim(),
+          storage_path: path,
+        });
+        check(r.error);
+      } catch (e) {
+        await db.storage.from("wc3-music").remove([path]);
+        throw e;
+      }
+      setTitle("");
+      setArtist("");
+      setRights(false);
+      setFile(null);
+      if (fileRef.current) fileRef.current.value = "";
+      setNotice("Published to the public library.");
+      setTab("library");
+      await load();
+    });
+  return (
+    <Surface>
+      <h2>Music library</h2>
+      <div role="tablist" className="wc6-tabs">
+        <Button role="tab" aria-selected={tab === "library"} onClick={() => setTab("library")}>
+          Public library
+        </Button>
+        {p.currentUserId && (
+          <Button role="tab" aria-selected={tab === "saved"} onClick={() => setTab("saved")}>
+            Saved songs
+          </Button>
+        )}
+      </div>
+      <input
+        aria-label="Search library"
+        placeholder="Search songs"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {p.currentUserId && (
+        <details>
+          <summary>Publish a song</summary>
+          <form
+            className="wc6-upload"
+            onSubmit={(e) => {
+              e.preventDefault();
+              upload();
+            }}
+          >
+            <input
+              aria-label="Track title"
+              maxLength={120}
+              value={title}
+              placeholder="Song title"
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <input
+              aria-label="Artist"
+              maxLength={120}
+              value={artist}
+              placeholder="Artist"
+              onChange={(e) => setArtist(e.target.value)}
+            />
+            <input
+              ref={fileRef}
+              aria-label="Audio file"
+              type="file"
+              accept="audio/*"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            <label className="wc6-row">
+              <input
+                type="checkbox"
+                checked={rights}
+                onChange={(e) => setRights(e.target.checked)}
+              />
+              I have permission to share this audio
+            </label>
+            <Button
+              className="wc6-action wc6-primary"
+              type="submit"
+              disabled={a.busy || !rights || !file || !title.trim()}
+            >
+              Publish song
+            </Button>
+          </form>
+        </details>
+      )}
+      {tracks.map((t) => (
+        <article key={t.id} className="wc6-track">
+          <div className="wc6-row">
+            <div className="wc6-grow">
+              <strong>{t.title}</strong>
+              <div className="wc6-muted">{t.artist}</div>
+            </div>
+            {p.currentUserId && (
+              <Button
+                aria-label={`${saved.includes(t.id) ? "Unsave" : "Save"} ${t.title}`}
+                aria-pressed={saved.includes(t.id)}
+                className="wc6-action"
+                disabled={a.busy}
+                onClick={() =>
+                  void a.run(async () => {
+                    const isSaved = saved.includes(t.id);
+                    const r = isSaved
+                      ? await db
+                          .from("wc6_music_saves")
+                          .delete()
+                          .eq("user_id", p.currentUserId)
+                          .eq("track_id", t.id)
+                      : await db
+                          .from("wc6_music_saves")
+                          .insert({ user_id: p.currentUserId, track_id: t.id });
+                    check(r.error);
+                    setSaved((prev) =>
+                      isSaved ? prev.filter((id) => id !== t.id) : [...prev, t.id],
+                    );
+                    if (tab === "saved") setTracks((prev) => prev.filter((x) => x.id !== t.id));
+                  })
+                }
+              >
+                {saved.includes(t.id) ? "Saved" : "Save"}
+              </Button>
+            )}
+            {(p.postId || p.onSelect) && (
+              <Button className="wc6-action" onClick={() => setSelected(t)}>
+                Use
+              </Button>
+            )}
+          </div>
+          <LibraryAudio client={db} bucket="wc3-music" path={t.storage_path} />
+        </article>
+      ))}
+      {!tracks.length && !a.busy && <p>No songs yet.</p>}
+      {more && (
+        <Button
+          className="wc6-action"
+          disabled={a.busy}
+          onClick={() => void a.run(() => load(page + 50))}
+        >
+          Load more
+        </Button>
+      )}
+      {selected && (
+        <div className="wc6-row">
+          <span className="wc6-grow">{selected.title}</span>
+          <Button
+            className="wc6-action"
+            disabled={a.busy}
+            onClick={() =>
+              void a.run(async () => {
+                if (p.postId) {
+                  const r = await db
+                    .from("wc3_post_music")
+                    .upsert(
+                      { post_id: String(p.postId), track_id: selected.id },
+                      { onConflict: "post_id" },
+                    );
+                  check(r.error);
+                }
+                await p.onSelect?.(selected);
+                setSelected(null);
+                setNotice("Song attached.");
+              })
+            }
+          >
+            Confirm music
+          </Button>
+          <Button onClick={() => setSelected(null)}>Cancel</Button>
+        </div>
+      )}
+      <p role="status">{notice}</p>
+      <ErrorLine text={a.error} />
+    </Surface>
+  );
+}
+type Comment = {
+  id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  parent_id: string | null;
+  likes: number;
+  liked: boolean;
+};
+export function CommentsSection(
+  p: Base & { currentUserId: string | null; postId: string; people?: PersonOption[] },
+) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [open, setOpen] = useState(false),
+    [rows, setRows] = useState<Comment[]>([]),
+    [people, setPeople] = useState<PersonOption[]>([]),
+    [draft, setDraft] = useState(""),
+    [reply, setReply] = useState<Comment | null>(null),
+    [more, setMore] = useState(false),
+    [page, setPage] = useState(0);
+  const a = useAction(),
+    input = useRef<HTMLInputElement | null>(null);
+  const load = async (start = 0) => {
+    const r = await db.rpc("wc6_comments", { p_post: String(p.postId), p_offset: start });
+    check(r.error);
+    const list: Comment[] = r.data ?? [];
+    const profiles = await resolvePeople(db, [...new Set(list.map((c) => c.user_id))]);
+    setPeople((prev) => [...prev.filter((x) => !profiles.some((y) => y.id === x.id)), ...profiles]);
+    setRows((prev) => (start ? [...prev, ...list] : list));
+    setPage(start);
+    setMore(list.length === 50);
+  };
+  useEffect(() => {
+    if (!open) return;
+    void a.run(() => load());
+    const ch = db
+      .channel?.(`wc6-comments-${p.postId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "post_comments", filter: `post_id=eq.${p.postId}` },
+        () => void a.run(() => load()),
+      )
+      .subscribe();
+    return () => {
+      if (ch) void db.removeChannel(ch);
+    };
+  }, [db, p.postId, p.currentUserId, open]);
+  const identity = (id: string) =>
+    people.find((x) => x.id === id) ??
+    p.people?.find((x) => x.id === id) ?? { id, label: "member" };
+  return (
+    <Surface>
+      <Button className="wc6-action" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Comments
+      </Button>
+      {open && (
+        <section aria-label="Post comments">
+          <div className="wc6-row">
+            <h3 className="wc6-grow">Comments</h3>
+            <Button
+              aria-label="Refresh comments"
+              disabled={a.busy}
+              onClick={() => void a.run(() => load())}
+            >
+              ↻
+            </Button>
+            <Button aria-label="Close comments" onClick={() => setOpen(false)}>
+              ×
+            </Button>
+          </div>
+          <div className="wc6-list">
+            {rows.map((c) => {
+              const person = identity(c.user_id);
+              const parent = rows.find((x) => x.id === c.parent_id);
+              return (
+                <div key={c.id} className="wc6-comment">
+                  <a href={`/u/${encodeURIComponent(person.label.replace(/^@/, ""))}`}>
+                    <Avatar label={person.label} src={person.avatarUrl ?? null} />
+                  </a>
+                  <div>
+                    <StaffIdentity
+                      supabase={db}
+                      userId={c.user_id}
+                      label={`@${person.label.replace(/^@/, "")}`}
+                      href={`/u/${encodeURIComponent(person.label.replace(/^@/, ""))}`}
+                    />
+                    {c.parent_id && (
+                      <p className="wc6-muted">
+                        Reply to @{parent ? identity(parent.user_id).label : "member"}
+                      </p>
+                    )}
+                    <p>{c.body}</p>
+                    <div className="wc6-comment-foot">
+                      <time dateTime={c.created_at}>
+                        {new Date(c.created_at).toLocaleDateString()}
+                      </time>
+                      {p.currentUserId && (
+                        <Button
+                          onClick={() => {
+                            setReply(c);
+                            input.current?.focus();
+                          }}
+                        >
+                          Reply
+                        </Button>
+                      )}
+                      {c.likes > 0 && <span>{c.likes} likes</span>}
+                      {c.user_id === p.currentUserId && (
+                        <Button
+                          aria-label="Delete comment"
+                          disabled={a.busy}
+                          onClick={() =>
+                            void a.run(async () => {
+                              const r = await db
+                                .from("post_comments")
+                                .delete()
+                                .eq("id", c.id)
+                                .eq("user_id", p.currentUserId);
+                              check(r.error);
+                              await load();
+                            })
+                          }
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {p.currentUserId && (
+                    <Button
+                      aria-label={`${c.liked ? "Unlike" : "Like"} comment`}
+                      aria-pressed={c.liked}
+                      disabled={a.busy}
+                      onClick={() =>
+                        void a.run(async () => {
+                          const r = c.liked
+                            ? await db
+                                .from("wc6_comment_likes")
+                                .delete()
+                                .eq("comment_id", c.id)
+                                .eq("user_id", p.currentUserId)
+                            : await db
+                                .from("wc6_comment_likes")
+                                .insert({ comment_id: c.id, user_id: p.currentUserId });
+                          check(r.error);
+                          await load();
+                        })
+                      }
+                    >
+                      {c.liked ? "♥" : "♡"}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+            {!rows.length && !a.busy && <p>No comments yet.</p>}
+          </div>
+          {more && (
+            <Button
+              className="wc6-action"
+              onClick={() => void a.run(() => load(page + 50))}
+              disabled={a.busy}
+            >
+              Load more
+            </Button>
+          )}
+          {reply && (
+            <div className="wc6-row wc6-muted">
+              <span className="wc6-grow">Replying to @{identity(reply.user_id).label}</span>
+              <Button aria-label="Cancel reply" onClick={() => setReply(null)}>
+                ×
+              </Button>
+            </div>
+          )}
+          {p.currentUserId ? (
+            <form
+              className="wc6-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void a.run(async () => {
+                  const text = draft.trim();
+                  if (!text || text.length > 280)
+                    throw new Error("Write a comment of 1–280 characters.");
+                  const r = await db.from("post_comments").insert({
+                    post_id: String(p.postId),
+                    user_id: p.currentUserId,
+                    body: text,
+                    parent_id: reply?.id ?? null,
+                  });
+                  check(r.error);
+                  setDraft("");
+                  setReply(null);
+                  await load();
+                });
+              }}
+            >
+              <Avatar
+                label={identity(p.currentUserId).label}
+                src={identity(p.currentUserId).avatarUrl ?? null}
+              />
+              <input
+                ref={input}
+                aria-label="Comment"
+                placeholder="Add a comment…"
+                value={draft}
+                maxLength={280}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <Button
+                aria-label="Post comment"
+                className="wc6-icon"
+                type="submit"
+                disabled={a.busy || !draft.trim()}
+              >
+                ↑
+              </Button>
+            </form>
+          ) : (
+            <p>Sign in to comment.</p>
+          )}
+          <ErrorLine text={a.error} />
+        </section>
+      )}
+    </Surface>
+  );
+}
+type Room = {
+  id: string;
+  kind: string;
+  title: string;
+  preview: string;
+  last_at: string;
+  unread: number;
+  folder: "primary" | "general";
+  pinned: boolean;
+  member_ids: string[];
+};
+type ChatMessage = {
+  id: string;
+  sender_id: string | null;
+  body: string;
+  voice_path: string | null;
+  created_at: string;
+};
+export function MessagesPanel(
+  p: Base & {
+    currentUserId: string;
+    people?: PersonOption[];
+    initialRecipientId?: string;
+    initialChatId?: string;
+    initialInvites?: boolean;
+    embedded?: boolean;
+    onClose?: () => void;
+  },
+) {
+  const db = dbFor(p),
+    Button = p.Button ?? NativeButton;
+  const [rooms, setRooms] = useState<Room[]>([]),
+    [active, setActive] = useState(p.initialChatId ?? ""),
+    [messages, setMessages] = useState<ChatMessage[]>([]),
+    [people, setPeople] = useState<PersonOption[]>(p.people ?? []),
+    [draft, setDraft] = useState(""),
+    [tab, setTab] = useState<"primary" | "general" | "invites">(
+      p.initialInvites ? "invites" : "primary",
+    ),
+    [creating, setCreating] = useState<"direct" | "group" | null>(null),
+    [selected, setSelected] = useState<string[]>([]),
+    [results, setResults] = useState<PersonOption[]>([]),
+    [invites, setInvites] = useState<
+      { id: string; title: string; inviter_id: string; chat_id: string }[]
+    >([]),
+    [title, setTitle] = useState(""),
+    [search, setSearch] = useState(""),
+    [older, setOlder] = useState(false),
+    [emoji, setEmoji] = useState(false),
+    [recording, setRecording] = useState(false),
+    [voice, setVoice] = useState<{ blob: Blob; seconds: number } | null>(null);
+  const a = useAction(),
+    rec = useRef<MediaRecorder | null>(null),
+    stream = useRef<MediaStream | null>(null),
+    timer = useRef<ReturnType<typeof setTimeout> | null>(null),
+    bottom = useRef<HTMLDivElement | null>(null),
+    activeRef = useRef("");
+  activeRef.current = active;
+  const person = (id: string | null) =>
+    people.find((x) => x.id === id) ?? { id: id ?? "", label: "member" };
+  const room = rooms.find((x) => x.id === active);
+  const loadRooms = async () => {
+    const r = await db.rpc("wc6_inbox");
+    check(r.error);
+    const list: Room[] = r.data ?? [];
+    setRooms(list);
+    const invitations = await db.rpc("wc61_invites");
+    check(invitations.error);
+    setInvites(invitations.data ?? []);
+    const ids = [
+      ...new Set([
+        ...list.flatMap((c) => c.member_ids),
+        ...(invitations.data ?? []).map((x: { inviter_id: string }) => x.inviter_id),
+      ]),
+    ];
+    const resolved = await resolvePeople(db, ids);
+    setPeople((prev) => [...prev.filter((x) => !resolved.some((y) => y.id === x.id)), ...resolved]);
+  };
+  const loadMessages = async (id: string, before?: string) => {
+    let q = db
+      .from("wc3_messages")
+      .select("id,sender_id,body,voice_path,created_at")
+      .eq("chat_id", id)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(50);
+    if (before) q = q.lt("created_at", before);
+    const r = await q;
+    check(r.error);
+    if (activeRef.current !== id) return;
+    const list: ChatMessage[] = [...(r.data ?? [])].reverse();
+    setMessages((prev) => (before ? [...list, ...prev] : list));
+    setOlder(list.length === 50);
+    const mark = await db.rpc("wc3_mark_read", { p_chat: id });
+    check(mark.error);
+    await loadRooms();
+  };
+  useEffect(() => {
+    void a.run(async () => {
+      await loadRooms();
+      if (activeRef.current) await loadMessages(activeRef.current);
+    });
+    if (p.initialRecipientId) setCreating("direct");
+    const refresh = () =>
+      void a.run(async () => {
+        await loadRooms();
+        if (activeRef.current) await loadMessages(activeRef.current);
+      });
+    const poll = setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    const ch = db
+      .channel?.(`wc6-inbox-${p.currentUserId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "wc3_messages" },
+        () =>
+          void a.run(async () => {
+            await loadRooms();
+            if (activeRef.current) await loadMessages(activeRef.current);
+          }),
+      )
+      .subscribe();
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener("focus", refresh);
+      if (ch) void db.removeChannel(ch);
+      if (rec.current?.state === "recording") rec.current.stop();
+      stream.current?.getTracks().forEach((t) => t.stop());
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [db, p.currentUserId]);
+  useEffect(() => {
+    setMessages([]);
+    if (active) void a.run(() => loadMessages(active));
+  }, [active]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") p.onClose?.();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [p.onClose]);
+  const record = async () => {
+    if (recording) {
+      rec.current?.stop();
+      setRecording(false);
+      return;
+    }
+    await a.run(async () => {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.current = s;
+      const r = new MediaRecorder(s);
+      rec.current = r;
+      const chunks: BlobPart[] = [];
+      const start = Date.now();
+      r.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      r.onstop = () => {
+        s.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        setVoice({
+          blob: new Blob(chunks, { type: r.mimeType }),
+          seconds: Math.min(60, Math.max(1, Math.round((Date.now() - start) / 1000))),
+        });
+      };
+      r.start();
+      setRecording(true);
+      timer.current = setTimeout(() => {
+        if (r.state === "recording") r.stop();
+      }, 60000);
+    });
+  };
+  useEffect(() => {
+    let alive = true;
+    setResults([]);
+    if (!creating || !search.trim()) return;
+    const delay = setTimeout(() => {
+      void db
+        .rpc("wc61_search_people", { p_query: search.trim(), p_group: creating === "group" })
+        .then(
+          async (r: {
+            data: { id: string; username: string; avatar_url: string | null }[];
+            error: unknown;
+          }) => {
+            check(r.error);
+            const resolved = await resolvePeople(
+              db,
+              (r.data ?? []).map((x) => x.id),
+            );
+            if (!alive) return;
+            setResults(resolved);
+            setPeople((prev) => [
+              ...prev.filter((x) => !resolved.some((y) => y.id === x.id)),
+              ...resolved,
+            ]);
+          },
+        )
+        .catch((e: unknown) => {
+          if (alive)
+            void a.run(async () => {
+              throw e;
+            });
+        });
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(delay);
+    };
+  }, [db, creating, search]);
+  const candidates = results;
+  const visible = rooms.filter(
+    (x) =>
+      x.folder === tab &&
+      (x.title || x.member_ids.map((id) => person(id).label).join(" "))
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  );
+  return (
+    <div
+      role={p.embedded ? "region" : "dialog"}
+      aria-modal={p.embedded ? undefined : true}
+      aria-label="Messages"
+      className={`wc6 wc6-chat ${p.embedded ? "wc61-embedded" : ""}`}
+      data-thread={Boolean(active || creating)}
+    >
+      <style>{CSS}</style>
+      <aside className="wc6-inbox">
+        <div className="wc6-row">
+          <h2 className="wc6-grow">MESSAGES</h2>
+          <Button
+            aria-label="New message"
+            className="wc6-icon"
+            onClick={() => {
+              setSearch("");
+              setCreating("direct");
+              setSelected([]);
+              setActive("");
+            }}
+          >
+            ✎
+          </Button>
+          {p.onClose && (
+            <Button aria-label="Close messages" className="wc6-icon" onClick={p.onClose}>
+              ×
+            </Button>
+          )}
+        </div>
+        <input
+          aria-label="Search messages"
+          placeholder="Search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div role="tablist" className="wc6-tabs">
+          <Button role="tab" aria-selected={tab === "primary"} onClick={() => setTab("primary")}>
+            Primary
+          </Button>
+          <Button role="tab" aria-selected={tab === "general"} onClick={() => setTab("general")}>
+            General
+          </Button>
+          <Button
+            role="tab"
+            aria-selected={tab === "invites"}
+            onClick={() => {
+              setActive("");
+              setCreating(null);
+              setTab("invites");
+            }}
+          >
+            Invites {invites.length || ""}
+          </Button>
+        </div>
+        <Button
+          className="wc6-action"
+          onClick={() => {
+            setSearch("");
+            setCreating("group");
+            setActive("");
+            setSelected([]);
+          }}
+        >
+          New group
+        </Button>
+        {tab === "invites" &&
+          invites.map((invite) => (
+            <div className="wc6-track" key={invite.id}>
+              <strong>{invite.title}</strong>
+              <p className="wc6-muted">@{person(invite.inviter_id).label} invited you</p>
+              <div className="wc6-row">
+                {[true, false].map((accept) => (
+                  <Button
+                    key={String(accept)}
+                    className="wc6-action"
+                    disabled={a.busy}
+                    onClick={() =>
+                      void a.run(async () => {
+                        const r = await db.rpc("wc61_respond_invite", {
+                          p_invite: invite.id,
+                          p_accept: accept,
+                        });
+                        check(r.error);
+                        await loadRooms();
+                        if (accept) {
+                          setTab("primary");
+                          setActive(invite.chat_id);
+                        }
+                      })
+                    }
+                  >
+                    {accept ? "Accept" : "Decline"}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
+        {visible.map((c) => {
+          const other = person(c.member_ids.find((id) => id !== p.currentUserId) ?? null);
+          const name = c.kind === "direct" ? other.label : c.title;
+          return (
+            <Button
+              className="wc6-inbox-item"
+              key={c.id}
+              onClick={() => {
+                setCreating(null);
+                setActive(c.id);
+              }}
+            >
+              <Avatar
+                label={name}
+                {...(c.kind === "direct" && other.avatarUrl ? { src: other.avatarUrl } : {})}
+              />
+              <span className="wc6-grow">
+                <strong>
+                  {name}
+                  {c.pinned ? " · 📌" : ""}
+                </strong>
+                <span className="wc6-preview">
+                  {c.unread > 0 ? `${c.unread} new messages · ` : ""}
+                  {c.preview || "Start the conversation"}
+                </span>
+              </span>
+              {c.unread > 0 && <span aria-label="Unread messages" className="wc6-dot" />}
+            </Button>
+          );
+        })}
+        {!visible.length && <p className="wc6-muted">No conversations here.</p>}
+        <ErrorLine text={a.error} />
+      </aside>
+      <main className="wc6-thread">
+        {creating ? (
+          <div className="wc6-new">
+            <div className="wc6-row">
+              <Button
+                className="wc6-icon"
+                aria-label="Back to inbox"
+                onClick={() => setCreating(null)}
+              >
+                ←
+              </Button>
+              <h2>{creating === "group" ? "New group" : "New message"}</h2>
+            </div>
+            <input
+              aria-label="Search people"
+              value={search}
+              placeholder="Search people"
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {creating === "group" && (
+              <input
+                aria-label="Group name"
+                maxLength={80}
+                placeholder="Group name"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            )}
+            <div className="wc6-list">
+              {selected.length > 0 && (
+                <p>Selected: {selected.map((id) => `@${person(id).label}`).join(", ")}</p>
+              )}
+              {candidates.map((x) => (
+                <label key={x.id} className="wc6-row">
+                  <Avatar label={x.label} src={x.avatarUrl ?? null} />
+                  <span className="wc6-grow">@{x.label.replace(/^@/, "")}</span>
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(x.id)}
+                    onChange={() =>
+                      setSelected((prev) =>
+                        creating === "direct"
+                          ? prev.includes(x.id)
+                            ? []
+                            : [x.id]
+                          : prev.includes(x.id)
+                            ? prev.filter((id) => id !== x.id)
+                            : [...prev, x.id],
+                      )
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <Button
+              className="wc6-action wc6-primary"
+              disabled={a.busy || !selected.length}
+              onClick={() =>
+                void a.run(async () => {
+                  if (creating === "direct" && selected.length !== 1)
+                    throw new Error("Select one person.");
+                  if (creating === "group" && (selected.length < 2 || !title.trim()))
+                    throw new Error("Name the group and select at least two mutual friends.");
+                  const r = await db.rpc(
+                    creating === "group" ? "wc61_create_group" : "wc3_create_chat",
+                    {
+                      p_users: selected,
+                      p_title: creating === "group" ? title.trim() : "",
+                    },
+                  );
+                  check(r.error);
+                  await loadRooms();
+                  setCreating(null);
+                  setActive(r.data);
+                  setSelected([]);
+                  setTitle("");
+                  setSearch("");
+                })
+              }
+            >
+              {creating === "group" ? "Send group invitations" : "Start chat"}
+            </Button>
+            <ErrorLine text={a.error} />
+          </div>
+        ) : !room ? (
+          <p className="wc6-thread-empty">Your messages</p>
+        ) : (
+          <>
+            <header className="wc6-chat-head">
+              <Button
+                className="wc6-icon wc6-back"
+                aria-label="Back to inbox"
+                onClick={() => setActive("")}
+              >
+                ←
+              </Button>
+              <Avatar
+                label={room.title || "Chat"}
+                src={
+                  room.kind === "direct"
+                    ? (person(room.member_ids.find((id) => id !== p.currentUserId) ?? null)
+                        .avatarUrl ?? null)
+                    : null
+                }
+              />
+              <div className="wc6-grow">
+                <h2>
+                  {room.kind === "direct"
+                    ? person(room.member_ids.find((id) => id !== p.currentUserId) ?? null).label
+                    : room.title}
+                </h2>
+                <span className="wc6-muted">
+                  {room.kind === "group" ? `${room.member_ids.length} members` : "Direct message"}
+                </span>
+              </div>
+              <Button
+                className="wc6-icon"
+                aria-label={room.pinned ? "Unpin conversation" : "Pin conversation"}
+                onClick={() =>
+                  void a.run(async () => {
+                    const r = await db.from("wc6_chat_preferences").upsert(
+                      {
+                        chat_id: room.id,
+                        user_id: p.currentUserId,
+                        folder: room.folder,
+                        pinned: !room.pinned,
+                      },
+                      { onConflict: "user_id,chat_id" },
+                    );
+                    check(r.error);
+                    await loadRooms();
+                  })
+                }
+              >
+                ⌖
+              </Button>
+              <Button
+                title={`Move to ${room.folder === "primary" ? "General" : "Primary"}`}
+                aria-label="Move conversation"
+                className="wc6-icon"
+                onClick={() =>
+                  void a.run(async () => {
+                    const r = await db.from("wc6_chat_preferences").upsert(
+                      {
+                        chat_id: room.id,
+                        user_id: p.currentUserId,
+                        folder: room.folder === "primary" ? "general" : "primary",
+                        pinned: room.pinned,
+                      },
+                      { onConflict: "user_id,chat_id" },
+                    );
+                    check(r.error);
+                    await loadRooms();
+                  })
+                }
+              >
+                ⇄
+              </Button>
+              {p.onClose && (
+                <Button className="wc6-icon" aria-label="Close messages" onClick={p.onClose}>
+                  ×
+                </Button>
+              )}
+            </header>
+            <div className="wc6-messages">
+              {older && (
+                <Button
+                  className="wc6-action"
+                  disabled={a.busy}
+                  onClick={() => {
+                    const first = messages[0];
+                    if (first) void a.run(() => loadMessages(active, first.created_at));
+                  }}
+                >
+                  Older messages
+                </Button>
+              )}
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`wc6-bubble ${m.sender_id === p.currentUserId ? "mine" : ""}`}
+                >
+                  {m.sender_id !== p.currentUserId && (
+                    <div className="wc6-row wc6-muted">
+                      <Avatar
+                        label={person(m.sender_id).label}
+                        src={person(m.sender_id).avatarUrl ?? null}
+                      />
+                      @{person(m.sender_id).label}
+                    </div>
+                  )}
+                  <div className="wc6-bubble-body">
+                    {m.body}
+                    {m.voice_path && (
+                      <LibraryAudio client={db} bucket="wc3-voice" path={m.voice_path} />
+                    )}
+                  </div>
+                  <time className="wc6-muted" dateTime={m.created_at}>
+                    {new Date(m.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                </div>
+              ))}
+              <div ref={bottom} />
+            </div>
+            {emoji && (
+              <div className="wc6-emoji">
+                {["❤️", "🔥", "😂", "👍", "😭", "🎵", "🙌"].map((x) => (
+                  <Button key={x} aria-label={`Add ${x}`} onClick={() => setDraft((d) => d + x)}>
+                    {x}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {voice && (
+              <div className="wc6-row">
+                <span className="wc6-grow">Voice note · {voice.seconds}s</span>
+                <Button onClick={() => setVoice(null)}>Discard</Button>
+              </div>
+            )}
+            <form
+              className="wc6-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void a.run(async () => {
+                  if (recording) throw new Error("Finish recording first.");
+                  if (!draft.trim() && !voice) return;
+                  let path: string | null = null;
+                  if (voice) {
+                    path = `${active}/${p.currentUserId}/${crypto.randomUUID()}.${voice.blob.type.includes("mp4") ? "m4a" : "webm"}`;
+                    const up = await db.storage
+                      .from("wc3-voice")
+                      .upload(path, voice.blob, { contentType: voice.blob.type });
+                    check(up.error);
+                  }
+                  try {
+                    const r = await db.rpc("wc3_send", {
+                      p_chat: active,
+                      p_body: voice ? "" : draft.trim(),
+                      p_voice: path,
+                      p_seconds: voice?.seconds ?? null,
+                    });
+                    check(r.error);
+                  } catch (e) {
+                    if (path) await db.storage.from("wc3-voice").remove([path]);
+                    throw e;
+                  }
+                  if (!voice) setDraft("");
+                  setVoice(null);
+                  await loadMessages(active);
+                });
+              }}
+            >
+              <Button
+                className="wc6-icon"
+                type="button"
+                aria-label="Emoji"
+                onClick={() => setEmoji(!emoji)}
+              >
+                ☺
+              </Button>
+              <input
+                aria-label="Message"
+                placeholder="Message…"
+                maxLength={1000}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <Button
+                className="wc6-icon"
+                type="button"
+                aria-label={recording ? "Stop recording" : "Record voice note"}
+                disabled={a.busy}
+                onClick={() => void record()}
+              >
+                {recording ? "■" : "♩"}
+              </Button>
+              <Button
+                className="wc6-icon"
+                aria-label="Send message"
+                type="submit"
+                disabled={a.busy || recording || (!draft.trim() && !voice)}
+              >
+                ↑
+              </Button>
+            </form>
+            <ErrorLine text={a.error} />
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+export function MessageSpot(
+  p: Base & { currentUserId: string; people?: PersonOption[]; initialRecipientId?: string },
+) {
+  const [open, setOpen] = useState(false),
+    Button = p.Button ?? NativeButton;
+  return (
+    <Surface>
+      <Button
+        className="wc6-icon"
+        aria-label="Open messages"
+        title="Messages"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        ✉
+      </Button>
+      {open && <MessagesPanel {...p} onClose={() => setOpen(false)} />}
+    </Surface>
+  );
+}

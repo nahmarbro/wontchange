@@ -11,14 +11,13 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { PhoneSafeArea, StaffAppearance } from "@/components/wontchange-v5-staff";
+import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
 import { Toaster } from "@/components/ui/sonner";
-import "@/features/Wontchange/wontchange.css";
-import { useUser } from "@/lib/session";
-import { PhoneSafeArea, StaffAppearance } from "@/components/wontchange-v5-staff";
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -44,9 +43,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -94,17 +90,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { title: "WONTCHANGE" },
       { name: "description", content: "WONTCHANGE — a safe, kind place for friends and clothes." },
-      { name: "author", content: "Lovable" },
+
       { property: "og:title", content: "WONTCHANGE" },
-      { property: "og:description", content: "WONTCHANGE — a safe, kind place for friends and clothes." },
+      {
+        property: "og:description",
+        content: "WONTCHANGE — a safe, kind place for friends and clothes.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap",
+      },
       {
         rel: "stylesheet",
         href: appCss,
@@ -134,47 +135,35 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-
 function RootComponent() {
+  const { user } = useUser();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const { user } = useUser();
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (
-        event !== "SIGNED_IN" &&
-        event !== "SIGNED_OUT" &&
-        event !== "USER_UPDATED"
-      ) {
-        return;
-      }
-
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
-
-      if (event !== "SIGNED_OUT") {
-        queryClient.invalidateQueries();
-      }
+      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
     });
-
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PhoneSafeArea />
-      <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />
-          <BagProvider>
-            <div className="flex min-h-screen flex-col">
-              <SiteHeader />
-              <div className="flex-1">
-                <Outlet />
-              </div>
-              <SiteFooter />
-            </div>
-            <Toaster position="top-center" />
-          </BagProvider>
-
+      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <BagProvider>
+        <PhoneSafeArea />
+        <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />
+        <div className="flex min-h-screen flex-col">
+          <SiteHeader />
+          <div className="flex-1">
+            <Outlet />
+          </div>
+          <SiteFooter />
+        </div>
+        <Toaster position="top-center" />
+      </BagProvider>
     </QueryClientProvider>
   );
 }
