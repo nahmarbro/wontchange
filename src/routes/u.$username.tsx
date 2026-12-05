@@ -115,8 +115,11 @@ function ProfilePage() {
     backgroundImage: extras?.background_url
       ? `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`
       : undefined,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
+    // Show the entire uploaded image instead of cropping/zooming it to fill each phone.
+    // "contain" preserves the image's proportions across narrow and wide mobile screens.
+    backgroundSize: "contain",
+    backgroundRepeat: "no-repeat",
+    backgroundPosition: "center top",
     backgroundAttachment: "fixed",
   } as CSSProperties;
   if (extras?.suspended)
