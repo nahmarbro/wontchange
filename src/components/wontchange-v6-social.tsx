@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
 import { StaffIdentity } from "./wontchange-v5-staff";
+import { ChatMedia, MediaPreview, CHAT_MEDIA_TYPES, sendChatMedia, validateChatMedia } from "./wontchange-v64-media";
 export type ButtonComponent = React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>;
 // Standalone host adapter. Pass the app's design-system Button if desired.
 const NativeButton: ButtonComponent = (props) => <button {...props} />;
@@ -56,6 +57,7 @@ export function Surface({
   );
 }
 const CSS = `
+.wc6 .wc64-media img,.wc6 .wc64-media video{display:block;width:100%;max-width:360px;max-height:360px;object-fit:contain;border-radius:6px;margin-top:8px}.wc6 .wc64-preview{padding:8px 12px}.wc6 .wc64-preview img,.wc6 .wc64-preview video{display:block;width:100%;max-width:160px;height:100px;object-fit:contain}.wc6 .wc64-file{display:none}.wc6 .wc64-pending{padding:8px 12px;overflow-wrap:anywhere}.wc6 .wc6-composer{gap:4px}.wc6 .wc6-composer .wc6-icon{width:32px;height:36px}
 .wc6{--wc6-bg:var(--background,#101114);--wc6-fg:var(--foreground,#f4f5f7);--wc6-muted:var(--muted-foreground,#a9aab2);--wc6-line:var(--border,#303239);--wc6-card:var(--card,#202228);--wc6-accent:var(--primary,#f4f5f7);--wc6-on-accent:var(--primary-foreground,#101114);--wc6-danger:var(--destructive,#ef6678);color:var(--wc6-fg);font:inherit;letter-spacing:0;min-width:0}
 .wc6 *{box-sizing:border-box}.wc6 button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}.wc6 button:disabled{opacity:.5;cursor:wait}.wc6 button:focus-visible,.wc6 input:focus-visible,.wc6 textarea:focus-visible{outline:2px solid var(--wc6-accent);outline-offset:3px}
 .wc6 .wc6-action{border:1px solid var(--wc6-line);border-radius:6px;padding:8px 12px;font-size:13px}.wc6 .wc6-primary{background:var(--wc6-accent);color:var(--wc6-on-accent)}.wc6 input:not([type=checkbox]):not([type=range]),.wc6 textarea{font:inherit;background:var(--wc6-bg);color:var(--wc6-fg);border:1px solid var(--wc6-line);border-radius:6px;padding:10px;min-width:0;width:100%}.wc6 .wc6-row{display:flex;align-items:center;gap:12px;min-width:0}.wc6 .wc6-grow{flex:1;min-width:0}.wc6 .wc6-muted{color:var(--wc6-muted);font-size:12px}.wc6 .wc6-error{color:var(--wc6-danger);font-size:13px}.wc6 .wc6-avatar{width:40px;height:40px;flex-shrink:0;border-radius:50%;object-fit:cover;background:var(--wc6-card);display:grid;place-items:center}.wc6 .wc6-list{display:grid;gap:16px;padding:12px 0}.wc6 .wc6-tabs{display:flex;gap:20px;border-bottom:1px solid var(--wc6-line);margin:18px 0}.wc6 .wc6-tabs button{padding:12px 0;font-weight:600}.wc6 .wc6-tabs button[aria-selected=true]{border-bottom:2px solid var(--wc6-fg)}.wc6 .wc6-comment{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start}.wc6 .wc6-comment p{margin:0;overflow-wrap:anywhere;font-size:14px}.wc6 .wc6-comment-foot{display:flex;gap:12px;margin-top:6px;color:var(--wc6-muted);font-size:11px}.wc6 .wc6-composer{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--wc6-line)}.wc6 .wc6-composer input{border-radius:999px!important}.wc6 .wc6-track{padding:14px 0;border-bottom:1px solid var(--wc6-line)}.wc6 audio{width:100%;max-width:360px;height:34px;margin-top:8px}.wc6 .wc6-upload{display:grid;gap:10px;margin:16px 0}.wc6 .wc6-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.wc6 .wc6-pin{position:relative;min-width:0}.wc6 .wc6-pin img,.wc6 .wc6-pin video{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}.wc6 .wc6-pin .wc6-action{position:absolute;top:6px;right:6px;background:var(--wc6-bg)}
@@ -373,15 +375,15 @@ export function LibraryAudio(p: Base & { bucket: string; path: string }) {
     let alive = true;
     const load = async () => {
       try {
-        const r = await db.storage.from(p.bucket).createSignedUrl(p.path, 3600);
+        const r = await db.storage.from(p.bucket).createSignedUrl(p.path, p.bucket === "wc3-voice" ? 60 : 3600);
         check(r.error);
         if (alive) setUrl(r.data.signedUrl);
       } catch (e) {
-        if (alive) setError(message(e));
+        if (alive) { setUrl(""); setError(message(e)); }
       }
     };
     void load();
-    const timer = setInterval(load, 3300000);
+    const timer = setInterval(load, p.bucket === "wc3-voice" ? 45000 : 3300000);
     return () => {
       alive = false;
       clearInterval(timer);
@@ -892,6 +894,8 @@ type ChatMessage = {
   sender_id: string | null;
   body: string;
   voice_path: string | null;
+  attachment_path?: string | null;
+  attachment_kind?: string | null;
   created_at: string;
 };
 export function MessagesPanel(
@@ -928,6 +932,8 @@ export function MessagesPanel(
     [emoji, setEmoji] = useState(false),
     [recording, setRecording] = useState(false),
     [voice, setVoice] = useState<{ blob: Blob; seconds: number } | null>(null);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const attachmentRef = useRef<HTMLInputElement | null>(null);
   const a = useAction(),
     rec = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
@@ -958,7 +964,7 @@ export function MessagesPanel(
   const loadMessages = async (id: string, before?: string) => {
     let q = db
       .from("wc3_messages")
-      .select("id,sender_id,body,voice_path,created_at")
+      .select("id,sender_id,body,voice_path,attachment_path,attachment_kind,created_at")
       .eq("chat_id", id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -979,7 +985,11 @@ export function MessagesPanel(
       await loadRooms();
       if (activeRef.current) await loadMessages(activeRef.current);
     });
-    if (p.initialRecipientId) setCreating("direct");
+    if (p.initialRecipientId) {
+      setCreating("direct");
+      setSelected([p.initialRecipientId]);
+      void resolvePeople(db, [p.initialRecipientId]).then(resolved => setPeople(prev => [...prev.filter(x => x.id !== p.initialRecipientId), ...resolved]));
+    }
     const refresh = () =>
       void a.run(async () => {
         await loadRooms();
@@ -1010,6 +1020,10 @@ export function MessagesPanel(
   }, [db, p.currentUserId]);
   useEffect(() => {
     setMessages([]);
+    setAttachment(null);
+    setDraft("");
+    setVoice(null);
+    if (attachmentRef.current) attachmentRef.current.value = "";
     if (active) void a.run(() => loadMessages(active));
   }, [active]);
   useEffect(() => {
@@ -1220,7 +1234,7 @@ export function MessagesPanel(
               <span className="wc6-grow">
                 <strong>
                   {name}
-                  {c.pinned ? " · 📌" : ""}
+                  {c.pinned ? " · *" : ""}
                 </strong>
                 <span className="wc6-preview">
                   {c.unread > 0 ? `${c.unread} new messages · ` : ""}
@@ -1283,8 +1297,8 @@ export function MessagesPanel(
                     marginTop: 6,
                     maxHeight: 220,
                     overflowY: "auto",
-                    border: "1px solid var(--border, #d8d4cf)",
-                    borderRadius: 10,
+                    border: "1px solid var(--border)",
+                    borderRadius: 6,
                     padding: 6,
                   }}
                 >
@@ -1339,7 +1353,7 @@ export function MessagesPanel(
             )}
             <Button
               className="wc6-action wc6-primary"
-              disabled={a.busy || !selected.length}
+              disabled={a.busy || (creating === "group" ? selected.length < 2 || selected.length > 19 || !title.trim() : selected.length !== 1)}
               onClick={() =>
                 void a.run(async () => {
                   if (creating === "direct" && selected.length !== 1)
@@ -1476,6 +1490,7 @@ export function MessagesPanel(
                   )}
                   <div className="wc6-bubble-body">
                     {m.body}
+                    {m.attachment_path && <ChatMedia client={db} path={m.attachment_path} kind={m.attachment_kind ?? "image"} />}
                     {m.voice_path && (
                       <LibraryAudio client={db} bucket="wc3-voice" path={m.voice_path} />
                     )}
@@ -1492,13 +1507,17 @@ export function MessagesPanel(
             </div>
             {emoji && (
               <div className="wc6-emoji">
-                {["❤️", "🔥", "😂", "👍", "😭", "🎵", "🙌"].map((x) => (
+                {["<3", ":)", ":D", ";)", ":(", ":P", "^_^" ].map((x) => (
                   <Button key={x} aria-label={`Add ${x}`} onClick={() => setDraft((d) => d + x)}>
                     {x}
                   </Button>
                 ))}
               </div>
             )}
+            {attachment && <>
+              <MediaPreview file={attachment} />
+              <div className="wc6-row wc64-pending"><span className="wc6-grow">{attachment.name}</span><Button type="button" aria-label="Remove attachment" disabled={a.busy} onClick={() => { setAttachment(null); if (attachmentRef.current) attachmentRef.current.value = ""; }}>×</Button></div>
+            </>}
             {voice && (
               <div className="wc6-row">
                 <span className="wc6-grow">Voice note · {voice.seconds}s</span>
@@ -1511,7 +1530,17 @@ export function MessagesPanel(
                 e.preventDefault();
                 void a.run(async () => {
                   if (recording) throw new Error("Finish recording first.");
-                  if (!draft.trim() && !voice) return;
+                  if (!draft.trim() && !voice && !attachment) return;
+                  if (attachment) {
+                    const sendingTo = active;
+                    await sendChatMedia(db, sendingTo, p.currentUserId, attachment, draft);
+                    if (activeRef.current === sendingTo) {
+                      setAttachment(null); setDraft("");
+                      if (attachmentRef.current) attachmentRef.current.value = "";
+                      await loadMessages(sendingTo);
+                    }
+                    return;
+                  }
                   let path: string | null = null;
                   if (voice) {
                     path = `${active}/${p.currentUserId}/${crypto.randomUUID()}.${voice.blob.type.includes("mp4") ? "m4a" : "webm"}`;
@@ -1541,13 +1570,21 @@ export function MessagesPanel(
               <Button
                 className="wc6-icon"
                 type="button"
-                aria-label="Emoji"
+                aria-label="Emoticons"
                 onClick={() => setEmoji(!emoji)}
               >
-                ☺
+                :)
               </Button>
+              <input ref={attachmentRef} className="wc64-file" type="file" accept={Object.keys(CHAT_MEDIA_TYPES).join(",")} aria-label="Photo or video attachment" disabled={a.busy || recording || Boolean(voice)} onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                void a.run(async () => { validateChatMedia(file); setAttachment(file); });
+                e.target.value = "";
+              }} />
+              <Button type="button" className="wc6-icon" title="Attach photo or video" aria-label="Attach photo or video" disabled={a.busy || recording || Boolean(voice)} onClick={() => attachmentRef.current?.click()}>+</Button>
               <input
                 aria-label="Message"
+                disabled={a.busy}
                 placeholder="Message…"
                 maxLength={1000}
                 value={draft}
@@ -1557,7 +1594,7 @@ export function MessagesPanel(
                 className="wc6-icon"
                 type="button"
                 aria-label={recording ? "Stop recording" : "Record voice note"}
-                disabled={a.busy}
+                disabled={a.busy || Boolean(attachment)}
                 onClick={() => void record()}
               >
                 {recording ? "■" : "♩"}
@@ -1566,7 +1603,7 @@ export function MessagesPanel(
                 className="wc6-icon"
                 aria-label="Send message"
                 type="submit"
-                disabled={a.busy || recording || (!draft.trim() && !voice)}
+                disabled={a.busy || recording || (!draft.trim() && !voice && !attachment)}
               >
                 ↑
               </Button>

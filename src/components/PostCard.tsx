@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Flag, Heart, Music, Trash2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -116,7 +117,7 @@ export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) 
         controls
         playsInline
         preload="none"
-        className="aspect-[4/5] w-full bg-background object-cover"
+        className="aspect-[4/5] w-full bg-background object-contain"
       />
     );
   }
@@ -131,32 +132,32 @@ export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) 
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
-        className="aspect-[4/5] w-full object-cover"
+        className="aspect-[4/5] w-full bg-background object-contain"
       />
       {total > 1 && (
         <>
           <span className="absolute right-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold tracking-wider text-foreground">
             {index + 1} / {total}
           </span>
-          <button
+          <Button variant="ghost"
             type="button"
             aria-label="Previous photo"
             onClick={() => setIndex((i) => (i - 1 + total) % total)}
             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"
           >
             ‹
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             type="button"
             aria-label="Next photo"
             onClick={() => setIndex((i) => (i + 1) % total)}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"
           >
             ›
-          </button>
+          </Button>
           <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
             {photos.map((_, i) => (
-              <button
+              <Button variant="ghost"
                 key={i}
                 type="button"
                 aria-label={`Photo ${i + 1}`}
@@ -220,7 +221,7 @@ export function LikeButton({ postId }: { postId: string }) {
   });
   const mine = likes.data?.mine ?? false;
   return (
-    <button
+    <Button variant="ghost"
       type="button"
       onClick={() => toggle.mutate()}
       aria-pressed={mine}
@@ -229,7 +230,7 @@ export function LikeButton({ postId }: { postId: string }) {
     >
       <Heart className={mine ? "size-4 fill-current text-destructive" : "size-4"} aria-hidden />
       {likes.data?.count ?? 0}
-    </button>
+    </Button>
   );
 }
 
@@ -276,7 +277,7 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
           >
             <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
             <span className="truncate text-xs font-bold">@{post.author.username}</span>
-            {post.author.verified && <VerifiedBadge className="size-3.5" />}
+            {post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}
           </Link>
           <div className="flex shrink-0 items-center gap-1">
             {post.status === "published" && <LikeButton postId={post.id} />}
@@ -284,21 +285,21 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
               <span className="text-[10px] tracking-wider text-muted-foreground">IN REVIEW</span>
             )}
             {mine ? (
-              <button
+              <Button variant="ghost"
                 aria-label="Delete post"
                 onClick={() => confirm("Delete this post?") && remove.mutate()}
                 className="p-1.5 text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="size-4" />
-              </button>
+              </Button>
             ) : user ? (
-              <button
+              <Button variant="ghost"
                 aria-label="Report post"
                 onClick={() => setReporting((v) => !v)}
                 className="p-1.5 text-muted-foreground hover:text-foreground"
               >
                 <Flag className="size-4" />
-              </button>
+              </Button>
             ) : null}
             {user && (
               <ModerationDelete
@@ -375,12 +376,12 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
               <option>Violence or self-harm</option>
               <option>Spam or scam</option>
             </select>
-            <button
+            <Button variant="ghost"
               disabled={!reason || send.isPending}
               className="w-full bg-primary py-2 text-[11px] font-bold tracking-wider text-primary-foreground disabled:opacity-40"
             >
               SEND REPORT
-            </button>
+            </Button>
           </form>
         )}
       </div>

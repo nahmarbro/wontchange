@@ -2,6 +2,7 @@
 // Standalone: imports React only. Your app supplies its existing Supabase client.
 // No Lovable service, credentials, auth provider, or global app replacement.
 import React, { useEffect, useState } from "react";
+import { BadgeUploadPanel, CustomVerificationBadge } from "./wontchange-v63-badges";
 
 export type SupabaseLike = any;
 export type StaffRole = "owner" | "admin" | "moderator";
@@ -268,7 +269,7 @@ export function StaffIdentity({
       ) : (
         name
       )}
-      {style ? (
+      <span className="inline-flex size-5 shrink-0"><CustomVerificationBadge client={supabase} userId={userId} fallback={style ? (
         <span
           role="img"
           aria-label="Custom staff verification symbol"
@@ -279,7 +280,7 @@ export function StaffIdentity({
         </span>
       ) : (
         fallbackBadge
-      )}
+      )} /></span>
     </span>
   );
 }
@@ -409,9 +410,11 @@ export function StaffAppearance({
 }
 
 const panelStyle: React.CSSProperties = {
+  minWidth: 0,
+  maxWidth: "100%",
   display: "grid",
   gap: 16,
-  maxWidth: 720,
+  width: "min(100%, 720px)",
   padding: 16,
   border: "1px solid var(--border)",
   background: "var(--card)",
@@ -420,6 +423,8 @@ const panelStyle: React.CSSProperties = {
   fontSize: 13,
 };
 const controlStyle: React.CSSProperties = {
+  minWidth: 0,
+  maxWidth: "100%",
   width: "100%",
   boxSizing: "border-box",
   padding: "9px 10px",
@@ -435,7 +440,7 @@ const actionStyle: React.CSSProperties = {
   fontWeight: 700,
   cursor: "pointer",
 };
-const badgeChoices = ["✓", "★", "✦", "◆", "♛", "⚡", "☾", "♥"];
+const badgeChoices = ["✓", "*", "+", "#", "@", "^", "~", "<3"];
 
 function ColorField({
   label,
@@ -513,11 +518,11 @@ export function StaffDashboardPanel({
         return;
       }
       const [roleResult, accessResult] = await Promise.all([
-        supabase.rpc("wc3_my_role"),
+        supabase.rpc("wc63_my_staff_role"),
         supabase.rpc("wc61_theme_access"),
       ]);
       if (accessResult.error) {
-        setError("Appearance access could not be checked. Install upgrade-v6.1.sql first.");
+        setError("Appearance access could not be checked. Run the v6.3 SQL update first.");
         setChecked(true);
         return;
       }
@@ -779,6 +784,7 @@ export function StaffDashboardPanel({
           </Button>
         </form>
       )}
+      <BadgeUploadPanel client={supabase} currentUserId={currentUserId} Button={Button} />
       {message && (
         <p role="status" style={{ margin: 0 }}>
           {message}
