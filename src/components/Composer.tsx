@@ -10,11 +10,19 @@ import { extractHashtags } from "@/lib/hashtags";
 const field = "w-full border border-border bg-background px-3 py-2 text-sm focus:outline-hidden";
 const MAX_PHOTOS = 10;
 
+const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+const MAX_MUSIC_BYTES = 20 * 1024 * 1024;
+
 async function upload(userId: string, file: File) {
+  const isAudio = file.type.startsWith("audio/");
+  const limit = isAudio ? MAX_MUSIC_BYTES : MAX_MEDIA_BYTES;
+  if (file.size <= 0 || file.size > limit) {
+    throw new Error(isAudio ? "Music must be 20 MB or smaller." : "Photos and videos must be 50 MB or smaller.");
+  }
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
-  if (error) throw new Error("Upload failed. Files must be under 50 MB (20 MB for video and music).");
+  if (error) throw new Error("Upload failed. Check the 50 MB media limit in Supabase Storage settings.");
   return path;
 }
 
@@ -40,12 +48,22 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const addFiles = (incoming: FileList | null) => {
     if (!incoming || incoming.length === 0) return;
     const list = Array.from(incoming);
-    const firstVideo = list.find((f) => f.type.startsWith("video"));
+    const accepted = list.filter((file) => {
+      const validType = file.type.startsWith("image/") || file.type.startsWith("video/");
+      if (!validType) return false;
+      if (file.size <= 0 || file.size > MAX_MEDIA_BYTES) {
+        toast.error(`${file.name} is too large. Photos and videos must be 50 MB or smaller.`);
+        return false;
+      }
+      return true;
+    });
+    if (!accepted.length) return;
+    const firstVideo = accepted.find((f) => f.type.startsWith("video/"));
     if (firstVideo) {
       setMediaFiles([firstVideo]);
       return;
     }
-    const images = list.filter((f) => f.type.startsWith("image"));
+    const images = accepted.filter((f) => f.type.startsWith("image/"));
     if (!images.length) return;
     setMediaFiles((prev) => {
       const existingImages = prev.filter((f) => f.type.startsWith("image"));
@@ -195,14 +213,22 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
       ) : (
         <label className="flex cursor-pointer items-center gap-2 text-xs tracking-wider text-muted-foreground">
           <Music className="size-4" /> ADD MUSIC
-          <input type="file" accept="audio/*" aria-label="Music" className="sr-only" onChange={(e) => setMusic(e.target.files?.[0] ?? null)} />
+          <input type="file" accept="audio/*" aria-label="Music" className="sr-only" onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            if (file && (file.size <= 0 || file.size > MAX_MUSIC_BYTES)) {
+              toast.error("Music must be 20 MB or smaller.");
+              e.target.value = "";
+              return;
+            }
+            setMusic(file);
+          }} />
         </label>
       )}
 
       <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim())} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
         {submit.isPending ? "SAFETY CHECK…" : kind === "story" ? "SHARE STORY" : "POST"}
       </button>
-      <p className="text-[10px] leading-relaxed text-muted-foreground">Every post is safety-checked. Be kind — hate, bullying and adult content are never allowed.</p>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">Photos and videos can be up to 50 MB each. Music is limited to 20 MB. Every post is safety-checked. Be kind — hate, bullying and adult content are never allowed.</p>
     </div>
   );
 }

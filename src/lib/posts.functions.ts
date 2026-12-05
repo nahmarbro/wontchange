@@ -137,15 +137,35 @@ export const createPost = createServerFn({ method: "POST" })
     if (data.kind === "story" && !data.mediaPath) return { ok: false as const, message: "Stories need a photo or video." };
 
     const media: import("./moderation.server").MediaInput[] = [];
-    if (data.mediaPath && data.mediaType === "image") {
-      const f = await fileAsDataUrl("media", data.mediaPath);
-      media.push({ kind: "image", url: f.dataUrl });
+    const maxMediaBytes = 50 * 1024 * 1024;
+    const maxMusicBytes = 20 * 1024 * 1024;
+
+    if (data.mediaPath && data.mediaType) {
+      const file = await fileAsDataUrl("media", data.mediaPath);
+      if (file.size <= 0 || file.size > maxMediaBytes) {
+        return { ok: false as const, message: "Photos and videos must be 50 MB or smaller." };
+      }
+      if (data.mediaType === "image") {
+        media.push({ kind: "image", url: file.dataUrl });
+      } else {
+        media.push({
+          kind: "video",
+          dataUrl: file.dataUrl,
+          filename: data.mediaPath.split("/").pop() ?? "video",
+        });
+      }
     }
-    for (const [path, kind] of [[data.mediaType === "video" ? data.mediaPath : null, "video"], [data.musicPath, "audio"]] as const) {
-      if (!path) continue;
-      const f = await fileAsDataUrl("media", path);
-      if (f.size > 20 * 1024 * 1024) return { ok: false as const, message: "Videos and songs must be under 20 MB so we can safety-check them." };
-      media.push({ kind, dataUrl: f.dataUrl, filename: path.split("/").pop() ?? "file" });
+
+    if (data.musicPath) {
+      const file = await fileAsDataUrl("media", data.musicPath);
+      if (file.size <= 0 || file.size > maxMusicBytes) {
+        return { ok: false as const, message: "Music must be 20 MB or smaller." };
+      }
+      media.push({
+        kind: "audio",
+        dataUrl: file.dataUrl,
+        filename: data.musicPath.split("/").pop() ?? "audio",
+      });
     }
 
     const text = [data.caption, data.musicTitle ? `[SONG TITLE] ${data.musicTitle}` : ""].filter(Boolean).join("\n");
