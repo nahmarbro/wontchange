@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
 import { MusicSelection } from "@/components/social-kit";
 import { profileExtrasQuery } from "@/lib/posts";
+import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   loader: ({ context }) => context.queryClient.ensureQueryData(profileByIdQuery(context.userId)),
@@ -78,6 +79,7 @@ function Settings() {
   const save = useServerFn(saveProfile);
   const loadMine = useServerFn(myPosts);
   const mine = useQuery({ queryKey: ["my-posts", userId], queryFn: () => loadMine() });
+  const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
 
   const [f, setF] = useState({ username: "", display_name: "", bio: "", theme_bg: "#111111", theme_fg: "#f5f5f5", theme_accent: "#4da3ff", theme_card: "#1c1c1c", music_title: "" });
   const [avatar, setAvatar] = useState<File | null>(null);
@@ -199,6 +201,7 @@ function Settings() {
       <div className="mt-6">
         <AccountSettingsPanel supabase={supabase} currentUserId={userId} onAccountDeleted={() => { window.location.href = "/"; }} />
       </div>
+      {phoneRecoveryAvailable && <PhoneVerification client={supabase} Button={Button} />}
     </main>
   );
 }

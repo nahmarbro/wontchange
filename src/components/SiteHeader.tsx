@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ProfileAvatar } from "@/components/ProfileBits";
 
 const navClass =
-  "text-[11px] tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground";
+  "text-[11px] tracking-normal text-muted-foreground transition-colors hover:text-foreground";
 const active = { className: "text-foreground" };
 
 export function SiteHeader() {
@@ -40,7 +40,8 @@ export function SiteHeader() {
     };
   }, [menuOpen]);
 
-  const canUseColors = !!(user && (admin.data || profile.data?.verified));
+  const themeAccess = useQuery({ queryKey: ["wc63-theme-access", user?.id], enabled: !!user, queryFn: async () => { const r = await supabase.rpc("wc61_theme_access" as any); if (r.error) throw r.error; return r.data === true; } });
+  const canUseColors = themeAccess.data === true;
 
   const signOut = async () => {
     await qc.cancelQueries();
@@ -51,17 +52,17 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-border">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 sm:px-12">
-        <Link to="/" className="min-w-0 font-display text-base font-extrabold sm:text-3xl">
+      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 sm:px-12">
+        <Link to="/" className="min-w-0 whitespace-nowrap font-display text-xs font-extrabold tracking-normal sm:text-2xl">
           WONTCHANGE
         </Link>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <input
             aria-label="Search"
             placeholder="SEARCH"
             className="hidden h-9 w-44 rounded-full border border-border bg-card px-4 text-xs placeholder:text-muted-foreground focus:outline-hidden sm:block"
           />
-          <span className="rounded-full border border-border bg-card px-4 py-2 text-xs">
+          <span className="hidden rounded-md border border-border bg-card px-3 py-2 text-xs sm:block">
             BAG {count}
           </span>
 
@@ -75,9 +76,9 @@ export function SiteHeader() {
                     : "Notifications"
                 }
                 title="Notifications"
-                className="relative inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-sm leading-none transition-colors hover:bg-muted"
+                className="relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-card font-mono text-xs leading-none transition-colors hover:bg-muted"
               >
-                <span aria-hidden="true">🔔</span>
+                <span aria-hidden="true">[!]</span>
                 {badges.notifications > 0 && (
                   <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-primary-foreground">
                     {badges.notifications > 99 ? "99+" : badges.notifications}
@@ -88,41 +89,43 @@ export function SiteHeader() {
                 to="/settings"
                 aria-label="Settings"
                 title="Settings"
-                className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-sm leading-none transition-colors hover:bg-muted"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-card font-mono text-xs leading-none transition-colors hover:bg-muted"
               >
-                <span aria-hidden="true">⚙️</span>
+                <span aria-hidden="true">[*]</span>
               </Link>
             </>
           )}
 
           {user && profile.data && (
-            <Link to="/settings" aria-label="Your profile">
+            <Link to="/settings" aria-label="Your profile" className="hidden sm:block">
               <ProfileAvatar
                 src={profile.data.avatar_url}
                 name={profile.data.display_name || profile.data.username}
-                className="size-9"
+                className="size-8"
               />
             </Link>
           )}
 
           <div ref={menuRef} className="relative">
-            <button
+            <Button
+              variant="ghost"
               type="button"
               aria-label="Menu"
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-9 flex-col items-center justify-center gap-1 rounded-full border border-border bg-card transition-colors hover:bg-muted"
+              className="inline-flex size-8 flex-col items-center justify-center gap-1 rounded-full border border-border bg-card transition-colors hover:bg-muted"
             >
               <span className="block h-0.5 w-4 bg-foreground" />
               <span className="block h-0.5 w-4 bg-foreground" />
               <span className="block h-0.5 w-4 bg-foreground" />
-            </button>
+            </Button>
             {menuOpen && (
               <div
                 role="menu"
                 className="absolute right-0 top-11 z-50 min-w-44 rounded-lg border border-border bg-card p-1.5 shadow-md"
               >
+                <span className="block px-3 py-2 text-xs sm:hidden">BAG {count}</span>
                 {canUseColors && (
                   <Link
                     to="/appearance"
@@ -146,7 +149,7 @@ export function SiteHeader() {
           </div>
         </div>
       </div>
-      <nav className="flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-border px-4 py-3">
+      <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border px-4 py-3">
         <Link to="/" className={navClass} activeProps={active} activeOptions={{ exact: true }}>
           FEED
         </Link>
@@ -190,7 +193,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-20 border-t border-border py-8 text-center text-[11px] tracking-[0.2em] text-muted-foreground">
+    <footer className="mt-20 border-t border-border py-8 text-center text-[11px] tracking-normal text-muted-foreground">
       WONTCHANGE — A SAFE, KIND PLACE FOR FRIENDS
     </footer>
   );

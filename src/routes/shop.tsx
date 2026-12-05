@@ -2,6 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { products, formatPrice } from "@/lib/catalog";
 import { useBag } from "@/lib/bag";
+import { useUser } from "@/lib/session";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { DeliveryInstructions } from "@/components/wontchange-v64-delivery";
 
 export const Route = createFileRoute("/shop")({
   head: () => ({
@@ -21,6 +25,7 @@ const SIZES = ["S", "M", "L", "XL"];
 
 function Shop() {
   const { add } = useBag();
+  const { user } = useUser();
   const [open, setOpen] = useState<string | null>(null);
 
   return (
@@ -58,6 +63,7 @@ function Shop() {
           </div>
         ))}
       </div>
+      <DeliveryInstructions client={supabase} userId={user?.id ?? null} Button={Button} />
     </main>
   );
 }
