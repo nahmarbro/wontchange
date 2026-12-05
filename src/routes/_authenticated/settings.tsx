@@ -114,11 +114,20 @@ function Settings() {
         },
       });
     },
-    onSuccess: async (r) => {
+    onSuccess: (r) => {
       if (!r.ok) { toast.error(r.message, { duration: 8000 }); return; }
-      await qc.invalidateQueries();
-      toast.success(r.message);
+      const savedProfile = { ...p, ...f, username: f.username.toLowerCase() };
+      // Unlock saving immediately; a slow background refresh must not block a second color change.
+      qc.setQueryData(["profile-id", userId], savedProfile);
+      qc.setQueryData(["profile", savedProfile.username], savedProfile);
+      setF({ ...f, username: savedProfile.username });
       setAvatar(null); setBg(null); setMusic(null); setClearBg(false); setClearMusic(false);
+      toast.success(r.message);
+      void qc.invalidateQueries({ queryKey: ["profile-id", userId] });
+      void qc.invalidateQueries({ queryKey: ["profile", savedProfile.username] });
+      if (p?.username && p.username !== savedProfile.username) {
+        void qc.invalidateQueries({ queryKey: ["profile", p.username] });
+      }
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save."),
   });
