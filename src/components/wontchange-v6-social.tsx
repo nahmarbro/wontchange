@@ -923,6 +923,7 @@ export function MessagesPanel(
     >([]),
     [title, setTitle] = useState(""),
     [search, setSearch] = useState(""),
+    [pickerOpen, setPickerOpen] = useState(true),
     [older, setOlder] = useState(false),
     [emoji, setEmoji] = useState(false),
     [recording, setRecording] = useState(false),
@@ -1054,36 +1055,41 @@ export function MessagesPanel(
   };
   useEffect(() => {
     let alive = true;
-    setResults([]);
-    if (!creating || !search.trim()) return;
-    const delay = setTimeout(() => {
-      void db
-        .rpc("wc61_search_people", { p_query: search.trim(), p_group: creating === "group" })
-        .then(
-          async (r: {
-            data: { id: string; username: string; avatar_url: string | null }[];
-            error: unknown;
-          }) => {
-            check(r.error);
-            const resolved = await resolvePeople(
-              db,
-              (r.data ?? []).map((x) => x.id),
-            );
-            if (!alive) return;
-            setResults(resolved);
-            setPeople((prev) => [
-              ...prev.filter((x) => !resolved.some((y) => y.id === x.id)),
-              ...resolved,
-            ]);
-          },
-        )
-        .catch((e: unknown) => {
-          if (alive)
-            void a.run(async () => {
-              throw e;
-            });
-        });
-    }, 250);
+    if (!creating) {
+      setResults([]);
+      return;
+    }
+    const delay = setTimeout(
+      () => {
+        void db
+          .rpc("wc61_search_people", { p_query: search.trim(), p_group: creating === "group" })
+          .then(
+            async (r: {
+              data: { id: string; username: string; avatar_url: string | null }[];
+              error: unknown;
+            }) => {
+              check(r.error);
+              const resolved = await resolvePeople(
+                db,
+                (r.data ?? []).map((x) => x.id),
+              );
+              if (!alive) return;
+              setResults(resolved);
+              setPeople((prev) => [
+                ...prev.filter((x) => !resolved.some((y) => y.id === x.id)),
+                ...resolved,
+              ]);
+            },
+          )
+          .catch((e: unknown) => {
+            if (alive)
+              void a.run(async () => {
+                throw e;
+              });
+          });
+      },
+      search.trim() ? 180 : 0,
+    );
     return () => {
       alive = false;
       clearTimeout(delay);
@@ -1241,12 +1247,84 @@ export function MessagesPanel(
               </Button>
               <h2>{creating === "group" ? "New group" : "New message"}</h2>
             </div>
-            <input
-              aria-label="Search people"
-              value={search}
-              placeholder="Search people"
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <div style={{ position: "relative" }}>
+              <div className="wc6-row">
+                <input
+                  aria-label="Search people"
+                  className="wc6-grow"
+                  value={search}
+                  placeholder={
+                    creating === "group"
+                      ? "Type a name or pick mutual friends…"
+                      : "Type a name or pick someone…"
+                  }
+                  onFocus={() => setPickerOpen(true)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPickerOpen(true);
+                  }}
+                />
+                <Button
+                  type="button"
+                  className="wc6-icon"
+                  aria-label={pickerOpen ? "Hide people list" : "Show people list"}
+                  aria-expanded={pickerOpen}
+                  onClick={() => setPickerOpen((v) => !v)}
+                >
+                  {pickerOpen ? "▲" : "▼"}
+                </Button>
+              </div>
+              {pickerOpen && (
+                <div
+                  role="listbox"
+                  aria-label="People to add"
+                  className="wc6-list"
+                  style={{
+                    marginTop: 6,
+                    maxHeight: 220,
+                    overflowY: "auto",
+                    border: "1px solid var(--border, #d8d4cf)",
+                    borderRadius: 10,
+                    padding: 6,
+                  }}
+                >
+                  {candidates.length === 0 ? (
+                    <p style={{ margin: "6px 8px", fontSize: 13, opacity: 0.7 }}>
+                      {search.trim()
+                        ? `No users matching "${search.trim()}".`
+                        : creating === "group"
+                          ? "No mutual friends available yet."
+                          : "No people available to message yet."}
+                    </p>
+                  ) : (
+                    candidates.map((x) => {
+                      const isPicked = selected.includes(x.id);
+                      return (
+                        <label key={x.id} className="wc6-row" style={{ padding: "6px 8px", cursor: "pointer" }}>
+                          <Avatar label={x.label} src={x.avatarUrl ?? null} />
+                          <span className="wc6-grow">@{x.label.replace(/^@/, "")}</span>
+                          <input
+                            type="checkbox"
+                            checked={isPicked}
+                            onChange={() =>
+                              setSelected((prev) =>
+                                creating === "direct"
+                                  ? prev.includes(x.id)
+                                    ? []
+                                    : [x.id]
+                                  : prev.includes(x.id)
+                                    ? prev.filter((id) => id !== x.id)
+                                    : [...prev, x.id],
+                              )
+                            }
+                          />
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
             {creating === "group" && (
               <input
                 aria-label="Group name"
@@ -1256,32 +1334,9 @@ export function MessagesPanel(
                 onChange={(e) => setTitle(e.target.value)}
               />
             )}
-            <div className="wc6-list">
-              {selected.length > 0 && (
-                <p>Selected: {selected.map((id) => `@${person(id).label}`).join(", ")}</p>
-              )}
-              {candidates.map((x) => (
-                <label key={x.id} className="wc6-row">
-                  <Avatar label={x.label} src={x.avatarUrl ?? null} />
-                  <span className="wc6-grow">@{x.label.replace(/^@/, "")}</span>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(x.id)}
-                    onChange={() =>
-                      setSelected((prev) =>
-                        creating === "direct"
-                          ? prev.includes(x.id)
-                            ? []
-                            : [x.id]
-                          : prev.includes(x.id)
-                            ? prev.filter((id) => id !== x.id)
-                            : [...prev, x.id],
-                      )
-                    }
-                  />
-                </label>
-              ))}
-            </div>
+            {selected.length > 0 && (
+              <p>Selected: {selected.map((id) => `@${person(id).label}`).join(", ")}</p>
+            )}
             <Button
               className="wc6-action wc6-primary"
               disabled={a.busy || !selected.length}
