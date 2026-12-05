@@ -115,12 +115,12 @@ function ProfilePage() {
     backgroundImage: extras?.background_url
       ? `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`
       : undefined,
-    // Show the entire uploaded image instead of cropping/zooming it to fill each phone.
-    // "contain" preserves the image's proportions across narrow and wide mobile screens.
-    backgroundSize: "contain",
+    // Fit the uploaded GIF/photo to the full profile page only.
+    // This keeps the background inside the profile area and avoids viewport-fixed zooming.
+    backgroundSize: "100% 100%",
     backgroundRepeat: "no-repeat",
-    backgroundPosition: "center top",
-    backgroundAttachment: "fixed",
+    backgroundPosition: "center",
+    backgroundAttachment: "scroll",
   } as CSSProperties;
   if (extras?.suspended)
     return (
@@ -129,7 +129,7 @@ function ProfilePage() {
       </main>
     );
   return (
-    <div style={theme} className="min-h-screen bg-background bg-cover bg-fixed bg-center text-foreground">
+    <div style={theme} className="min-h-screen bg-background text-foreground">
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
           <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
