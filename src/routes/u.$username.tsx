@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { type CSSProperties, useEffect, useState } from "react";
 import { FollowButton, FollowStats, Surface } from "@/components/wontchange-v6-social";
-import { usePersonalAppearance } from "@/components/wontchange-v63-profile";
 import { Button } from "@/components/ui/button";
 import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
 import { supabase } from "@/integrations/supabase/client";
@@ -72,7 +71,6 @@ function ProfilePage() {
   const u = username.toLowerCase();
   const [tab, setTab] = useState<"posts" | "pins">("posts");
   const { user } = useUser();
-  const appearance = usePersonalAppearance(supabase, user?.id ?? null);
   useEffect(() => { setTab("posts"); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
   const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
@@ -95,24 +93,31 @@ function ProfilePage() {
       </div>
     ) : null;
   const name = p.display_name || p.username;
-  // The member's own colors, applied only inside their profile.
-  const ownAppearance = user?.id === p.id ? appearance : null;
-  const bg = ownAppearance?.background ?? p.theme_bg;
-  const fg = ownAppearance?.foreground ?? p.theme_fg;
-  const accent = ownAppearance?.accent ?? p.theme_accent;
+  // The profile owner's saved admin scheme is public on their profile.
+  // Keep the background GIF visible beneath a translucent color wash for every visitor.
+  const profileAppearance = extras?.appearance;
+  const bg = profileAppearance?.background ?? p.theme_bg;
+  const fg = profileAppearance?.foreground ?? p.theme_fg;
+  const accent = profileAppearance?.accent ?? p.theme_accent;
+  const card = profileAppearance?.card ?? p.theme_card;
+  const colorWash = `color-mix(in oklab, ${bg} 48%, transparent)`;
   const theme = {
     "--background": bg,
     "--foreground": fg,
-    "--card": ownAppearance?.card ?? p.theme_card,
+    "--card": card,
     "--card-foreground": fg,
     "--verified": accent,
     "--primary": accent,
     "--primary-foreground": bg,
     "--muted-foreground": `color-mix(in oklab, ${fg} 65%, transparent)`,
     "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
-    backgroundImage: !ownAppearance && extras?.background_url
-      ? `linear-gradient(color-mix(in oklab, ${bg} 55%, transparent), ${bg}), url("${extras.background_url}")`
+    backgroundColor: bg,
+    backgroundImage: extras?.background_url
+      ? `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`
       : undefined,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundAttachment: "fixed",
   } as CSSProperties;
   if (extras?.suspended)
     return (
@@ -121,7 +126,7 @@ function ProfilePage() {
       </main>
     );
   return (
-    <div style={theme} className="bg-background bg-cover bg-fixed bg-center text-foreground">
+    <div style={theme} className="min-h-screen bg-background bg-cover bg-fixed bg-center text-foreground">
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
           <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
