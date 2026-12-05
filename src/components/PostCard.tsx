@@ -11,9 +11,18 @@ import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
-import { OutfitRating, LibraryAudio } from "@/components/social-kit";
-import { ModerationDelete, MusicSelection, PostFeatures, type ModerateCallback } from "@/components/wontchange-all-in-one";
-import { StaffIdentity } from "@/components/wontchange-v5-staff";
+import {
+  OutfitRating,
+  LibraryAudio,
+  PinButton,
+  FollowButton,
+} from "@/components/wontchange-v6-social";
+import {
+  ModerationDelete,
+  MusicSelection,
+  PostFeatures,
+  type ModerateCallback,
+} from "@/components/wontchange-all-in-one";
 import { wc3Moderate } from "@/lib/moderation-kit.functions";
 
 function PostLibraryMusic({ postId, revision }: { postId: string; revision: number }) {
@@ -22,15 +31,29 @@ function PostLibraryMusic({ postId, revision }: { postId: string; revision: numb
     let active = true;
     setPath(null);
     const db = supabase as any;
-    db.from("wc3_post_music").select("track_id").eq("post_id", postId).maybeSingle().then(async ({ data }: any) => {
-      if (!data?.track_id) return;
-      const { data: t } = await db.from("wc3_tracks").select("storage_path").eq("id", data.track_id).maybeSingle();
-      if (active && t?.storage_path) setPath(t.storage_path);
-    });
-    return () => { active = false; };
+    db.from("wc3_post_music")
+      .select("track_id")
+      .eq("post_id", postId)
+      .maybeSingle()
+      .then(async ({ data }: any) => {
+        if (!data?.track_id) return;
+        const { data: t } = await db
+          .from("wc3_tracks")
+          .select("storage_path")
+          .eq("id", data.track_id)
+          .maybeSingle();
+        if (active && t?.storage_path) setPath(t.storage_path);
+      });
+    return () => {
+      active = false;
+    };
   }, [postId, revision]);
   if (!path) return null;
-  return <div className="mt-3"><LibraryAudio client={supabase} bucket="wc3-music" path={path} /></div>;
+  return (
+    <div className="mt-3">
+      <LibraryAudio client={supabase} bucket="wc3-music" path={path} />
+    </div>
+  );
 }
 
 export function Caption({ text }: { text: string }) {
@@ -38,7 +61,12 @@ export function Caption({ text }: { text: string }) {
     <p className="mt-2 whitespace-pre-wrap break-words text-sm">
       {splitHashtags(text).map((p, i) =>
         p.tag ? (
-          <Link key={i} to="/tag/$tag" params={{ tag: p.tag }} className="font-bold text-verified hover:underline">
+          <Link
+            key={i}
+            to="/tag/$tag"
+            params={{ tag: p.tag }}
+            className="font-bold text-verified hover:underline"
+          >
             {p.text}
           </Link>
         ) : (
@@ -52,9 +80,20 @@ export function Caption({ text }: { text: string }) {
 export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) {
   if (!post.media_url) return null;
   return post.media_type === "video" ? (
-    <video src={post.media_url} controls playsInline preload="none" className="aspect-[4/5] w-full bg-background object-cover" />
+    <video
+      src={post.media_url}
+      controls
+      playsInline
+      preload="none"
+      className="aspect-[4/5] w-full bg-background object-cover"
+    />
   ) : (
-    <img src={post.media_url} alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`} loading={eager ? "eager" : "lazy"} className="aspect-[4/5] w-full object-cover" />
+    <img
+      src={post.media_url}
+      alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
+      loading={eager ? "eager" : "lazy"}
+      className="aspect-[4/5] w-full object-cover"
+    />
   );
 }
 
@@ -79,7 +118,10 @@ export function LikeButton({ postId }: { postId: string }) {
     queryKey: key,
     queryFn: async () => {
       const { data } = await supabase.from("likes").select("user_id").eq("post_id", postId);
-      return { count: data?.length ?? 0, mine: !!user && !!data?.some((l) => l.user_id === user.id) };
+      return {
+        count: data?.length ?? 0,
+        mine: !!user && !!data?.some((l) => l.user_id === user.id),
+      };
     },
   });
   const toggle = useMutation({
@@ -91,11 +133,22 @@ export function LikeButton({ postId }: { postId: string }) {
       if (r.error) throw r.error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["likes", postId] }),
-    onError: (e) => toast.error(e instanceof Error && e.message === "signin" ? "Sign in to like posts." : "Couldn't like this post."),
+    onError: (e) =>
+      toast.error(
+        e instanceof Error && e.message === "signin"
+          ? "Sign in to like posts."
+          : "Couldn't like this post.",
+      ),
   });
   const mine = likes.data?.mine ?? false;
   return (
-    <button type="button" onClick={() => toggle.mutate()} aria-pressed={mine} aria-label={mine ? "Unlike" : "Like"} className="flex shrink-0 items-center gap-1 text-xs font-bold">
+    <button
+      type="button"
+      onClick={() => toggle.mutate()}
+      aria-pressed={mine}
+      aria-label={mine ? "Unlike" : "Like"}
+      className="flex shrink-0 items-center gap-1 text-xs font-bold"
+    >
       <Heart className={mine ? "size-4 fill-current text-destructive" : "size-4"} aria-hidden />
       {likes.data?.count ?? 0}
     </button>
@@ -115,12 +168,19 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
 
   const remove = useMutation({
     mutationFn: () => del({ data: { id: post.id } }),
-    onSuccess: () => { toast.success("Post deleted."); qc.invalidateQueries(); },
+    onSuccess: () => {
+      toast.success("Post deleted.");
+      qc.invalidateQueries();
+    },
     onError: () => toast.error("Couldn't delete this post."),
   });
   const send = useMutation({
     mutationFn: () => report({ data: { postId: post.id, reason } }),
-    onSuccess: () => { toast.success("Thanks for keeping WONTCHANGE safe. A moderator will look at this."); setReporting(false); setReason(""); },
+    onSuccess: () => {
+      toast.success("Thanks for keeping WONTCHANGE safe. A moderator will look at this.");
+      setReporting(false);
+      setReason("");
+    },
     onError: () => toast.error("Couldn't send the report."),
   });
 
@@ -131,24 +191,55 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
       <PostMedia post={post} {...(eager ? { eager } : {})} />
       <div className="p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <Link to="/u/$username" params={{ username: post.author.username }} className="flex min-w-0 items-center gap-2">
+          <Link
+            to="/u/$username"
+            params={{ username: post.author.username }}
+            className="flex min-w-0 items-center gap-2"
+          >
             <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
-            <StaffIdentity supabase={supabase} userId={post.author.id} label={`@${post.author.username}`} truncate textStyle={{ fontSize: 12, fontWeight: 700 }} fallbackBadge={post.author.verified ? <VerifiedBadge className="size-3.5" /> : null} />
+            <span className="truncate text-xs font-bold">@{post.author.username}</span>
+            {post.author.verified && <VerifiedBadge className="size-3.5" />}
           </Link>
           <div className="flex shrink-0 items-center gap-1">
             {post.status === "published" && <LikeButton postId={post.id} />}
-            {post.status === "pending" && <span className="text-[10px] tracking-wider text-muted-foreground">IN REVIEW</span>}
+            {post.status === "pending" && (
+              <span className="text-[10px] tracking-wider text-muted-foreground">IN REVIEW</span>
+            )}
             {mine ? (
-              <button aria-label="Delete post" onClick={() => confirm("Delete this post?") && remove.mutate()} className="p-1.5 text-muted-foreground hover:text-destructive">
+              <button
+                aria-label="Delete post"
+                onClick={() => confirm("Delete this post?") && remove.mutate()}
+                className="p-1.5 text-muted-foreground hover:text-destructive"
+              >
                 <Trash2 className="size-4" />
               </button>
             ) : user ? (
-              <button aria-label="Report post" onClick={() => setReporting((v) => !v)} className="p-1.5 text-muted-foreground hover:text-foreground">
+              <button
+                aria-label="Report post"
+                onClick={() => setReporting((v) => !v)}
+                className="p-1.5 text-muted-foreground hover:text-foreground"
+              >
                 <Flag className="size-4" />
               </button>
             ) : null}
-            {user && <ModerationDelete client={supabase} moderate={moderateAction} targetId={String(post.id)} targetKind="post" onDeleted={() => qc.invalidateQueries()} />}
+            {user && (
+              <ModerationDelete
+                client={supabase}
+                moderate={moderateAction}
+                targetId={String(post.id)}
+                targetKind="post"
+                onDeleted={() => qc.invalidateQueries()}
+              />
+            )}
           </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
+          <FollowButton
+            client={supabase}
+            currentUserId={user?.id ?? null}
+            targetUserId={post.author.id}
+          />
         </div>
         {post.caption && <Caption text={post.caption} />}
         <MusicBar url={post.music_url} title={post.music_title} />
@@ -160,20 +251,44 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
         )}
         {mine && user && (
           <details className="mt-2">
-            <summary className="cursor-pointer text-[11px] tracking-wider text-muted-foreground">ADD LIBRARY MUSIC</summary>
-            <MusicSelection client={supabase} currentUserId={user.id} postId={String(post.id)} schemaVersion="v3" onSelect={() => setLibraryRevision((value) => value + 1)} />
+            <summary className="cursor-pointer text-[11px] tracking-wider text-muted-foreground">
+              ADD LIBRARY MUSIC
+            </summary>
+            <MusicSelection
+              client={supabase}
+              currentUserId={user.id}
+              postId={String(post.id)}
+              schemaVersion="v3"
+              onSelect={() => setLibraryRevision((value) => value + 1)}
+            />
           </details>
         )}
         {post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
-            <PostFeatures client={supabase} postId={String(post.id)} currentUserId={user?.id ?? null}
-              authorId={post.author.id} people={[{ id: post.author.id, label: post.author.username }]}
-              moderate={moderateAction} />
+            <PostFeatures
+              client={supabase}
+              postId={String(post.id)}
+              currentUserId={user?.id ?? null}
+              authorId={post.author.id}
+              people={[{ id: post.author.id, label: post.author.username }]}
+              moderate={moderateAction}
+            />
           </div>
         )}
         {reporting && (
-          <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) send.mutate(); }}>
-            <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Report reason" className="w-full border border-border bg-background px-2 py-2 text-xs">
+          <form
+            className="mt-3 space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (reason.trim()) send.mutate();
+            }}
+          >
+            <select
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              aria-label="Report reason"
+              className="w-full border border-border bg-background px-2 py-2 text-xs"
+            >
               <option value="">Why are you reporting this?</option>
               <option>Involves a child or minor in an unsafe way</option>
               <option>Nudity or sexual content</option>
@@ -182,7 +297,12 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
               <option>Violence or self-harm</option>
               <option>Spam or scam</option>
             </select>
-            <button disabled={!reason || send.isPending} className="w-full bg-primary py-2 text-[11px] font-bold tracking-wider text-primary-foreground disabled:opacity-40">SEND REPORT</button>
+            <button
+              disabled={!reason || send.isPending}
+              className="w-full bg-primary py-2 text-[11px] font-bold tracking-wider text-primary-foreground disabled:opacity-40"
+            >
+              SEND REPORT
+            </button>
           </form>
         )}
       </div>
