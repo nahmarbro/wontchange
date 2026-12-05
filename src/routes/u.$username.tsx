@@ -2,12 +2,17 @@ import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tans
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { type CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
+import { FollowButton, FollowStats, Surface } from "@/components/wontchange-v6-social";
+import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
 import { supabase } from "@/integrations/supabase/client";
 import { ProfileRoleTags } from "@/components/wontchange-addons-kit";
 import { MessageSpot, ModerationDelete } from "@/components/social-kit";
-import { BlockButton, ModerationBan, type ModerateCallback } from "@/components/wontchange-all-in-one";
-import { StaffIdentity } from "@/components/wontchange-v5-staff";
+import {
+  BlockButton,
+  ModerationBan,
+  type ModerateCallback,
+} from "@/components/wontchange-all-in-one";
 import { wc3Moderate } from "@/lib/moderation-kit.functions";
 import { profileQuery, membersQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
@@ -29,7 +34,9 @@ export const Route = createFileRoute("/u/$username")({
     return { name: p.display_name || p.username, bio: p.bio };
   },
   head: ({ loaderData, params }) => {
-    const title = loaderData ? `${loaderData.name} (@${params.username}) — WONTCHANGE` : "Profile — WONTCHANGE";
+    const title = loaderData
+      ? `${loaderData.name} (@${params.username}) — WONTCHANGE`
+      : "Profile — WONTCHANGE";
     const desc = loaderData?.bio || "A member of WONTCHANGE.";
     return {
       meta: [
@@ -47,16 +54,21 @@ export const Route = createFileRoute("/u/$username")({
   notFoundComponent: () => (
     <main className="mx-auto max-w-6xl px-5 py-20 text-center sm:px-12">
       <h1 className="font-display text-4xl font-extrabold">NO ONE HERE.</h1>
-      <Link to="/people" className="mt-6 inline-block text-xs tracking-wider underline">SEE ALL MEMBERS</Link>
+      <Link to="/people" className="mt-6 inline-block text-xs tracking-wider underline">
+        SEE ALL MEMBERS
+      </Link>
     </main>
   ),
   errorComponent: ({ error }: ErrorComponentProps) => (
-    <main className="mx-auto max-w-6xl px-5 py-20 text-center text-sm text-muted-foreground">{error instanceof Error ? error.message : "Something went wrong."}</main>
+    <main className="mx-auto max-w-6xl px-5 py-20 text-center text-sm text-muted-foreground">
+      {error instanceof Error ? error.message : "Something went wrong."}
+    </main>
   ),
 });
 function ProfilePage() {
   const { username } = Route.useParams();
   const u = username.toLowerCase();
+  const [tab, setTab] = useState<"posts" | "pins">("posts");
   const { user } = useUser();
   const { data: p } = useSuspenseQuery(profileQuery(u));
   const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
@@ -71,12 +83,13 @@ function ProfilePage() {
     onSuccess: () => toast.success("Thanks. A moderator will review this profile."),
   });
   if (!p) return null;
-  const accountGuards = user && user.id !== p.id ? (
-    <div className="mt-4 flex flex-wrap items-start gap-3">
-      <BlockButton client={supabase} currentUserId={user.id} targetUserId={p.id} />
-      <ModerationBan client={supabase} targetId={p.id} moderate={moderateAction} />
-    </div>
-  ) : null;
+  const accountGuards =
+    user && user.id !== p.id ? (
+      <div className="mt-4 flex flex-wrap items-start gap-3">
+        <BlockButton client={supabase} currentUserId={user.id} targetUserId={p.id} />
+        <ModerationBan client={supabase} targetId={p.id} moderate={moderateAction} />
+      </div>
+    ) : null;
   const name = p.display_name || p.username;
   // The member's own colors, applied only inside their profile.
   const theme = {
@@ -89,10 +102,16 @@ function ProfilePage() {
     "--primary-foreground": p.theme_bg,
     "--muted-foreground": `color-mix(in oklab, ${p.theme_fg} 65%, transparent)`,
     "--border": `color-mix(in oklab, ${p.theme_fg} 18%, transparent)`,
-    backgroundImage: extras?.background_url ? `linear-gradient(color-mix(in oklab, ${p.theme_bg} 55%, transparent), ${p.theme_bg}), url("${extras.background_url}")` : undefined,
+    backgroundImage: extras?.background_url
+      ? `linear-gradient(color-mix(in oklab, ${p.theme_bg} 55%, transparent), ${p.theme_bg}), url("${extras.background_url}")`
+      : undefined,
   } as CSSProperties;
   if (extras?.suspended)
-    return <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">This profile is paused while our safety team reviews it.{accountGuards}</main>;
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">
+        This profile is paused while our safety team reviews it.{accountGuards}
+      </main>
+    );
   return (
     <div style={theme} className="bg-background bg-cover bg-fixed bg-center text-foreground">
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
@@ -100,22 +119,56 @@ function ProfilePage() {
           <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
-              <StaffIdentity supabase={supabase} userId={p.id} label={name} truncate fallbackBadge={p.verified ? <VerifiedBadge className="size-7 sm:size-8" /> : null} />
+              <span className="truncate">{name}</span>
+              {p.verified && <VerifiedBadge className="size-7 sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
-            {p.verified && <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>}
+            {p.verified && (
+              <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>
+            )}
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
+            <div className="mt-4 flex flex-wrap gap-4">
+              <FollowStats client={supabase} profileUserId={p.id} />
+              <FollowButton
+                client={supabase}
+                currentUserId={user?.id ?? null}
+                targetUserId={p.id}
+              />
+            </div>
             {accountGuards}
           </div>
         </div>
         {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
-        {extras?.music_url && <div className="max-w-md"><MusicBar url={extras.music_url} title={extras.music_title} /></div>}
+        {extras?.music_url && (
+          <div className="max-w-md">
+            <MusicBar url={extras.music_url} title={extras.music_title} />
+          </div>
+        )}
         <StoriesBar stories={stories} />
-        <h2 className="mt-12 font-display text-lg font-bold tracking-wider">POSTS · {posts.length}</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {posts.map((post, i) => <PostCard key={post.id} post={post} eager={i < 3} />)}
-        </div>
-        {posts.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>}
+        <Surface>
+          <div role="tablist" className="wc6-tabs">
+            <button role="tab" aria-selected={tab === "posts"} onClick={() => setTab("posts")}>
+              Posts · {posts.length}
+            </button>
+            <button role="tab" aria-selected={tab === "pins"} onClick={() => setTab("pins")}>
+              Pinned posts
+            </button>
+          </div>
+        </Surface>
+        {tab === "pins" ? (
+          <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} />
+        ) : (
+          <>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {posts.map((post, i) => (
+                <PostCard key={post.id} post={post} eager={i < 3} />
+              ))}
+            </div>
+            {posts.length === 0 && (
+              <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>
+            )}
+          </>
+        )}
         {user && user.id !== p.id && (
           <div className="mt-12 flex flex-wrap items-center gap-3">
             <MessageSpot
@@ -129,14 +182,29 @@ function ProfilePage() {
               moderate={(payload) => moderate({ data: payload })}
               targetId={p.id}
               targetKind="account"
-              onDeleted={() => { window.location.href = "/people"; }}
+              onDeleted={() => {
+                window.location.href = "/people";
+              }}
             />
           </div>
         )}
         <div className="mt-12 flex items-center justify-between text-[11px] tracking-[0.2em] text-muted-foreground">
-          <span>MEMBER SINCE {new Date(p.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase()}</span>
+          <span>
+            MEMBER SINCE{" "}
+            {new Date(p.created_at)
+              .toLocaleDateString("en-US", { month: "short", year: "numeric" })
+              .toUpperCase()}
+          </span>
           {user && user.id !== p.id && (
-            <button onClick={() => { const r = prompt("Why are you reporting this profile?"); if (r?.trim()) send.mutate(r.trim()); }} className="underline">REPORT PROFILE</button>
+            <button
+              onClick={() => {
+                const r = prompt("Why are you reporting this profile?");
+                if (r?.trim()) send.mutate(r.trim());
+              }}
+              className="underline"
+            >
+              REPORT PROFILE
+            </button>
           )}
         </div>
       </main>
