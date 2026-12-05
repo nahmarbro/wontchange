@@ -2,8 +2,10 @@ import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tans
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { FollowButton, FollowStats, Surface } from "@/components/wontchange-v6-social";
+import { usePersonalAppearance } from "@/components/wontchange-v63-profile";
+import { Button } from "@/components/ui/button";
 import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
 import { supabase } from "@/integrations/supabase/client";
 import { ProfileRoleTags } from "@/components/wontchange-addons-kit";
@@ -70,6 +72,8 @@ function ProfilePage() {
   const u = username.toLowerCase();
   const [tab, setTab] = useState<"posts" | "pins">("posts");
   const { user } = useUser();
+  const appearance = usePersonalAppearance(supabase, user?.id ?? null);
+  useEffect(() => { setTab("posts"); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
   const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
   const { data: stories } = useSuspenseQuery(storiesQuery(u));
@@ -92,18 +96,22 @@ function ProfilePage() {
     ) : null;
   const name = p.display_name || p.username;
   // The member's own colors, applied only inside their profile.
+  const ownAppearance = user?.id === p.id ? appearance : null;
+  const bg = ownAppearance?.background ?? p.theme_bg;
+  const fg = ownAppearance?.foreground ?? p.theme_fg;
+  const accent = ownAppearance?.accent ?? p.theme_accent;
   const theme = {
-    "--background": p.theme_bg,
-    "--foreground": p.theme_fg,
-    "--card": p.theme_card,
-    "--card-foreground": p.theme_fg,
-    "--verified": p.theme_accent,
-    "--primary": p.theme_accent,
-    "--primary-foreground": p.theme_bg,
-    "--muted-foreground": `color-mix(in oklab, ${p.theme_fg} 65%, transparent)`,
-    "--border": `color-mix(in oklab, ${p.theme_fg} 18%, transparent)`,
-    backgroundImage: extras?.background_url
-      ? `linear-gradient(color-mix(in oklab, ${p.theme_bg} 55%, transparent), ${p.theme_bg}), url("${extras.background_url}")`
+    "--background": bg,
+    "--foreground": fg,
+    "--card": ownAppearance?.card ?? p.theme_card,
+    "--card-foreground": fg,
+    "--verified": accent,
+    "--primary": accent,
+    "--primary-foreground": bg,
+    "--muted-foreground": `color-mix(in oklab, ${fg} 65%, transparent)`,
+    "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
+    backgroundImage: !ownAppearance && extras?.background_url
+      ? `linear-gradient(color-mix(in oklab, ${bg} 55%, transparent), ${bg}), url("${extras.background_url}")`
       : undefined,
   } as CSSProperties;
   if (extras?.suspended)
@@ -120,7 +128,7 @@ function ProfilePage() {
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <span className="truncate">{name}</span>
-              {p.verified && <VerifiedBadge className="size-7 sm:size-8" />}
+              {p.verified && <VerifiedBadge userId={p.id} className="size-7 sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             {p.verified && (
@@ -147,12 +155,12 @@ function ProfilePage() {
         <StoriesBar stories={stories} />
         <Surface>
           <div role="tablist" className="wc6-tabs">
-            <button role="tab" aria-selected={tab === "posts"} onClick={() => setTab("posts")}>
+            <Button variant="ghost" role="tab" aria-selected={tab === "posts"} onClick={() => setTab("posts")}>
               Posts · {posts.length}
-            </button>
-            <button role="tab" aria-selected={tab === "pins"} onClick={() => setTab("pins")}>
+            </Button>
+            <Button variant="ghost" role="tab" aria-selected={tab === "pins"} onClick={() => setTab("pins")}>
               Pinned posts
-            </button>
+            </Button>
           </div>
         </Surface>
         {tab === "pins" ? (
@@ -196,7 +204,7 @@ function ProfilePage() {
               .toUpperCase()}
           </span>
           {user && user.id !== p.id && (
-            <button
+            <Button variant="ghost"
               onClick={() => {
                 const r = prompt("Why are you reporting this profile?");
                 if (r?.trim()) send.mutate(r.trim());
@@ -204,7 +212,7 @@ function ProfilePage() {
               className="underline"
             >
               REPORT PROFILE
-            </button>
+            </Button>
           )}
         </div>
       </main>
