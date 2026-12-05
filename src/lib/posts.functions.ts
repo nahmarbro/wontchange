@@ -69,17 +69,44 @@ export const getProfileExtras = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const db = await admin();
     const { signPath } = await import("./posts.server");
-    const { data: p, error } = await db.from("profiles").select("background_path, music_path, music_title, music_status, suspended").eq("username", data.username.toLowerCase()).maybeSingle();
+    const { data: p, error } = await db.from("profiles").select("id, background_path, music_path, music_title, music_status, suspended").eq("username", data.username.toLowerCase()).maybeSingle();
     if (error) {
       logReadError("getProfileExtras", error);
       return null;
     }
     if (!p) return null;
+
+    // The selected staff color scheme is intentionally public on that member's profile.
+    // Read it server-side so visitors do not need direct access to the staff settings table.
+    const { data: savedAppearance, error: appearanceError } = await db
+      .from("wc5_staff_appearance")
+      .select("scheme_id, background, foreground, card, accent")
+      .eq("user_id", p.id)
+      .maybeSingle();
+    if (appearanceError) logReadError("getProfileExtras appearance", appearanceError);
+    const validHex = (value: unknown): value is string =>
+      typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
+    const appearance =
+      savedAppearance &&
+      validHex(savedAppearance.background) &&
+      validHex(savedAppearance.foreground) &&
+      validHex(savedAppearance.card) &&
+      validHex(savedAppearance.accent)
+        ? {
+            scheme_id: savedAppearance.scheme_id,
+            background: savedAppearance.background,
+            foreground: savedAppearance.foreground,
+            card: savedAppearance.card,
+            accent: savedAppearance.accent,
+          }
+        : null;
+
     return {
       suspended: p.suspended,
       background_url: await signPath("avatars", p.background_path),
       music_url: p.music_status === "approved" ? await signPath("media", p.music_path) : null,
       music_title: p.music_title,
+      appearance,
     };
   });
 
