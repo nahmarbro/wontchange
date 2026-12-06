@@ -1008,6 +1008,19 @@ export function MessagesPanel(
             if (activeRef.current) await loadMessages(activeRef.current);
           }),
       )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "wc3_chats" },
+        (payload: { old?: { id?: string } }) => {
+          const deletedId = payload.old?.id;
+          if (deletedId && activeRef.current === deletedId) {
+            activeRef.current = "";
+            setActive("");
+            setMessages([]);
+          }
+          void a.run(() => loadRooms());
+        },
+      )
       .subscribe();
     return () => {
       clearInterval(poll);
@@ -1454,6 +1467,33 @@ export function MessagesPanel(
                 }
               >
                 ⇄
+              </Button>
+              <Button
+                className="wc6-icon"
+                aria-label="Delete chat for everyone"
+                title="Delete chat for everyone"
+                disabled={a.busy}
+                onClick={() => {
+                  const confirmed = window.confirm(
+                    "Delete this conversation for everyone? All messages in this chat will be permanently deleted for every member. This cannot be undone.",
+                  );
+                  if (!confirmed) return;
+                  void a.run(async () => {
+                    const r = await db.rpc("wc3_delete_chat_for_everyone", {
+                      p_chat: room.id,
+                    });
+                    check(r.error);
+                    setActive("");
+                    activeRef.current = "";
+                    setMessages([]);
+                    setAttachment(null);
+                    setDraft("");
+                    setVoice(null);
+                    await loadRooms();
+                  });
+                }}
+              >
+                ×
               </Button>
               {p.onClose && (
                 <Button className="wc6-icon" aria-label="Close messages" onClick={p.onClose}>
