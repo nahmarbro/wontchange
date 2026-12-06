@@ -6,6 +6,7 @@ export const noteAudience = z.enum(["self", "contacts"]);
 export const noteDraft = z.object({
   text: z.string().trim().min(1).max(NOTE_MAX_LENGTH),
   audience: noteAudience,
+  includeMusic: z.boolean().optional(),
 });
 export type NoteDraft = z.infer<typeof noteDraft>;
 export function noteExpiry(now = Date.now()) {

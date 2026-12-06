@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { deleteOwnInboxNote, getContactInboxNotes, getOwnInboxNote, publishInboxNote } from "@/lib/notes.functions";
+import { deleteOwnInboxNote, getContactInboxNotes, getInboxNoteSong, getOwnInboxNote, publishInboxNote } from "@/lib/notes.functions";
+import { profileByIdQuery } from "@/lib/profiles";
 import { isNoteActive, NOTE_MAX_LENGTH, type NoteDraft } from "@/lib/notes-model";
 
 const emojis = [
@@ -17,14 +18,17 @@ export function InboxNotes({ userId }: { userId: string }) {
   const [draft, setDraft] = useState("");
   const [audience, setAudience] = useState<NoteDraft["audience"]>("self");
   const [editing, setEditing] = useState(false);
+  const [includeMusic, setIncludeMusic] = useState(false);
   const [now, setNow] = useState(Date.now);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const qc = useQueryClient();
+  const { data: profile } = useQuery(profileByIdQuery(userId));
+  const approvedSong = profile?.music_status === "approved" && profile.music_path;
   const key = ["inbox-note", userId];
   const note = useQuery({ queryKey: key, queryFn: () => getOwnInboxNote(), refetchInterval: 15_000 });
   const shared = useQuery({ queryKey: ["shared-inbox-notes", userId], queryFn: () => getContactInboxNotes(), refetchInterval: 15_000 });
   const publish = useMutation({
-    mutationFn: () => publishInboxNote({ data: { text: draft, audience } }),
+    mutationFn: () => publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic) } }),
     onSuccess: () => {
       setDraft("");
       setEditing(false);
@@ -70,6 +74,7 @@ export function InboxNotes({ userId }: { userId: string }) {
           publish.reset();
           if (!editing) {
             setDraft(currentNote?.body ?? "");
+            setIncludeMusic(Boolean(currentNote?.song_title));
             setAudience(currentNote?.audience === "contacts" ? "contacts" : "self");
           }
           setEditing(!editing);
@@ -82,6 +87,7 @@ export function InboxNotes({ userId }: { userId: string }) {
       ) : currentNote ? (
         <div className="mt-2">
           <p className="whitespace-pre-wrap break-words text-sm">{currentNote.body}</p>
+          {currentNote.song_title && <NoteSong key={currentNote.expires_at} ownerId={userId} title={currentNote.song_title} />}
           <p className="text-xs text-muted-foreground">{currentNote.audience === "contacts" ? "Mutual followers" : "Only you"}</p>
         </div>
       ) : <p className="mt-2 text-xs text-muted-foreground">No active note.</p>}
@@ -95,6 +101,7 @@ export function InboxNotes({ userId }: { userId: string }) {
           <article key={item.user_id} className="min-w-32 max-w-48 shrink-0 rounded-lg border p-2">
             <p className="text-xs font-semibold">@{item.username}</p>
             <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
+            {item.song_title && <NoteSong key={item.expires_at} ownerId={item.user_id} title={item.song_title} />}
           </article>
         ))}
       </div>
@@ -121,6 +128,12 @@ export function InboxNotes({ userId }: { userId: string }) {
             ))}
           </div>
           <span className="text-xs">{draft.length}/{NOTE_MAX_LENGTH}</span>
+          {approvedSong && (
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={includeMusic} onChange={(event) => setIncludeMusic(event.target.checked)} />
+              Add profile song · {profile.music_title || "Profile song"}
+            </label>
+          )}
           <Button type="submit" disabled={!draft.trim() || publish.isPending || remove.isPending || note.isError}>
             {publish.isPending ? "Saving…" : "Save note"}
           </Button>
@@ -128,5 +141,44 @@ export function InboxNotes({ userId }: { userId: string }) {
         </form>
       )}
     </section>
+  );
+}
+
+function NoteSong({ ownerId, title }: { ownerId: string; title: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+
+  async function openPlayer() {
+    setBusy(true);
+    setUnavailable(false);
+    try {
+      const signedUrl = await getInboxNoteSong({ data: { ownerId } });
+      setUrl(signedUrl);
+      setUnavailable(!signedUrl);
+    } catch {
+      setUnavailable(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      {url ? (
+        <audio
+          controls
+          aria-label={title}
+          className="w-full"
+          src={url}
+          onError={() => { setUrl(null); setUnavailable(true); }}
+        />
+      ) : (
+        <button type="button" className="text-left text-xs underline" onClick={() => void openPlayer()} disabled={busy}>
+          {busy ? "Loading song…" : `♪ ${title}`}
+        </button>
+      )}
+      {unavailable && <p role="status" className="text-xs">Song unavailable. Tap the title to try again.</p>}
+    </div>
   );
 }

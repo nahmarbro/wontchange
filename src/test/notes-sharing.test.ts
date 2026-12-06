@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { getContactInboxNotes } from "@/lib/notes.functions";
+import { getContactInboxNotes, getInboxNoteSong } from "@/lib/notes.functions";
 
-const { from } = vi.hoisted(() => ({ from: vi.fn() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from } }));
+const { from, sign } = vi.hoisted(() => ({ from: vi.fn(), sign: vi.fn() }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from, storage: { from: () => ({ createSignedUrl: sign }) } } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -53,4 +53,44 @@ it("limits shared notes to unblocked mutual followers and excludes expired or pr
   notes.in.mockClear();
   await expect(getNotes({ context: { userId: "viewer" } })).rejects.toThrow("Could not load shared notes.");
   expect(notes.in).not.toHaveBeenCalled();
+});
+
+it("rechecks visibility and current song approval before signing a short-lived link", async () => {
+  const getSong = getInboxNoteSong as unknown as (options: {
+    context: { userId: string };
+    data: { ownerId: string };
+  }) => Promise<string | null>;
+  const path = "owner/song.m4a";
+  const profile = { music_path: path, music_title: "Song", music_status: "approved", suspended: false };
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-06T13:00:00Z"));
+  sign.mockReset().mockResolvedValue({ data: { signedUrl: "https://example.com/song" } });
+  const row = { expires_at: "2026-12-06T13:00:17Z", music_path: path, profiles: profile };
+  const note = {
+    eq: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: row }),
+  };
+  from.mockImplementation((table: string) => ({
+    select: () => {
+      if (table === "wc_inbox_notes") return note;
+      if (table === "profiles") return { eq: () => ({ single: async () => ({ data: { suspended: false } }) }) };
+      if (table === "wc3_blocks") return { or: async () => ({ data: [{ blocker_id: "owner", blocked_id: "viewer" }] }) };
+      return { eq: async () => ({ data: [{ follower_id: "owner", following_id: "owner" }] }) };
+    },
+  }));
+  try {
+    await expect(getSong({ context: { userId: "viewer" }, data: { ownerId: "owner" } })).resolves.toBeNull();
+    expect(note.maybeSingle).not.toHaveBeenCalled();
+    await expect(getSong({ context: { userId: "owner" }, data: { ownerId: "owner" } })).resolves.toBe("https://example.com/song");
+    expect(sign).toHaveBeenCalledWith(path, 17);
+    sign.mockClear();
+
+    note.maybeSingle.mockResolvedValueOnce({ data: { ...row, profiles: { ...profile, music_status: "pending" } } });
+    await expect(getSong({ context: { userId: "owner" }, data: { ownerId: "owner" } })).resolves.toBeNull();
+    note.maybeSingle.mockResolvedValueOnce({ data: { ...row, expires_at: "2026-12-06T13:00:00Z" } });
+    await expect(getSong({ context: { userId: "owner" }, data: { ownerId: "owner" } })).resolves.toBeNull();
+    expect(sign).not.toHaveBeenCalled();
+  } finally {
+    clock.mockRestore();
+  }
 });

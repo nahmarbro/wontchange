@@ -8,6 +8,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: () => ({ mutate: vi.fn(), reset: vi.fn() }),
 }));
+vi.mock("@/lib/profiles", () => ({ profileByIdQuery: () => ({ queryKey: ["profile-id"] }) }));
 vi.mock("@/lib/notes.functions", () => ({
   getOwnInboxNote: vi.fn(),
   getContactInboxNotes: vi.fn(),
@@ -17,7 +18,9 @@ vi.mock("@/lib/notes.functions", () => ({
 
 it("edits the existing audience, inserts an emoji, and clears an expired shared note", async () => {
   vi.useFakeTimers();
-  useQuery.mockImplementation(({ queryKey }) => queryKey[0] === "inbox-note"
+  useQuery.mockImplementation(({ queryKey }) => queryKey[0] === "profile-id"
+    ? { data: { music_status: "approved", music_path: "owner/song.m4a", music_title: "Late Night" } }
+    : queryKey[0] === "inbox-note"
     ? { data: { body: "My existing note", audience: "contacts", expires_at: new Date(Date.now() + 60_000).toISOString() } }
     : { data: [{ user_id: "friend", username: "friend", body: "Shared note", expires_at: new Date(start + 1000).toISOString() }] });
   const start = Date.now();
@@ -26,6 +29,7 @@ it("edits the existing audience, inserts an emoji, and clears an expired shared 
     expect(screen.getByText("Shared note")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Edit note" }));
     expect(screen.getByRole("combobox", { name: "Audience" })).toHaveValue("contacts");
+    expect(screen.getByRole("checkbox", { name: /add profile song/i })).not.toBeChecked();
     const text = screen.getByRole("textbox", { name: /your note/i }) as HTMLTextAreaElement;
     text.setSelectionRange(0, 0);
     fireEvent.click(screen.getByRole("button", { name: "Add Sparkles" }));
