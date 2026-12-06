@@ -4,8 +4,6 @@ import { useState } from "react";
 import { feedQuery, trendingQuery } from "@/lib/posts";
 import { membersQuery } from "@/lib/profiles";
 import { ProfileAvatar } from "@/components/ProfileBits";
-import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
-import { useUser } from "@/lib/session";
 import { PostCard } from "@/components/PostCard";
 
 export const Route = createFileRoute("/explore")({
@@ -14,8 +12,6 @@ export const Route = createFileRoute("/explore")({
 });
 
 function Explore() {
-  const { user } = useUser();
-  const [pinOwner, setPinOwner] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
   const posts = useQuery(feedQuery(tag ? { tag } : {}));
@@ -33,7 +29,7 @@ function Explore() {
       <div className="mt-4 flex flex-wrap gap-2">
         {(trending.data ?? []).map(t => <Link key={t.tag} to="/tag/$tag" params={{tag:t.tag}} className="rounded-full border border-border px-3 py-1.5 text-xs">#{t.tag} · {t.count}</Link>)}
       </div>
-      {peopleMode && <section className="mt-6"><h2 className="font-display font-bold">PEOPLE</h2>{members.isPending && <p>Loading people…</p>}{members.isError && <p>Could not load people.</p>}{(members.data ?? []).filter(m => m.username.toLowerCase().includes(term) || (m.display_name || "").toLowerCase().includes(term)).slice(0,20).map(m => <div key={m.id}><Link to="/u/$username" params={{username:m.username}} className="mt-2 flex items-center gap-3 border border-border p-3"><ProfileAvatar src={m.avatar_url} name={m.display_name || m.username} className="size-10"/><span>@{m.username}</span></Link><button type="button" className="mt-1 text-xs underline" onClick={() => setPinOwner(pinOwner === m.id ? null : m.id)}>{pinOwner === m.id ? "HIDE PINS" : "VIEW PINS"}</button>{pinOwner === m.id && <ProfilePinBoard profileUserId={m.id} currentUserId={user?.id ?? null}/>}</div>)}</section>}
+      {peopleMode && <section className="mt-6"><h2 className="font-display font-bold">PEOPLE</h2>{members.isPending && <p>Loading people…</p>}{members.isError && <p>Could not load people.</p>}{(members.data ?? []).filter(m => m.username.toLowerCase().includes(term) || (m.display_name || "").toLowerCase().includes(term)).slice(0,20).map(m => <Link key={m.id} to="/u/$username" params={{username:m.username}} className="mt-2 flex items-center gap-3 border border-border p-3"><ProfileAvatar src={m.avatar_url} name={m.display_name || m.username} className="size-10"/><span>@{m.username}</span></Link>)}</section>}
       <h2 className="mt-8 font-display text-lg font-bold">{tag ? "#" + tag : "DISCOVER POSTS"}</h2>
       {tag && <button type="button" className="mt-2 text-xs underline" onClick={() => {setTag("");setSearch("");}}>CLEAR SEARCH</button>}
       {posts.isPending && <p className="mt-4 text-sm">Loading posts…</p>}
