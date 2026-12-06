@@ -25,9 +25,8 @@ async function getServerEntry(): Promise<ServerEntry> {
 // Cloudflare provides Worker bindings as the second fetch() argument. Ensure a
 // process.env object exists, then copy the Supabase runtime bindings
 // before importing the TanStack server bundle. Never return or serialize them.
-async function populateServerEnvironment(env: unknown): Promise<void> {
-  const { env: workerEnv } = await import("cloudflare:workers");
-  const bindings = { ...workerEnv, ...(env && typeof env === "object" ? env : {}) } as Record<string, unknown>;
+function populateServerEnvironment(env: unknown): void {
+  const bindings = env && typeof env === "object" ? (env as Record<string, unknown>) : {};
   const runtimeGlobal = globalThis as typeof globalThis & { process?: RuntimeProcess };
   let runtimeProcess = runtimeGlobal.process;
 
@@ -83,7 +82,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      await populateServerEnvironment(env);
+      populateServerEnvironment(env);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
