@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { appAnnouncementQuery } from "@/lib/posts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -25,8 +27,17 @@ export const Route = createFileRoute("/_authenticated/notifications")({
 function Notifications() {
   const { userId } = Route.useRouteContext();
   const navigate = useNavigate();
+  const { data: announcement } = useQuery(appAnnouncementQuery());
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
+      {announcement && (
+        <aside className="mb-4 rounded border border-border bg-card px-3 py-2 text-sm" aria-label="App update reminder">
+          <p className="font-semibold">App update posted</p>
+          <time className="text-xs text-muted-foreground" dateTime={announcement.createdAt}>
+            {new Date(announcement.createdAt).toLocaleDateString()}
+          </time>
+        </aside>
+      )}
       <NotificationsPanel
         client={supabase}
         currentUserId={userId}

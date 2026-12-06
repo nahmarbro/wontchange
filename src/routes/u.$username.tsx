@@ -149,7 +149,7 @@ function ProfilePage() {
       )}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
+          <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" blendWithBackdrop={!!backgroundUrl} />
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <span className="truncate">{name}</span>
@@ -189,12 +189,12 @@ function ProfilePage() {
           </div>
         </Surface>
         {tab === "pins" ? (
-          <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} />
+          <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />
         ) : (
           <>
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {posts.map((post, i) => (
-                <PostCard key={post.id} post={post} eager={i < 3} />
+                <PostCard key={post.id} post={post} eager={i < 3} showProfileBackdrop={!!backgroundUrl} />
               ))}
             </div>
             {posts.length === 0 && (
