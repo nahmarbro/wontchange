@@ -27,6 +27,12 @@ async function getServerEntry(): Promise<ServerEntry> {
 // before importing the TanStack server bundle. Never return or serialize them.
 function populateServerEnvironment(env: unknown): void {
   const bindings = env && typeof env === "object" ? (env as Record<string, unknown>) : {};
+  const serviceRoleBinding = bindings["SUPABASE_SERVICE_ROLE_KEY"];
+  console.error("[Worker env diagnostic]", {
+    envIsObject: !!env && typeof env === "object",
+    serviceRoleBindingPresent: typeof serviceRoleBinding === "string" && serviceRoleBinding.length > 0,
+    serviceRoleBindingType: typeof serviceRoleBinding,
+  });
   const runtimeGlobal = globalThis as typeof globalThis & { process?: RuntimeProcess };
   let runtimeProcess = runtimeGlobal.process;
 
