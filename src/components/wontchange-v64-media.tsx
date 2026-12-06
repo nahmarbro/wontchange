@@ -7,6 +7,7 @@ export const CHAT_MEDIA_TYPES: Record<string, string> = {
   "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
 };
 export function validateChatMedia(file: Pick<File, "size" | "type">) {
+  if (["image/heic", "image/heif"].includes(file.type)) throw new Error("This photo is in HEIC format. Export a JPEG copy from Photos and try again.");
   if (!CHAT_MEDIA_TYPES[file.type]) throw new Error("Choose a JPG, PNG, WebP, GIF, MP4, WebM or MOV file.");
   if (file.size <= 0 || file.size > CHAT_MEDIA_LIMIT) throw new Error("Photos and videos must be non-empty and no larger than 50 MB.");
   return file.type.startsWith("image/") ? "image" : "video";
@@ -17,10 +18,10 @@ export async function sendChatMedia(db: Client, chatId: string, userId: string, 
   const path = `${userId}/wc64-chat/${chatId}/${crypto.randomUUID()}.${CHAT_MEDIA_TYPES[file.type]}`;
   const bucket = db.storage.from("media");
   const upload = await bucket.upload(path, file, { contentType: file.type, upsert: false });
-  if (upload.error) throw new Error(upload.error.message);
+  if (upload.error) throw new Error("Attachment upload failed: " + upload.error.message);
   try {
     const sent = await db.rpc("wc64_send_media", { p_chat: chatId, p_path: path, p_mime: file.type, p_body: caption.trim() });
-    if (sent.error) throw new Error(sent.error.message);
+    if (sent.error) throw new Error("Attachment could not be sent: " + sent.error.message);
     return sent.data;
   } catch (error) {
     await bucket.remove([path]).catch(() => undefined);
