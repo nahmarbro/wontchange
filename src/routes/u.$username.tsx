@@ -116,7 +116,7 @@ function ProfilePage() {
   const backgroundLayer: CSSProperties | null = extras?.background_url
     ? {
         backgroundImage: `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`,
-        backgroundSize: "cover",
+        backgroundSize: "contain",
         backgroundPosition: "center",
         backgroundRepeat: "no-repeat",
       }
