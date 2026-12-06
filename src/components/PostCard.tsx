@@ -11,6 +11,7 @@ import type { FeedPost } from "@/lib/posts.server";
 import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
 import { useUser } from "@/lib/session";
+import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import {
   OutfitRating,
@@ -202,7 +203,7 @@ export function LikeButton({ postId }: { postId: string }) {
   );
 }
 
-export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
+export function PostCard({ post, eager, feedSound = false }: { post: FeedPost; eager?: boolean; feedSound?: boolean }) {
   const { user } = useUser();
   const qc = useQueryClient();
   const del = useServerFn(deletePost);
@@ -232,10 +233,25 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
 
   const mine = user?.id === post.author.id;
   const name = post.author.display_name || post.author.username;
+  const track = post.music_url
+    ? { url: post.music_url, title: post.music_title || "Post music" }
+    : post.library_music ?? post.profile_music;
+
   return (
     <article className="border border-border bg-card">
-      <PostMedia post={post} {...(eager ? { eager } : {})} />
-      {(post.music_url || post.library_music) && (
+      {feedSound ? (
+        <div className="relative">
+          <PostMedia post={post} {...(eager ? { eager } : {})} />
+          {track && (
+            <div className={post.media_url ? "absolute top-2 left-2" : "px-4 pt-3"}>
+              <FeedPostSound key={track.url} url={track.url} title={track.title} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <PostMedia post={post} {...(eager ? { eager } : {})} />
+      )}
+      {!feedSound && (post.music_url || post.library_music) && (
         <div className="px-4">
           <MusicBar url={post.music_url} title={post.music_title || "Post music"} />
           {post.library_music && <MusicBar url={post.library_music.url} title={post.library_music.title || "Library music"} />}

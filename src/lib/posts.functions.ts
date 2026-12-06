@@ -36,7 +36,7 @@ export const getFeed = createServerFn({ method: "GET" })
       logReadError("getFeed", error);
       throw new Error("Couldn't load posts. Check the server logs for [WONTCHANGE] getFeed.");
     }
-    return toFeedPosts(rows ?? []);
+    return toFeedPosts(rows ?? [], !data.username && !data.tag);
   });
 
 export const getStories = createServerFn({ method: "GET" })

@@ -78,7 +78,7 @@ function Feed() {
 
       <h2 className="mt-12 font-display text-lg font-bold tracking-wider">RECENT FITS</h2>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} />)}
+        {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} feedSound />)}
       </div>
 
       <h2 className="mt-16 font-display text-lg font-bold tracking-wider">FROM WONTCHANGE</h2>
