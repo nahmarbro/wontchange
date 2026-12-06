@@ -7,13 +7,14 @@ export const pagedFeedQuery = () =>
   infiniteQueryOptions({
     queryKey: ["feed", "paginated"],
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
-    queryFn: ({ pageParam }) => getFeed({ data: pageParam ? { before: pageParam } : {} }),
+    queryFn: ({ pageParam }) => getFeed({ data: { lookAhead: true, ...(pageParam ? { before: pageParam } : {}) } }),
     getNextPageParam: (page) => {
-      const lastPost = page.at(-1);
-      if (page.length === FEED_PAGE_SIZE && lastPost) {
+      const lastPost = page[FEED_PAGE_SIZE - 1];
+      if (page.length > FEED_PAGE_SIZE && lastPost) {
         return { createdAt: lastPost.created_at, id: lastPost.id };
       }
     },
+    select: (data) => ({ ...data, pages: data.pages.map((page) => page.slice(0, FEED_PAGE_SIZE)) }),
   });
 
 export const storiesQuery = (username?: string) =>
