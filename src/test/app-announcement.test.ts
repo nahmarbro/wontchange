@@ -17,25 +17,31 @@ vi.mock("@tanstack/react-start", () => ({
 
 it("limits app announcements to published posts from active admins", async () => {
   const role = vi.fn().mockResolvedValue({ data: [{ user_id: "admin-1" }], error: null });
-  const announcement = { caption: "New videos! #appupdate", created_at: "2026-12-06" };
+  const announcement = { id: "announcement-1", caption: "New videos! #appupdate", created_at: "2026-12-06", expires_at: "2099-01-01T00:00:00Z" };
   const posts = {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     in: vi.fn().mockReturnThis(),
     contains: vi.fn().mockReturnThis(),
+    not: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data: announcement, error: null }),
   };
   from.mockImplementation((table: string) => table === "user_roles" ? { select: () => ({ eq: role }) } : posts);
 
-  expect(await getAppAnnouncement()).toEqual(announcement);
+  expect(await getAppAnnouncement()).toEqual({
+    id: announcement.id, createdAt: announcement.created_at, expiresAt: announcement.expires_at, text: "New videos!",
+  });
+  posts.maybeSingle.mockResolvedValueOnce({ data: { ...announcement, expires_at: "2000-01-01T00:00:00Z" }, error: null });
+  expect(await getAppAnnouncement()).toMatchObject({ id: announcement.id, text: null });
   expect(role).toHaveBeenCalledWith("role", "admin");
   expect(posts.in).toHaveBeenCalledWith("user_id", ["admin-1"]);
   expect(posts.eq).toHaveBeenCalledWith("status", "published");
   expect(posts.eq).toHaveBeenCalledWith("kind", "post");
   expect(posts.eq).toHaveBeenCalledWith("profiles.suspended", false);
   expect(posts.contains).toHaveBeenCalledWith("hashtags", ["appupdate"]);
+  expect(posts.not).toHaveBeenCalledWith("expires_at", "is", null);
   expect(posts.limit).toHaveBeenCalledWith(1);
 });
 
@@ -61,10 +67,16 @@ it("publishes directly only for an active owner", async () => {
   expect(insert).not.toHaveBeenCalled();
 
   profile.mockResolvedValue({ data: { suspended: false }, error: null });
-  expect((await publish(request)).ok).toBe(true);
+  const now = new Date("2026-12-06T00:00:00Z").getTime();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    expect((await publish(request)).ok).toBe(true);
+  } finally {
+    clock.mockRestore();
+  }
   expect(rpc).toHaveBeenCalledWith("wc_is_owner", { _uid: "owner-1" });
   expect(insert).toHaveBeenCalledWith({
     user_id: "owner-1", kind: "post", caption: "New videos\n\n#appupdate",
-    hashtags: ["appupdate"], status: "published",
+    hashtags: ["appupdate"], status: "published", expires_at: "2026-12-06T03:00:00.000Z",
   });
 });

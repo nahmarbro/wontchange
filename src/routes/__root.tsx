@@ -16,6 +16,7 @@ import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
+import { AppAnnouncementBanner } from "@/components/AppAnnouncementBanner";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -170,6 +171,7 @@ function RootComponent() {
           </div>
           <SiteFooter />
         </div>
+        <AppAnnouncementBanner />
         <Toaster position="top-center" />
       </BagProvider>
     </QueryClientProvider>

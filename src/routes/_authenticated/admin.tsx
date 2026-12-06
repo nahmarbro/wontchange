@@ -421,7 +421,7 @@ function AnnouncementForm() {
         maxLength={1000}
         disabled={publish.isPending}
       />
-      <p className="text-sm text-muted-foreground">Your announcement goes live at the top of the feed as soon as you publish.</p>
+      <p className="text-sm text-muted-foreground">Your announcement appears across the app for three hours. A reminder stays in Notifications.</p>
       <Button type="submit" disabled={!text.trim() || publish.isPending}>
         {publish.isPending ? "Submitting…" : "Publish announcement"}
       </Button>

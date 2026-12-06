@@ -23,4 +23,4 @@ export const profileExtrasQuery = (username: string) =>
   queryOptions({ queryKey: ["profile-extras", username], queryFn: () => getProfileExtras({ data: { username } }) });
 
 export const appAnnouncementQuery = () =>
-  queryOptions({ queryKey: ["app-announcement"], queryFn: () => getAppAnnouncement() });
+  queryOptions({ queryKey: ["app-announcement"], queryFn: () => getAppAnnouncement(), refetchInterval: 30_000 });

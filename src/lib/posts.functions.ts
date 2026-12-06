@@ -34,7 +34,7 @@ export const getFeed = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const db = await admin();
     const { POST_SELECT, toFeedPosts } = await import("./posts.server");
-    let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post");
+    let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
     if (data.tag) q = q.contains("hashtags", [data.tag.toLowerCase()]);
     if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
     if (data.before) {
@@ -53,6 +53,7 @@ export const getFeed = createServerFn({ method: "GET" })
   });
 
 export const APP_UPDATE_TAG = "appupdate";
+const ANNOUNCEMENT_LIFETIME_MS = 3 * 60 * 60 * 1000;
 
 export const publishAppAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -78,6 +79,7 @@ export const publishAppAnnouncement = createServerFn({ method: "POST" })
       caption,
       hashtags: extractHashtags(caption),
       status: "published",
+      expires_at: new Date(Date.now() + ANNOUNCEMENT_LIFETIME_MS).toISOString(),
     });
     if (error) {
       logReadError("publishAppAnnouncement", error);
@@ -93,18 +95,25 @@ export const getAppAnnouncement = createServerFn({ method: "GET" }).handler(asyn
   if (!admins.length) return null;
   const { data, error } = await db
     .from("posts")
-    .select("caption, created_at, profiles!inner(suspended)")
+    .select("id, caption, created_at, expires_at, profiles!inner(suspended)")
     .eq("status", "published")
     .eq("kind", "post")
     .eq("profiles.suspended", false)
     .in("user_id", admins.map(({ user_id }) => user_id))
     .contains("hashtags", [APP_UPDATE_TAG])
+    .not("expires_at", "is", null)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data?.expires_at) return null;
+  return {
+    id: data.id,
+    createdAt: data.created_at,
+    expiresAt: data.expires_at,
+    text: Date.parse(data.expires_at) > Date.now() ? data.caption.replace(/\s+#appupdate\s*$/i, "") : null,
+  };
 });
 
 export const getStories = createServerFn({ method: "GET" })
