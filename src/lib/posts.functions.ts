@@ -29,6 +29,7 @@ export const getFeed = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({
     tag: z.string().max(40).optional(),
     username: z.string().max(24).optional(),
+    lookAhead: z.boolean().optional(),
     before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
   }).parse(d))
   .handler(async ({ data }) => {
@@ -44,7 +45,7 @@ export const getFeed = createServerFn({ method: "GET" })
     const { data: rows, error } = await q
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(FEED_PAGE_SIZE);
+      .limit(FEED_PAGE_SIZE + (data.lookAhead ? 1 : 0));
     if (error) {
       logReadError("getFeed", error);
       throw new Error("Couldn't load posts. Check the server logs for [WONTCHANGE] getFeed.");
