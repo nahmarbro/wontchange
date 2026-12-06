@@ -14,7 +14,6 @@ import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import {
   OutfitRating,
-  LibraryAudio,
   PinButton,
   FollowButton,
 } from "@/components/wontchange-v6-social";
@@ -25,37 +24,6 @@ import {
   type ModerateCallback,
 } from "@/components/wontchange-all-in-one";
 import { wc3Moderate } from "@/lib/moderation-kit.functions";
-
-function PostLibraryMusic({ postId, revision }: { postId: string; revision: number }) {
-  const [path, setPath] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    setPath(null);
-    const db = supabase as any;
-    db.from("wc3_post_music")
-      .select("track_id")
-      .eq("post_id", postId)
-      .maybeSingle()
-      .then(async ({ data }: any) => {
-        if (!data?.track_id) return;
-        const { data: t } = await db
-          .from("wc3_tracks")
-          .select("storage_path")
-          .eq("id", data.track_id)
-          .maybeSingle();
-        if (active && t?.storage_path) setPath(t.storage_path);
-      });
-    return () => {
-      active = false;
-    };
-  }, [postId, revision]);
-  if (!path) return null;
-  return (
-    <div className="mt-3">
-      <LibraryAudio client={supabase} bucket="wc3-music" path={path} />
-    </div>
-  );
-}
 
 export function Caption({ text }: { text: string }) {
   return (
@@ -183,7 +151,7 @@ export function MusicBar({ url, title }: { url: string | null; title: string }) 
       <Music className="size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         {title && <p className="truncate text-[11px] tracking-wider">{title}</p>}
-        <audio src={url} controls preload="none" className="h-8 w-full" />
+        <audio src={url} controls preload="none" aria-label={title || "Play music"} className="h-8 w-full" />
       </div>
     </div>
   );
@@ -240,7 +208,6 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
   const del = useServerFn(deletePost);
   const report = useServerFn(reportContent);
   const moderate = useServerFn(wc3Moderate);
-  const [libraryRevision, setLibraryRevision] = useState(0);
   const [reporting, setReporting] = useState(false);
   const moderateAction: ModerateCallback = (request) => moderate({ data: request });
   const [reason, setReason] = useState("");
@@ -268,6 +235,12 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
   return (
     <article className="border border-border bg-card">
       <PostMedia post={post} {...(eager ? { eager } : {})} />
+      {(post.music_url || post.library_music) && (
+        <div className="px-4">
+          <MusicBar url={post.music_url} title={post.music_title || "Post music"} />
+          {post.library_music && <MusicBar url={post.library_music.url} title={post.library_music.title || "Library music"} />}
+        </div>
+      )}
       <div className="p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <Link
@@ -321,8 +294,6 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
           />
         </div>
         {post.caption && <Caption text={post.caption} />}
-        <MusicBar url={post.music_url} title={post.music_title} />
-        <PostLibraryMusic postId={post.id} revision={libraryRevision} />
         {user && post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
             <OutfitRating client={supabase} currentUserId={user.id} postId={String(post.id)} />
@@ -338,7 +309,12 @@ export function PostCard({ post, eager }: { post: FeedPost; eager?: boolean }) {
               currentUserId={user.id}
               postId={String(post.id)}
               schemaVersion="v3"
-              onSelect={() => setLibraryRevision((value) => value + 1)}
+              onSelect={async () => {
+                await Promise.all([
+                  qc.invalidateQueries({ queryKey: ["feed"] }),
+                  qc.invalidateQueries({ queryKey: ["my-posts"] }),
+                ]);
+              }}
             />
           </details>
         )}
