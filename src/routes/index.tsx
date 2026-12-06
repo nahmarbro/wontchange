@@ -1,9 +1,10 @@
 import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { posts as brandPosts } from "@/lib/catalog";
-import { feedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
+import { pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
+import { profileByIdQuery } from "@/lib/profiles";
 import { PostCard } from "@/components/PostCard";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/")({
   }),
   loader: ({ context }) =>
     Promise.all([
-      context.queryClient.ensureQueryData(feedQuery()),
+      context.queryClient.ensureInfiniteQueryData(pagedFeedQuery()),
       context.queryClient.ensureQueryData(storiesQuery()),
       context.queryClient.ensureQueryData(trendingQuery()),
     ]),
@@ -41,7 +42,9 @@ export const Route = createFileRoute("/")({
 
 function Feed() {
   const { user } = useUser();
-  const { data: posts } = useSuspenseQuery(feedQuery());
+  const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
+  const feed = useSuspenseInfiniteQuery(pagedFeedQuery());
+  const posts = feed.data.pages.flat();
   const { data: stories } = useSuspenseQuery(storiesQuery());
   const { data: trending } = useSuspenseQuery(trendingQuery());
   const [composing, setComposing] = useState(false);
@@ -53,9 +56,16 @@ function Feed() {
       <InstallPrompt />
 
       {user ? (
-        <button onClick={() => setComposing((v) => !v)} className="mt-8 bg-primary px-5 py-3 text-xs font-bold tracking-wider text-primary-foreground">
-          {composing ? "CLOSE" : "+ CREATE POST OR STORY"}
-        </button>
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setComposing((v) => !v)} className="bg-primary px-5 py-3 text-xs font-bold tracking-wider text-primary-foreground">
+            {composing ? "CLOSE" : "+ CREATE POST OR STORY"}
+          </button>
+          {profile?.username && (
+            <Link to="/u/$username" params={{ username: profile.username }} className="border border-border px-5 py-3 text-xs font-bold tracking-wider hover:border-foreground">
+              MY PUBLIC PROFILE
+            </Link>
+          )}
+        </div>
       ) : (
         <Link to="/auth" className="mt-8 inline-block bg-primary px-5 py-3 text-xs font-bold tracking-wider text-primary-foreground">SIGN IN TO POST</Link>
       )}
@@ -80,6 +90,19 @@ function Feed() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} feedSound />)}
       </div>
+
+      {(feed.hasNextPage || feed.isFetchNextPageError) && (
+        <div className="mt-6 text-center">
+          <button
+            type="button"
+            disabled={feed.isFetching}
+            onClick={() => void feed.fetchNextPage()}
+            className="border border-border px-5 py-3 text-xs font-bold tracking-wider disabled:opacity-50"
+          >
+            {feed.isFetchingNextPage ? "LOADING…" : feed.isFetchNextPageError ? "TRY LOADING OLDER POSTS AGAIN" : "LOAD OLDER POSTS"}
+          </button>
+        </div>
+      )}
 
       <h2 className="mt-16 font-display text-lg font-bold tracking-wider">FROM WONTCHANGE</h2>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

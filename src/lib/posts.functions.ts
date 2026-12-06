@@ -23,15 +23,28 @@ function logReadError(operation: string, error: { message: string; code?: string
 
 // ---------- Public reads (only published posts from active members) ----------
 
+export const FEED_PAGE_SIZE = 60;
+
 export const getFeed = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ tag: z.string().max(40).optional(), username: z.string().max(24).optional() }).parse(d))
+  .inputValidator((d) => z.object({
+    tag: z.string().max(40).optional(),
+    username: z.string().max(24).optional(),
+    before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
+  }).parse(d))
   .handler(async ({ data }) => {
     const db = await admin();
     const { POST_SELECT, toFeedPosts } = await import("./posts.server");
     let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post");
     if (data.tag) q = q.contains("hashtags", [data.tag.toLowerCase()]);
     if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
-    const { data: rows, error } = await q.order("created_at", { ascending: false }).limit(60);
+    if (data.before) {
+      const { createdAt, id } = data.before;
+      q = q.or(`created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`);
+    }
+    const { data: rows, error } = await q
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(FEED_PAGE_SIZE);
     if (error) {
       logReadError("getFeed", error);
       throw new Error("Couldn't load posts. Check the server logs for [WONTCHANGE] getFeed.");
