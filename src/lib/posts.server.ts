@@ -10,6 +10,7 @@ export type FeedPost = {
   media_type: "image" | "video" | null;
   music_url: string | null;
   music_title: string;
+  library_music?: { url: string; title: string };
   status: string;
   created_at: string;
   author: { id: string; username: string; display_name: string; avatar_url: string | null; verified: boolean };
@@ -30,9 +31,34 @@ async function sign(bucket: string, path: string | null): Promise<string | null>
   return data?.signedUrl ?? null;
 }
 
+async function getLibraryMusic(rows: Row[]) {
+  const postIds = rows.filter((row) => row.kind === "post" && row.status === "published").map((row) => row.id);
+  const music = new Map<string, { url: string; title: string }>();
+  if (!postIds.length) return music;
+
+  // These shared-library tables predate the generated Supabase types.
+  const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+  const { data: links } = await db.from("wc3_post_music").select("post_id, track_id").in("post_id", postIds);
+  if (!links?.length) return music;
+  const trackIds = [...new Set(links.map((link) => link.track_id))];
+  const { data: tracks } = await db.from("wc3_tracks").select("id, title, artist, storage_path").in("id", trackIds);
+  const signedTracks = new Map(await Promise.all((tracks ?? []).map(async (track) => {
+    const { data } = await supabaseAdmin.storage.from("wc3-music").createSignedUrl(track.storage_path, 60 * 60 * 6);
+    const title = [track.title, track.artist].filter(Boolean).join(" — ");
+    return [track.id, data?.signedUrl ? { url: data.signedUrl, title } : null] as const;
+  })));
+  for (const link of links) {
+    const track = signedTracks.get(link.track_id);
+    if (track) music.set(link.post_id, track);
+  }
+  return music;
+}
+
 export async function toFeedPosts(rows: unknown[]): Promise<FeedPost[]> {
+  const posts = rows as Row[];
+  const libraryMusic = await getLibraryMusic(posts);
   return Promise.all(
-    (rows as Row[]).map(async (r) => ({
+    posts.map(async (r) => ({
       id: r.id,
       kind: r.kind === "story" ? "story" : "post",
       caption: r.caption,
@@ -41,6 +67,7 @@ export async function toFeedPosts(rows: unknown[]): Promise<FeedPost[]> {
       media_type: r.media_type === "image" || r.media_type === "video" ? r.media_type : null,
       music_url: await sign("media", r.music_path),
       music_title: r.music_title,
+      library_music: libraryMusic.get(r.id),
       status: r.status,
       created_at: r.created_at,
       author: {
