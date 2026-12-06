@@ -1,0 +1,37 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { feedQuery, trendingQuery } from "@/lib/posts";
+import { PostCard } from "@/components/PostCard";
+
+export const Route = createFileRoute("/explore")({
+  head: () => ({ meta: [{ title: "Explore — WONTCHANGE" }] }),
+  component: Explore,
+});
+
+function Explore() {
+  const [search, setSearch] = useState("");
+  const [tag, setTag] = useState("");
+  const posts = useQuery(feedQuery(tag ? { tag } : {}));
+  const trending = useQuery(trendingQuery());
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-12">
+      <h1 className="font-display text-5xl font-extrabold tracking-tight">EXPLORE.</h1>
+      <form className="mt-6 flex gap-2" onSubmit={(e) => { e.preventDefault(); setTag(search.trim().replace(/^#/, "").toLowerCase()); }}>
+        <input aria-label="Search hashtags" placeholder="Search hashtags" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={41} className="min-w-0 flex-1 border border-border bg-background px-3 py-2 text-sm" />
+        <button className="border border-border px-3 text-xs font-bold" type="submit">SEARCH</button>
+      </form>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {(trending.data ?? []).map(t => <Link key={t.tag} to="/tag/$tag" params={{tag:t.tag}} className="rounded-full border border-border px-3 py-1.5 text-xs">#{t.tag} · {t.count}</Link>)}
+      </div>
+      <h2 className="mt-8 font-display text-lg font-bold">{tag ? "#" + tag : "DISCOVER POSTS"}</h2>
+      {tag && <button type="button" className="mt-2 text-xs underline" onClick={() => {setTag("");setSearch("");}}>CLEAR SEARCH</button>}
+      {posts.isPending && <p className="mt-4 text-sm">Loading posts…</p>}
+      {posts.isError && <button className="mt-4 text-sm underline" onClick={() => void posts.refetch()}>Could not load posts. Try again.</button>}
+      {posts.isSuccess && !posts.data.length && <p className="mt-4 text-sm text-muted-foreground">No posts found.</p>}
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {(posts.data ?? []).map((p,i) => <PostCard key={p.id} post={p} eager={i<3}/>)}
+      </div>
+    </main>
+  );
+}
