@@ -77,7 +77,7 @@ function Auth() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: clean,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: `${window.location.origin}/auth` },
     });
     setConfirmMsg(
       error
