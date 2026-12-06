@@ -1,0 +1,32 @@
+name: Test-fixes build and checks
+
+on:
+  push:
+    branches:
+      - Test-fixes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_SUPABASE_PROJECT_ID: test-project
+      VITE_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
+      VITE_SUPABASE_URL: https://example.supabase.co
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+        with:
+          ref: Test-fixes
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install
+      - name: Build app
+        run: bun run build
+      - name: Run tests
+        run: bun run test --passWithNoTests
