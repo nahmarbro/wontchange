@@ -62,6 +62,35 @@ export const membersQuery = () =>
     },
   });
 
+export const explorePeopleQuery = (term: string) =>
+  queryOptions({
+    queryKey: ["explore-people", term],
+    enabled: term.length > 0,
+    queryFn: async ({ signal }) => {
+      const pattern = "%" + term.replace(/[\\%_*]/g, "\\$&") + "%";
+      const search = (field: "username" | "display_name") =>
+        supabase.from("profiles")
+          .select("id, username, display_name, avatar_url")
+          .eq("suspended", false)
+          .ilike(field, pattern)
+          .order("username")
+          .limit(20)
+          .abortSignal(signal);
+      const [usernames, names] = await Promise.all([search("username"), search("display_name")]);
+      if (usernames.error) throw usernames.error;
+      if (names.error) throw names.error;
+      const results = [...usernames.data, ...names.data];
+      const unique = [...new Map(results.map((member) => [member.id, member])).values()];
+      unique.sort((a, b) => Number(b.username.toLowerCase() === term) - Number(a.username.toLowerCase() === term));
+      return unique.slice(0, 20).map((member) => ({
+        ...member,
+        avatar_url: !member.avatar_url || /^https?:\/\//.test(member.avatar_url)
+          ? member.avatar_url
+          : supabase.storage.from("avatars").getPublicUrl(member.avatar_url).data.publicUrl,
+      }));
+    },
+  });
+
 export const isAdminQuery = (userId: string) =>
   queryOptions({
     queryKey: ["is-admin", userId],
