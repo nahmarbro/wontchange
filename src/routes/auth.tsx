@@ -38,9 +38,9 @@ function Auth() {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const cleanEmail = email.trim();
-    if (mode === "up") {
-      try {
+    try {
+      const cleanEmail = email.trim();
+      if (mode === "up") {
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
@@ -58,15 +58,16 @@ function Auth() {
           setMode("in");
           setPassword("");
         }
-      } catch (err) {
-        setMsg(err instanceof Error ? err.message : "Couldn't create account.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+        if (error) setMsg(error.message);
+        else navigate({ to: "/settings" });
       }
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-      if (error) setMsg(error.message);
-      else navigate({ to: "/settings" });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
   const resendConfirmation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,17 +75,22 @@ function Auth() {
     if (!clean) return;
     setConfirmBusy(true);
     setConfirmMsg(null);
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: clean,
-      options: { emailRedirectTo: `${window.location.origin}/auth` },
-    });
-    setConfirmMsg(
-      error
-        ? error.message || "Couldn't send confirmation email. Try again."
-        : "If that email needs confirmation, a new link will arrive shortly."
-    );
-    setConfirmBusy(false);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: clean,
+        options: { emailRedirectTo: `${window.location.origin}/auth` },
+      });
+      setConfirmMsg(
+        error
+          ? error.message || "Couldn't send confirmation email. Try again."
+          : "If that email needs confirmation, a new link will arrive shortly."
+      );
+    } catch (err) {
+      setConfirmMsg(err instanceof Error ? err.message : "Couldn't send confirmation email. Try again.");
+    } finally {
+      setConfirmBusy(false);
+    }
   };
   return (
     <main className="mx-auto max-w-sm px-5 py-16">
