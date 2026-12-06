@@ -1,5 +1,5 @@
-import { MessageCircle } from "lucide-react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { MessageCircle, UserRound } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useBag } from "@/lib/bag";
@@ -21,6 +21,7 @@ export function SiteHeader() {
   const badges = useActivityBadges(supabase, user?.id ?? null);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const isFeed = useRouterState({ select: (state) => state.location.pathname === "/" });
   const profile = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const admin = useQuery({ ...isStaffQuery(user?.id ?? ""), enabled: !!user });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -101,6 +102,17 @@ export function SiteHeader() {
                 <span aria-hidden="true">[*]</span>
               </Link>
             </>
+          )}
+
+          {isFeed && user && profile.data?.username && (
+            <Link
+              to="/u/$username"
+              params={{ username: profile.data.username }}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[9px] leading-none whitespace-nowrap transition-colors hover:bg-muted"
+            >
+              <UserRound size={13} aria-hidden="true" />
+              Public profile
+            </Link>
           )}
 
           {user && profile.data && (
