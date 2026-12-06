@@ -52,6 +52,29 @@ export const getFeed = createServerFn({ method: "GET" })
     return toFeedPosts(rows ?? [], !data.username && !data.tag);
   });
 
+export const APP_UPDATE_TAG = "appupdate";
+
+export const getAppAnnouncement = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await admin();
+  const { data: admins, error: roleError } = await db.from("user_roles").select("user_id").eq("role", "admin");
+  if (roleError) throw roleError;
+  if (!admins.length) return null;
+  const { data, error } = await db
+    .from("posts")
+    .select("caption, created_at, profiles!inner(suspended)")
+    .eq("status", "published")
+    .eq("kind", "post")
+    .eq("profiles.suspended", false)
+    .in("user_id", admins.map(({ user_id }) => user_id))
+    .contains("hashtags", [APP_UPDATE_TAG])
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+});
+
 export const getStories = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ username: z.string().max(24).optional() }).parse(d))
   .handler(async ({ data }) => {

@@ -2,7 +2,7 @@ import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react
 import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { posts as brandPosts } from "@/lib/catalog";
-import { pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
+import { appAnnouncementQuery, pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
 import { profileByIdQuery } from "@/lib/profiles";
 import { PostCard } from "@/components/PostCard";
@@ -42,6 +42,7 @@ export const Route = createFileRoute("/")({
 
 function Feed() {
   const { user } = useUser();
+  const { data: announcement } = useQuery(appAnnouncementQuery());
   const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const feed = useSuspenseInfiniteQuery(pagedFeedQuery());
   const posts = feed.data.pages.flat();
@@ -54,6 +55,12 @@ function Feed() {
       <h1 className="font-display text-6xl font-extrabold leading-none tracking-tight sm:text-7xl">THE FEED.</h1>
       <p className="mt-4 text-sm text-muted-foreground">A place for friends. A place for clothes. A place where everyone is welcome.</p>
       <InstallPrompt />
+      {announcement && (
+        <aside aria-labelledby="feed-update" className="mt-6 border border-border bg-card p-4">
+          <h2 id="feed-update" className="font-display font-bold">APP UPDATE</h2>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm">{announcement.caption.replace(/\s+#appupdate\s*$/i, "")}</p>
+        </aside>
+      )}
 
       {user ? (
         <div className="mt-8 flex flex-wrap items-center gap-2">
