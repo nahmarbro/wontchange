@@ -145,7 +145,7 @@ export const STAFF_SCHEMES: readonly StaffScheme[] = [
 ] as const;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-const APPEARANCE_EVENT = "wc5:appearance-changed";
+export const APPEARANCE_EVENT = "wc5:appearance-changed";
 const IDENTITY_EVENT = "wc5:identity-changed";
 
 export function normalizeHexColor(value: string): string {
@@ -396,8 +396,12 @@ export function StaffAppearance({
       }
     }
     void load();
-    const listener = () => {
-      void load();
+    const listener = (event: Event) => {
+      const row = (event as CustomEvent<StaffAppearanceRow>).detail;
+      if (!row || row.user_id !== currentUserId || appearanceIssue(row)) return;
+      revision++;
+      restore();
+      restore = applyStaffAppearance(row);
     };
     window.addEventListener(APPEARANCE_EVENT, listener);
     return () => {
@@ -505,6 +509,7 @@ export function StaffDashboardPanel({
   const [busy, setBusy] = useState<"appearance" | "identity" | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [appearanceFeedback, setAppearanceFeedback] = useState<{ text: string; error?: boolean } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -522,7 +527,7 @@ export function StaffDashboardPanel({
         supabase.rpc("wc61_theme_access"),
       ]);
       if (accessResult.error) {
-        setError("Appearance access could not be checked. Run the v6.3 SQL update first.");
+        setError("Could not check access to Colors. Reload this page and try again.");
         setChecked(true);
         return;
       }
@@ -571,53 +576,46 @@ export function StaffDashboardPanel({
   }, [supabase, currentUserId]);
 
   if (!currentUserId || !checked) return null;
-  if (!eligible) return error ? <p role="alert">{error}</p> : null;
+  if (!eligible) return <p role="alert">{error || "Your account does not have access to Colors."}</p>;
   function chooseScheme(scheme: StaffScheme) {
     setSchemeId(scheme.id);
     setBackground(scheme.background);
     setForeground(scheme.foreground);
     setCard(scheme.card);
     setAccent(scheme.accent);
-    setError("");
-    setMessage("");
+    setAppearanceFeedback(null);
   }
   function customColor(setter: (value: string) => void, value: string) {
     setSchemeId("custom");
     setter(value);
-    setMessage("");
+    setAppearanceFeedback(null);
   }
   async function saveAppearance(event: React.FormEvent) {
     event.preventDefault();
-    const row = {
-      user_id: currentUserId,
-      scheme_id: schemeId,
-      background,
-      foreground,
-      card,
-      accent,
-    };
+    const row = { user_id: currentUserId, scheme_id: schemeId, background, foreground, card, accent };
     const issue = appearanceIssue(row);
     if (issue) {
-      setError(issue);
+      setAppearanceFeedback({ text: issue, error: true });
       return;
     }
+    const saved = {
+      ...row,
+      background: normalizeHexColor(background),
+      foreground: normalizeHexColor(foreground),
+      card: normalizeHexColor(card),
+      accent: normalizeHexColor(accent),
+    };
     setBusy("appearance");
-    setError("");
-    setMessage("");
+    setAppearanceFeedback(null);
     try {
-      const result = await supabase.from("wc5_staff_appearance").upsert({
-        user_id: currentUserId,
-        scheme_id: schemeId,
-        background: normalizeHexColor(background),
-        foreground: normalizeHexColor(foreground),
-        card: normalizeHexColor(card),
-        accent: normalizeHexColor(accent),
-      });
+      const result = await supabase.from("wc5_staff_appearance").upsert(saved);
       if (result.error) throw result.error;
-      window.dispatchEvent(new CustomEvent(APPEARANCE_EVENT));
-      setMessage("Your color scheme is saved on your account. Other visitors are unchanged.");
+      window.dispatchEvent(new CustomEvent(APPEARANCE_EVENT, { detail: saved }));
+      setAppearanceFeedback({ text: "Color scheme saved and applied." });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Your color scheme could not be saved.");
+      const message = cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string"
+        ? cause.message : "Please try again.";
+      setAppearanceFeedback({ text: `Could not save your color scheme. ${message}`, error: true });
     } finally {
       setBusy(null);
     }
@@ -649,8 +647,7 @@ export function StaffDashboardPanel({
       <div>
         <h2 style={{ margin: 0, fontSize: 18 }}>MY APPEARANCE</h2>
         <p style={{ margin: "6px 0 0", opacity: 0.75 }}>
-          Signed in as {role ?? "verified member"}. Colors on this screen are private to your
-          account; your badge and name color are public.
+          Signed in as {role ?? "verified member"}. Your saved colors also show on your public profile.
         </p>
       </div>
       <form onSubmit={saveAppearance} style={{ display: "grid", gap: 12 }}>
@@ -721,6 +718,19 @@ export function StaffDashboardPanel({
             onChange={(value) => customColor(setAccent, value)}
           />
         </div>
+        <div aria-label="Color scheme preview" style={{ padding: 10, border: "1px solid var(--border)", background, color: foreground }}>
+          <div style={{ padding: 10, background }}>
+            Preview
+            <div style={{ marginTop: 6, padding: 8, background: card }}>
+              Card text <span style={{ color: accent }}>· Accent</span>
+            </div>
+          </div>
+        </div>
+        {appearanceFeedback && (
+          <p role={appearanceFeedback.error ? "alert" : "status"} style={{ margin: 0 }}>
+            {appearanceFeedback.text}
+          </p>
+        )}
         <Button type="submit" disabled={busy !== null} style={actionStyle}>
           {busy === "appearance" ? "Saving…" : "Save my color scheme"}
         </Button>
