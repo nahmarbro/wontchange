@@ -189,12 +189,12 @@ function ProfilePage() {
           </div>
         </Surface>
         {tab === "pins" ? (
-          <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} />
+          <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />
         ) : (
           <>
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {posts.map((post, i) => (
-                <PostCard key={post.id} post={post} eager={i < 3} />
+                <PostCard key={post.id} post={post} eager={i < 3} showProfileBackdrop={!!backgroundUrl} />
               ))}
             </div>
             {posts.length === 0 && (
