@@ -82,10 +82,11 @@ export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) 
   if (post.media_type === "video") {
     return (
       <video
-        src={post.media_url}
+        // A nonzero start requests an initial frame on browsers such as iOS Safari.
+        src={post.media_url.includes("#") ? post.media_url : post.media_url + "#t=0.001"}
         controls
         playsInline
-        preload="none"
+        preload="metadata"
         className="aspect-[4/5] w-full bg-background object-scale-down"
       />
     );
