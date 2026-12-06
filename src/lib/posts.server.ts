@@ -11,6 +11,7 @@ export type FeedPost = {
   music_url: string | null;
   music_title: string;
   library_music?: { url: string; title: string };
+  profile_music?: { url: string; title: string };
   status: string;
   created_at: string;
   author: { id: string; username: string; display_name: string; avatar_url: string | null; verified: boolean };
@@ -19,10 +20,10 @@ export type FeedPost = {
 type Row = {
   id: string; kind: string; caption: string; hashtags: string[]; media_path: string | null; media_type: string | null;
   music_path: string | null; music_title: string; status: string; created_at: string;
-  profiles: { id: string; username: string; display_name: string; avatar_url: string | null; verified: boolean } | null;
+  profiles: { id: string; username: string; display_name: string; avatar_url: string | null; verified: boolean; music_path: string | null; music_title: string; music_status: string; suspended: boolean } | null;
 };
 
-export const POST_SELECT = "id, kind, caption, hashtags, media_path, media_type, music_path, music_title, status, created_at, profiles!inner(id, username, display_name, avatar_url, verified, suspended)";
+export const POST_SELECT = "id, kind, caption, hashtags, media_path, media_type, music_path, music_title, status, created_at, profiles!inner(id, username, display_name, avatar_url, verified, suspended, music_path, music_title, music_status)";
 
 async function sign(bucket: string, path: string | null): Promise<string | null> {
   if (!path) return null;
@@ -54,30 +55,52 @@ async function getLibraryMusic(rows: Row[]) {
   return music;
 }
 
-export async function toFeedPosts(rows: unknown[]): Promise<FeedPost[]> {
+export async function toFeedPosts(rows: unknown[], includeProfileMusic = false): Promise<FeedPost[]> {
   const posts = rows as Row[];
   const libraryMusic = await getLibraryMusic(posts);
+  const signedProfiles = new Map<string, Promise<string | null>>();
   return Promise.all(
-    posts.map(async (r) => ({
-      id: r.id,
-      kind: r.kind === "story" ? "story" : "post",
-      caption: r.caption,
-      hashtags: r.hashtags,
-      media_url: await sign("media", r.media_path),
-      media_type: r.media_type === "image" || r.media_type === "video" ? r.media_type : null,
-      music_url: await sign("media", r.music_path),
-      music_title: r.music_title,
-      library_music: libraryMusic.get(r.id),
-      status: r.status,
-      created_at: r.created_at,
-      author: {
-        id: r.profiles?.id ?? "",
-        username: r.profiles?.username ?? "",
-        display_name: r.profiles?.display_name ?? "",
-        avatar_url: await sign("avatars", r.profiles?.avatar_url ?? null),
-        verified: r.profiles?.verified ?? false,
-      },
-    })),
+    posts.map(async (r) => {
+      const profile = r.profiles;
+      const musicUrl = await sign("media", r.music_path);
+      const libraryTrack = libraryMusic.get(r.id);
+      let profileTrack: FeedPost["profile_music"];
+      if (
+        includeProfileMusic && r.kind === "post" && r.status === "published" &&
+        !musicUrl && !libraryTrack && profile?.music_path && !profile.suspended &&
+        profile.music_status === "approved"
+      ) {
+        const path = profile.music_path;
+        let signed = signedProfiles.get(path);
+        if (!signed) {
+          signed = sign("media", path);
+          signedProfiles.set(path, signed);
+        }
+        const url = await signed;
+        if (url) profileTrack = { url, title: profile.music_title || "Profile music" };
+      }
+      return {
+        id: r.id,
+        kind: r.kind === "story" ? "story" : "post",
+        caption: r.caption,
+        hashtags: r.hashtags,
+        media_url: await sign("media", r.media_path),
+        media_type: r.media_type === "image" || r.media_type === "video" ? r.media_type : null,
+        music_url: musicUrl,
+        music_title: r.music_title,
+        library_music: libraryTrack,
+        profile_music: profileTrack,
+        status: r.status,
+        created_at: r.created_at,
+        author: {
+          id: r.profiles?.id ?? "",
+          username: r.profiles?.username ?? "",
+          display_name: r.profiles?.display_name ?? "",
+          avatar_url: await sign("avatars", r.profiles?.avatar_url ?? null),
+          verified: r.profiles?.verified ?? false,
+        },
+      };
+    }),
   );
 }
 
