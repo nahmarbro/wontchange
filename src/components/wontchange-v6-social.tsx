@@ -1,7 +1,8 @@
+import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
 import { StaffIdentity } from "./wontchange-v5-staff";
-import { ChatMedia, MediaPreview, CHAT_MEDIA_TYPES, sendChatMedia, validateChatMedia } from "./wontchange-v64-media";
+import { ChatMedia, MediaPreview, CHAT_MEDIA_TYPES, sendChatMedia, prepareChatMedia } from "./wontchange-v64-media";
 export type ButtonComponent = React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>;
 // Standalone host adapter. Pass the app's design-system Button if desired.
 const NativeButton: ButtonComponent = (props) => <button {...props} />;
@@ -472,9 +473,8 @@ export function MusicSelection(
         throw new Error("Add a title, audio and permission to share it.");
       if (file.size <= 0 || file.size > (p.maxUploadBytes ?? 50 * 1024 * 1024))
         throw new Error("Audio must be non-empty and at most 50 MB.");
-      const audioTypes: Record<string, string> = {mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",flac:"audio/flac",aiff:"audio/aiff",aif:"audio/aiff",ogg:"audio/ogg"};
-      const mime = (!file.type || file.type === "application/octet-stream") ? audioTypes[file.name.split(".").pop()?.toLowerCase() ?? ""] : file.type;
-      if (!mime || !Object.values(audioTypes).includes(mime) && !["audio/x-m4a","audio/x-wav","audio/x-aiff","audio/x-flac"].includes(mime)) throw new Error("Choose a supported audio file.");
+      const mime = musicUploadMime(file);
+      if (!mime) throw new Error("Choose MP3, M4A, WAV, Ogg or WebM audio. For other formats, export an M4A copy.");
       const path = `${p.currentUserId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const up = await db.storage.from("wc3-music").upload(path, file, { contentType: mime });
       check(up.error);
@@ -547,7 +547,7 @@ export function MusicSelection(
               ref={fileRef}
               aria-label="Audio file"
               type="file"
-              accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.aiff,.aif,.ogg"
+              accept={MUSIC_ACCEPT}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
             <label className="wc6-row">
@@ -1583,8 +1583,12 @@ export function MessagesPanel(
               <input ref={attachmentRef} className="wc64-file" type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" aria-label="Photo or video attachment" disabled={a.busy || recording || Boolean(voice)} onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                void a.run(async () => { validateChatMedia(file); setAttachment(file); });
-                e.target.value = "";
+                const conversation = active;
+                e.currentTarget.value = "";
+                void a.run(async () => {
+                  const prepared = await prepareChatMedia(file);
+                  if (activeRef.current === conversation) setAttachment(prepared);
+                });
               }} />
               <Button type="button" className="wc6-icon" title="Attach photo or video" aria-label="Attach photo or video" disabled={a.busy || recording || Boolean(voice)} onClick={() => attachmentRef.current?.click()}>+</Button>
               <input
