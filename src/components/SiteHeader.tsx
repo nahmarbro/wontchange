@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -70,6 +71,10 @@ export function SiteHeader() {
 
           {user && (
             <>
+              <Link to="/messages" aria-label={`Messages (${badges.messages} unread)`} title="Messages" className="relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-card">
+                <MessageCircle size={17} aria-hidden="true" />
+                {badges.messages > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-[10px] text-primary-foreground">{badges.messages > 99 ? "99+" : badges.messages}</span>}
+              </Link>
               <Link
                 to="/notifications"
                 aria-label={
@@ -180,16 +185,6 @@ export function SiteHeader() {
         <Link to="/music" className={navClass} activeProps={active}>
           MUSIC
         </Link>
-        {user && (
-          <>
-            <Link to="/messages" className={navClass} activeProps={active}>
-              MESSAGES{" "}
-              {badges.messages > 0 && (
-                <span aria-label={`${badges.messages} unread messages`}>({badges.messages})</span>
-              )}
-            </Link>
-          </>
-        )}
         {admin.data && (
           <Link to="/admin" className={navClass} activeProps={active}>
             MODERATE
