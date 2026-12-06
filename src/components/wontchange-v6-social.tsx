@@ -1,7 +1,8 @@
+import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
 import { StaffIdentity } from "./wontchange-v5-staff";
-import { ChatMedia, MediaPreview, CHAT_MEDIA_TYPES, sendChatMedia, validateChatMedia } from "./wontchange-v64-media";
+import { ChatMedia, MediaPreview, CHAT_MEDIA_TYPES, sendChatMedia, prepareChatMedia } from "./wontchange-v64-media";
 export type ButtonComponent = React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>;
 // Standalone host adapter. Pass the app's design-system Button if desired.
 const NativeButton: ButtonComponent = (props) => <button {...props} />;
@@ -57,7 +58,7 @@ export function Surface({
   );
 }
 const CSS = `
-.wc6 .wc64-media img,.wc6 .wc64-media video{display:block;width:100%;max-width:360px;max-height:360px;object-fit:contain;border-radius:6px;margin-top:8px}.wc6 .wc64-preview{padding:8px 12px}.wc6 .wc64-preview img,.wc6 .wc64-preview video{display:block;width:100%;max-width:160px;height:100px;object-fit:contain}.wc6 .wc64-file{display:none}.wc6 .wc64-pending{padding:8px 12px;overflow-wrap:anywhere}.wc6 .wc6-composer{gap:4px}.wc6 .wc6-composer .wc6-icon{width:32px;height:36px}
+.wc6 .wc64-media img,.wc6 .wc64-media video{display:block;width:100%;max-width:360px;max-height:360px;object-fit:contain;border-radius:6px;margin-top:8px}.wc6 .wc64-preview{padding:8px 12px}.wc6 .wc64-preview img,.wc6 .wc64-preview video{display:block;width:100%;max-width:160px;height:100px;object-fit:contain}.wc6 .wc64-file{display:none}.wc6 .wc64-pending{padding:8px 12px;overflow-wrap:anywhere}.wc6 .wc6-composer{gap:8px}.wc6 .wc6-composer .wc6-icon{width:32px;height:36px}
 .wc6{--wc6-bg:var(--background,#101114);--wc6-fg:var(--foreground,#f4f5f7);--wc6-muted:var(--muted-foreground,#a9aab2);--wc6-line:var(--border,#303239);--wc6-card:var(--card,#202228);--wc6-accent:var(--primary,#f4f5f7);--wc6-on-accent:var(--primary-foreground,#101114);--wc6-danger:var(--destructive,#ef6678);color:var(--wc6-fg);font:inherit;letter-spacing:0;min-width:0}
 .wc6 *{box-sizing:border-box}.wc6 button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}.wc6 button:disabled{opacity:.5;cursor:wait}.wc6 button:focus-visible,.wc6 input:focus-visible,.wc6 textarea:focus-visible{outline:2px solid var(--wc6-accent);outline-offset:3px}
 .wc6 .wc6-action{border:1px solid var(--wc6-line);border-radius:6px;padding:8px 12px;font-size:13px}.wc6 .wc6-primary{background:var(--wc6-accent);color:var(--wc6-on-accent)}.wc6 input:not([type=checkbox]):not([type=range]),.wc6 textarea{font:inherit;background:var(--wc6-bg);color:var(--wc6-fg);border:1px solid var(--wc6-line);border-radius:6px;padding:10px;min-width:0;width:100%}.wc6 .wc6-row{display:flex;align-items:center;gap:12px;min-width:0}.wc6 .wc6-grow{flex:1;min-width:0}.wc6 .wc6-muted{color:var(--wc6-muted);font-size:12px}.wc6 .wc6-error{color:var(--wc6-danger);font-size:13px}.wc6 .wc6-avatar{width:40px;height:40px;flex-shrink:0;border-radius:50%;object-fit:cover;background:var(--wc6-card);display:grid;place-items:center}.wc6 .wc6-list{display:grid;gap:16px;padding:12px 0}.wc6 .wc6-tabs{display:flex;gap:20px;border-bottom:1px solid var(--wc6-line);margin:18px 0}.wc6 .wc6-tabs button{padding:12px 0;font-weight:600}.wc6 .wc6-tabs button[aria-selected=true]{border-bottom:2px solid var(--wc6-fg)}.wc6 .wc6-comment{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start}.wc6 .wc6-comment p{margin:0;overflow-wrap:anywhere;font-size:14px}.wc6 .wc6-comment-foot{display:flex;gap:12px;margin-top:6px;color:var(--wc6-muted);font-size:11px}.wc6 .wc6-composer{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--wc6-line)}.wc6 .wc6-composer input{border-radius:999px!important}.wc6 .wc6-track{padding:14px 0;border-bottom:1px solid var(--wc6-line)}.wc6 audio{width:100%;max-width:360px;height:34px;margin-top:8px}.wc6 .wc6-upload{display:grid;gap:10px;margin:16px 0}.wc6 .wc6-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.wc6 .wc6-pin{position:relative;min-width:0}.wc6 .wc6-pin img,.wc6 .wc6-pin video{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}.wc6 .wc6-pin .wc6-action{position:absolute;top:6px;right:6px;background:var(--wc6-bg)}
@@ -66,7 +67,7 @@ const CSS = `
 @media(max-width:640px){.wc6.wc61-embedded{inset:auto;min-height:420px;height:calc(100dvh - 150px)}.wc6.wc6-chat{inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);height:auto;max-height:none;border-radius:0;grid-template-columns:minmax(0,1fr)}.wc6 .wc6-inbox{border:0}.wc6 .wc6-back{display:grid}.wc6.wc6-chat[data-thread=true] .wc6-inbox{display:none}.wc6.wc6-chat[data-thread=false] .wc6-thread{display:none}.wc6 .wc6-pins{grid-template-columns:repeat(2,minmax(0,1fr))}.wc6 .wc6-rating{flex-wrap:wrap}.wc6 .wc6-rating input{max-width:150px}}
 /* v7 layout fixes: shadcn Button forces h-9 (36px), which made 54px inbox rows overlap. */
 .wc6 .wc6-inbox{display:flex;flex-direction:column;gap:8px}.wc6 .wc6-inbox>*{flex-shrink:0}.wc6 .wc6-inbox .wc6-action{align-self:flex-start;height:auto;min-height:40px}.wc6 .wc6-tabs button{height:auto}.wc6 .wc6-inbox-item{height:auto;min-height:76px;padding:12px 0;white-space:normal;justify-content:flex-start}.wc6 .wc6-inbox-item .wc6-grow{display:flex;flex-direction:column;gap:4px;text-align:left}.wc6 .wc6-inbox-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc6 .wc6-preview{margin-top:0}
-.wc6 .wc6-messages{gap:18px;padding:18px 16px}.wc6 .wc6-bubble{display:flex;flex-direction:column;gap:6px;max-width:80%}.wc6 .wc6-bubble.mine{align-items:flex-end}.wc6 .wc6-bubble.grouped{margin-top:-12px}.wc6 .wc6-bubble .wc6-row{gap:8px}.wc6 .wc6-bubble .wc6-avatar{width:24px;height:24px;font-size:11px}.wc6 .wc6-bubble-body{padding:10px 14px;line-height:1.45}.wc6 .wc6-bubble time{padding-inline:6px}
+.wc6 .wc6-messages{gap:18px;padding:18px 16px}.wc6 .wc6-bubble{display:flex;flex-direction:column;gap:6px;max-width:80%}.wc6 .wc6-bubble.mine{align-items:flex-end}.wc6 .wc6-bubble.grouped{margin-top:0}.wc6 .wc6-bubble .wc6-row{gap:8px}.wc6 .wc6-bubble .wc6-avatar{width:24px;height:24px;font-size:11px}.wc6 .wc6-bubble-body{padding:10px 14px;line-height:1.45}.wc6 .wc6-bubble time{padding-inline:6px}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
@@ -472,9 +473,10 @@ export function MusicSelection(
         throw new Error("Add a title, audio and permission to share it.");
       if (file.size <= 0 || file.size > (p.maxUploadBytes ?? 50 * 1024 * 1024))
         throw new Error("Audio must be non-empty and at most 50 MB.");
-      if (!file.type.startsWith("audio/")) throw new Error("Choose an audio file.");
+      const mime = musicUploadMime(file);
+      if (!mime) throw new Error("Choose MP3, M4A, WAV, Ogg or WebM audio. For other formats, export an M4A copy.");
       const path = `${p.currentUserId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-      const up = await db.storage.from("wc3-music").upload(path, file, { contentType: file.type });
+      const up = await db.storage.from("wc3-music").upload(path, file, { contentType: mime });
       check(up.error);
       try {
         const r = await db.from("wc3_tracks").insert({
@@ -545,7 +547,7 @@ export function MusicSelection(
               ref={fileRef}
               aria-label="Audio file"
               type="file"
-              accept="audio/*"
+              accept={MUSIC_ACCEPT}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
             <label className="wc6-row">
@@ -1578,11 +1580,15 @@ export function MessagesPanel(
               >
                 :)
               </Button>
-              <input ref={attachmentRef} className="wc64-file" type="file" accept={Object.keys(CHAT_MEDIA_TYPES).join(",")} aria-label="Photo or video attachment" disabled={a.busy || recording || Boolean(voice)} onChange={(e) => {
+              <input ref={attachmentRef} className="wc64-file" type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" aria-label="Photo or video attachment" disabled={a.busy || recording || Boolean(voice)} onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                void a.run(async () => { validateChatMedia(file); setAttachment(file); });
-                e.target.value = "";
+                const conversation = active;
+                e.currentTarget.value = "";
+                void a.run(async () => {
+                  const prepared = await prepareChatMedia(file);
+                  if (activeRef.current === conversation) setAttachment(prepared);
+                });
               }} />
               <Button type="button" className="wc6-icon" title="Attach photo or video" aria-label="Attach photo or video" disabled={a.busy || recording || Boolean(voice)} onClick={() => attachmentRef.current?.click()}>+</Button>
               <input

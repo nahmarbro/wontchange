@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { resetPhonePassword } from "@/lib/wontchange-v64-phone.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { adminSignUp } from "@/lib/auth.functions";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -39,22 +38,36 @@ function Auth() {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const cleanEmail = email.trim();
-    if (mode === "up") {
-      try {
-        await adminSignUp({ data: { email: cleanEmail, password, username: username.toLowerCase() } });
+    try {
+      const cleanEmail = email.trim();
+      if (mode === "up") {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: { username: username.toLowerCase() },
+            emailRedirectTo: `${window.location.origin}/auth`,
+          },
+        });
+        if (error) {
+          setMsg(error.message);
+        } else if (data.session) {
+          navigate({ to: "/settings" });
+        } else {
+          setMsg("Account created. Check the inbox for " + cleanEmail + " and open the verification link before signing in.");
+          setMode("in");
+          setPassword("");
+        }
+      } else {
         const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
         if (error) setMsg(error.message);
         else navigate({ to: "/settings" });
-      } catch (err) {
-        setMsg(err instanceof Error ? err.message : "Couldn't create account.");
       }
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-      if (error) setMsg(error.message);
-      else navigate({ to: "/settings" });
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
   const resendConfirmation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,17 +75,22 @@ function Auth() {
     if (!clean) return;
     setConfirmBusy(true);
     setConfirmMsg(null);
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: clean,
-      options: { emailRedirectTo: window.location.origin },
-    });
-    setConfirmMsg(
-      error
-        ? error.message || "Couldn't send confirmation email. Try again."
-        : "If that email needs confirmation, a new link will arrive shortly."
-    );
-    setConfirmBusy(false);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: clean,
+        options: { emailRedirectTo: `${window.location.origin}/auth` },
+      });
+      setConfirmMsg(
+        error
+          ? error.message || "Couldn't send confirmation email. Try again."
+          : "If that email needs confirmation, a new link will arrive shortly."
+      );
+    } catch (err) {
+      setConfirmMsg(err instanceof Error ? err.message : "Couldn't send confirmation email. Try again.");
+    } finally {
+      setConfirmBusy(false);
+    }
   };
   return (
     <main className="mx-auto max-w-sm px-5 py-16">

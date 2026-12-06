@@ -1,4 +1,3 @@
-Fix/gifmesssages-share
 import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -114,14 +113,6 @@ function ProfilePage() {
     "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
         backgroundColor: bg,
   } as CSSProperties;
-  const backgroundLayer: CSSProperties | null = extras?.background_url
-    ? {
-        backgroundImage: `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-      }
-    : null;
   if (extras?.suspended)
     return (
       <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">
@@ -130,8 +121,21 @@ function ProfilePage() {
     );
   return (
         <div style={theme} className="relative isolate min-h-screen bg-background text-foreground">
-      {backgroundLayer && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10" style={backgroundLayer} />
+      {extras?.background_url && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          {/* Fill the space around the unscaled foreground with a soft copy of the same animated image. */}
+          <img
+            src={extras.background_url}
+            alt=""
+            className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl"
+          />
+          <img
+            src={extras.background_url}
+            alt=""
+            className="relative h-full w-full object-scale-down object-center"
+          />
+          <div className="absolute inset-0" style={{ backgroundColor: colorWash }} />
+        </div>
       )}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">

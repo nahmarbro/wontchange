@@ -7,6 +7,10 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
+type RuntimeProcess = {
+  env?: Record<string, string | undefined>;
+};
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {
@@ -18,8 +22,37 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-// h3 swallows in-handler throws into a normal 500 Response with body
-// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
+// Cloudflare provides Worker bindings as the second fetch() argument. Ensure a
+// process.env object exists, then copy the Supabase runtime bindings
+// before importing the TanStack server bundle. Never return or serialize them.
+function populateServerEnvironment(env: unknown): void {
+  const bindings = env && typeof env === "object" ? (env as Record<string, unknown>) : {};
+  const runtimeGlobal = globalThis as typeof globalThis & { process?: RuntimeProcess };
+  let runtimeProcess = runtimeGlobal.process;
+
+  if (!runtimeProcess || typeof runtimeProcess !== "object") {
+    runtimeProcess = { env: {} };
+    Object.defineProperty(runtimeGlobal, "process", {
+      configurable: true,
+      writable: true,
+      value: runtimeProcess,
+    });
+  }
+
+  if (!runtimeProcess.env || typeof runtimeProcess.env !== "object") {
+    runtimeProcess.env = {};
+  }
+
+  for (const key of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"] as const) {
+    const value = bindings[key];
+    if (typeof value === "string" && value.length > 0) {
+      runtimeProcess.env[key] = value;
+    }
+  }
+}
+
+// h3 can swallow an in-handler throw into a generic JSON 500 response. Recover
+// the original captured error so Cloudflare logs retain the useful detail.
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -44,12 +77,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
-// CompressionStream) or set content-encoding here or in a server route: the body gets encoded
-// twice and renders garbled.
+// Hosting compresses responses at the edge. Do not compress or set
+// content-encoding in this Worker.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      populateServerEnvironment(env);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

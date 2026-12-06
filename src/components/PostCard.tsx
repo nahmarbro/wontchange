@@ -117,7 +117,7 @@ export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) 
         controls
         playsInline
         preload="none"
-        className="aspect-[4/5] w-full bg-background object-contain"
+        className="aspect-[4/5] w-full bg-background object-scale-down"
       />
     );
   }
@@ -132,7 +132,7 @@ export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) 
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
-        className="aspect-[4/5] w-full bg-background object-contain"
+        className="aspect-[4/5] w-full bg-background object-scale-down"
       />
       {total > 1 && (
         <>

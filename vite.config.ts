@@ -15,6 +15,10 @@ export default defineConfig({
   nitro: {
     cloudflare: {
       wrangler: {
+        // Cloudflare normally keeps bindings on the Worker env object. This compatibility
+        // flag also exposes those bindings through process.env, which the existing
+        // server-side Supabase integration reads.
+        compatibility_flags: ["nodejs_compat", "nodejs_compat_populate_process_env"],
         previews: {},
       },
     },
