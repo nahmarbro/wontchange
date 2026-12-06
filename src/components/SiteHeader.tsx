@@ -8,7 +8,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActivityBadges } from "@/components/wontchange-v61-activity";
 import { Button } from "@/components/ui/button";
 import { ProfileAvatar } from "@/components/ProfileBits";
-import { ShareSheet } from "@/components/ShareSheet";
 
 const navClass =
   "text-[11px] tracking-normal text-muted-foreground transition-colors hover:text-foreground";
@@ -23,7 +22,6 @@ export function SiteHeader() {
   const profile = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const admin = useQuery({ ...isStaffQuery(user?.id ?? ""), enabled: !!user });
   const [menuOpen, setMenuOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -138,17 +136,6 @@ export function SiteHeader() {
                     Colors
                   </Link>
                 )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setShareOpen(true);
-                  }}
-                  className="block w-full rounded-md px-3 py-2 text-left text-xs tracking-[0.14em] text-foreground transition-colors hover:bg-muted"
-                >
-                  Share
-                </button>
                 <Link
                   to="/safety"
                   role="menuitem"
@@ -159,11 +146,6 @@ export function SiteHeader() {
                 </Link>
               </div>
             )}
-            <ShareSheet
-              open={shareOpen}
-              onOpenChange={setShareOpen}
-              username={profile.data?.username ?? null}
-            />
           </div>
         </div>
       </div>

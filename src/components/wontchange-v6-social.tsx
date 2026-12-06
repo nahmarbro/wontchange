@@ -64,9 +64,6 @@ const CSS = `
 .wc6.wc6-chat{position:fixed;inset: max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));margin:auto;max-width:900px;height:min(760px,calc(100dvh - 40px));background:var(--wc6-bg);z-index:10000;border:1px solid var(--wc6-line);border-radius:8px;display:grid;grid-template-columns:310px minmax(0,1fr);overflow:hidden}.wc6 .wc6-inbox{border-right:1px solid var(--wc6-line);overflow-y:auto;padding:20px}.wc6 .wc6-chat-head{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid var(--wc6-line)}.wc6 .wc6-chat-head h2{font-size:18px;font-weight:700;margin:0}.wc6 .wc6-inbox-item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px 0}.wc6 .wc6-inbox-item .wc6-avatar{width:54px;height:54px}.wc6 .wc6-preview{display:block;font-size:13px;color:var(--wc6-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}.wc6 .wc6-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--wc6-accent)}.wc6 .wc6-thread{display:flex;flex-direction:column;min-height:0;min-width:0}.wc6 .wc6-messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}.wc6 .wc6-bubble{max-width:82%;align-self:flex-start;overflow-wrap:anywhere}.wc6 .wc6-bubble.mine{align-self:flex-end}.wc6 .wc6-bubble-body{background:var(--wc6-card);padding:10px 15px;border-radius:18px;font-size:14px;white-space:pre-wrap}.wc6 .mine .wc6-bubble-body{background:var(--wc6-accent);color:var(--wc6-on-accent)}.wc6 .wc6-thread .wc6-composer{padding:12px}.wc6 .wc6-thread-empty{margin:auto;padding:24px;text-align:center}.wc6 .wc6-emoji{display:flex;gap:10px;padding:8px 12px;overflow-x:auto}.wc6 .wc6-emoji button{font-size:20px}.wc6 .wc6-new{padding:20px;overflow-y:auto}.wc6 .wc6-back{display:none}.wc6 .wc6-icon{width:36px;height:36px;display:grid;place-items:center;flex-shrink:0;font-size:20px}
 .wc6.wc61-embedded{position:relative;inset:auto;margin:0;max-width:none;width:100%;height:720px;max-height:calc(100dvh - 180px);z-index:auto}.wc6.wc61-embedded .wc6-tabs{gap:14px}.wc6.wc61-embedded .wc6-tabs button{font-size:12px}
 @media(max-width:640px){.wc6.wc61-embedded{inset:auto;min-height:420px;height:calc(100dvh - 150px)}.wc6.wc6-chat{inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);height:auto;max-height:none;border-radius:0;grid-template-columns:minmax(0,1fr)}.wc6 .wc6-inbox{border:0}.wc6 .wc6-back{display:grid}.wc6.wc6-chat[data-thread=true] .wc6-inbox{display:none}.wc6.wc6-chat[data-thread=false] .wc6-thread{display:none}.wc6 .wc6-pins{grid-template-columns:repeat(2,minmax(0,1fr))}.wc6 .wc6-rating{flex-wrap:wrap}.wc6 .wc6-rating input{max-width:150px}}
-/* v7 layout fixes: shadcn Button forces h-9 (36px), which made 54px inbox rows overlap. */
-.wc6 .wc6-inbox{display:flex;flex-direction:column;gap:8px}.wc6 .wc6-inbox>*{flex-shrink:0}.wc6 .wc6-inbox .wc6-action{align-self:flex-start;height:auto;min-height:40px}.wc6 .wc6-tabs button{height:auto}.wc6 .wc6-inbox-item{height:auto;min-height:76px;padding:12px 0;white-space:normal;justify-content:flex-start}.wc6 .wc6-inbox-item .wc6-grow{display:flex;flex-direction:column;gap:4px;text-align:left}.wc6 .wc6-inbox-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc6 .wc6-preview{margin-top:0}
-.wc6 .wc6-messages{gap:18px;padding:18px 16px}.wc6 .wc6-bubble{display:flex;flex-direction:column;gap:6px;max-width:80%}.wc6 .wc6-bubble.mine{align-items:flex-end}.wc6 .wc6-bubble.grouped{margin-top:-12px}.wc6 .wc6-bubble .wc6-row{gap:8px}.wc6 .wc6-bubble .wc6-avatar{width:24px;height:24px;font-size:11px}.wc6 .wc6-bubble-body{padding:10px 14px;line-height:1.45}.wc6 .wc6-bubble time{padding-inline:6px}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
@@ -1477,12 +1474,12 @@ export function MessagesPanel(
                   Older messages
                 </Button>
               )}
-              {messages.map((m, i) => (
+              {messages.map((m) => (
                 <div
                   key={m.id}
-                  className={`wc6-bubble ${m.sender_id === p.currentUserId ? "mine" : ""} ${messages[i - 1]?.sender_id === m.sender_id ? "grouped" : ""}`}
+                  className={`wc6-bubble ${m.sender_id === p.currentUserId ? "mine" : ""}`}
                 >
-                  {m.sender_id !== p.currentUserId && messages[i - 1]?.sender_id !== m.sender_id && (
+                  {m.sender_id !== p.currentUserId && (
                     <div className="wc6-row wc6-muted">
                       <Avatar
                         label={person(m.sender_id).label}
