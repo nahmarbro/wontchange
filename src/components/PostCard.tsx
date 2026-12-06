@@ -11,6 +11,7 @@ import type { FeedPost } from "@/lib/posts.server";
 import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
 import { useUser } from "@/lib/session";
+import { PostVideo } from "@/components/PostVideo";
 import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import {
@@ -47,7 +48,11 @@ export function Caption({ text }: { text: string }) {
   );
 }
 
-export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) {
+export function PostMedia({
+  post, eager, autoPlayInView, pauseOutOfView,
+}: {
+  post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean;
+}) {
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
 
@@ -80,16 +85,7 @@ export function PostMedia({ post, eager }: { post: FeedPost; eager?: boolean }) 
 
   if (!post.media_url) return null;
   if (post.media_type === "video") {
-    return (
-      <video
-        // A nonzero start requests an initial frame on browsers such as iOS Safari.
-        src={post.media_url.includes("#") ? post.media_url : post.media_url + "#t=0.001"}
-        controls
-        playsInline
-        preload="metadata"
-        className="aspect-[4/5] w-full bg-background object-scale-down"
-      />
-    );
+    return <PostVideo key={post.media_url} url={post.media_url} autoPlayInView={autoPlayInView} pauseOutOfView={pauseOutOfView} />;
   }
 
   const photos = [post.media_url, ...extraUrls];
@@ -242,7 +238,7 @@ export function PostCard({ post, eager, feedSound = false }: { post: FeedPost; e
     <article className="border border-border bg-card">
       {feedSound ? (
         <div className="relative">
-          <PostMedia post={post} {...(eager ? { eager } : {})} />
+          <PostMedia post={post} eager={eager} autoPlayInView pauseOutOfView />
           {track && (
             <div className={post.media_url ? "absolute top-2 left-2" : "px-4 pt-3"}>
               <FeedPostSound key={track.url} url={track.url} title={track.title} />
@@ -250,7 +246,7 @@ export function PostCard({ post, eager, feedSound = false }: { post: FeedPost; e
           )}
         </div>
       ) : (
-        <PostMedia post={post} {...(eager ? { eager } : {})} />
+        <PostMedia post={post} eager={eager} pauseOutOfView />
       )}
       {!feedSound && (post.music_url || post.library_music) && (
         <div className="px-4">
