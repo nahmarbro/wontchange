@@ -11,7 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { PhoneSafeArea, StaffAppearance } from "@/components/wontchange-v5-staff";
+import { APPEARANCE_EVENT, PhoneSafeArea, StaffAppearance } from "@/components/wontchange-v5-staff";
 import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
@@ -148,6 +148,14 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
+
+  useEffect(() => {
+    const refreshProfileColors = () => {
+      void queryClient.invalidateQueries({ queryKey: ["profile-extras"] });
+    };
+    window.addEventListener(APPEARANCE_EVENT, refreshProfileColors);
+    return () => window.removeEventListener(APPEARANCE_EVENT, refreshProfileColors);
+  }, [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
