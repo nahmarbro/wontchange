@@ -472,9 +472,11 @@ export function MusicSelection(
         throw new Error("Add a title, audio and permission to share it.");
       if (file.size <= 0 || file.size > (p.maxUploadBytes ?? 50 * 1024 * 1024))
         throw new Error("Audio must be non-empty and at most 50 MB.");
-      if (!file.type.startsWith("audio/")) throw new Error("Choose an audio file.");
+      const audioTypes: Record<string, string> = {mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",flac:"audio/flac",aiff:"audio/aiff",aif:"audio/aiff",ogg:"audio/ogg"};
+      const mime = (!file.type || file.type === "application/octet-stream") ? audioTypes[file.name.split(".").pop()?.toLowerCase() ?? ""] : file.type;
+      if (!mime || !Object.values(audioTypes).includes(mime) && !["audio/x-m4a","audio/x-wav","audio/x-aiff","audio/x-flac"].includes(mime)) throw new Error("Choose a supported audio file.");
       const path = `${p.currentUserId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-      const up = await db.storage.from("wc3-music").upload(path, file, { contentType: file.type });
+      const up = await db.storage.from("wc3-music").upload(path, file, { contentType: mime });
       check(up.error);
       try {
         const r = await db.from("wc3_tracks").insert({
@@ -545,7 +547,7 @@ export function MusicSelection(
               ref={fileRef}
               aria-label="Audio file"
               type="file"
-              accept="audio/*"
+              accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.aiff,.aif,.ogg"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
             <label className="wc6-row">
