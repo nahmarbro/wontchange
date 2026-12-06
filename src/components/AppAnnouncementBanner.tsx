@@ -2,11 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { appAnnouncementQuery } from "@/lib/posts";
+import { supabase } from "@/integrations/supabase/client";
 
 const dismissedKey = "wontchange:dismissed-announcement";
 
 export function AppAnnouncementBanner() {
-  const { data } = useQuery(appAnnouncementQuery());
+  const { data, refetch } = useQuery({ ...appAnnouncementQuery(), refetchInterval: 10_000 });
+  useEffect(() => {
+    const refresh = () => { void refetch(); };
+    const channel = supabase.channel("app-announcement-live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "posts" }, refresh)
+      .subscribe(status => { if (status === "SUBSCRIBED") refresh(); });
+    return () => { void supabase.removeChannel(channel); };
+  }, [refetch]);
   return data?.text ? <Announcement key={data.id} id={data.id} text={data.text} expiresAt={data.expiresAt} /> : null;
 }
 
