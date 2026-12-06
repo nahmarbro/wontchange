@@ -111,17 +111,16 @@ function ProfilePage() {
     "--primary-foreground": bg,
     "--muted-foreground": `color-mix(in oklab, ${fg} 65%, transparent)`,
     "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
-    backgroundColor: bg,
-    backgroundImage: extras?.background_url
-      ? `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`
-      : undefined,
-    // Fit the uploaded GIF/photo to the full profile page only.
-    // This keeps the background inside the profile area and avoids viewport-fixed zooming.
-    backgroundSize: "100% 100%",
-    backgroundRepeat: "no-repeat",
-    backgroundPosition: "center",
-    backgroundAttachment: "scroll",
+        backgroundColor: bg,
   } as CSSProperties;
+  const backgroundLayer: CSSProperties | null = extras?.background_url
+    ? {
+        backgroundImage: `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }
+    : null;
   if (extras?.suspended)
     return (
       <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">
@@ -129,7 +128,10 @@ function ProfilePage() {
       </main>
     );
   return (
-    <div style={theme} className="min-h-screen bg-background text-foreground">
+        <div style={theme} className="relative isolate min-h-screen bg-background text-foreground">
+      {backgroundLayer && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10" style={backgroundLayer} />
+      )}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
           <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" />
