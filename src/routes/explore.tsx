@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { feedQuery, trendingQuery } from "@/lib/posts";
 import { explorePeopleQuery } from "@/lib/profiles";
 import { ProfileAvatar } from "@/components/ProfileBits";
+import { ExploreCollections, SaveExplorePhoto } from "@/components/ExploreCollections";
+import { useUser } from "@/lib/session";
 import { PostCard } from "@/components/PostCard";
 
 export const Route = createFileRoute("/explore")({
@@ -12,6 +14,9 @@ export const Route = createFileRoute("/explore")({
 });
 
 function Explore() {
+  const { user } = useUser();
+  const [collectionId, setCollectionId] = useState("");
+  useEffect(() => { setCollectionId(""); }, [user?.id]);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
   const posts = useQuery(feedQuery(tag ? { tag } : {}));
@@ -54,13 +59,21 @@ function Explore() {
           )}
         </section>
       )}
+      {user && <ExploreCollections userId={user.id} selectedId={collectionId} onSelect={setCollectionId} />}
       <h2 className="mt-8 font-display text-lg font-bold">{tag ? "#" + tag : "DISCOVER POSTS"}</h2>
       {tag && <button type="button" className="mt-2 text-xs underline" onClick={() => {setTag("");setSearch("");}}>CLEAR SEARCH</button>}
       {posts.isPending && <p className="mt-4 text-sm">Loading posts…</p>}
       {posts.isError && <button className="mt-4 text-sm underline" onClick={() => void posts.refetch()}>Could not load posts. Try again.</button>}
       {posts.isSuccess && !posts.data.length && <p className="mt-4 text-sm text-muted-foreground">No posts found.</p>}
       <div className="mt-5 columns-1 gap-3 sm:columns-2 lg:columns-3">
-        {(posts.data ?? []).map((p,i) => <div key={p.id} className="mb-3 break-inside-avoid"><PostCard post={p} eager={i<3}/></div>)}
+        {(posts.data ?? []).map((post, index) => (
+          <div key={post.id} className="mb-3 break-inside-avoid">
+            <PostCard post={post} eager={index < 3} />
+            {user && collectionId && post.media_type === "image" && post.media_url && (
+              <SaveExplorePhoto key={collectionId} userId={user.id} collectionId={collectionId} postId={post.id} />
+            )}
+          </div>
+        ))}
       </div>
     </main>
   );
