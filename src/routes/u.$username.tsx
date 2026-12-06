@@ -129,8 +129,15 @@ function ProfilePage() {
     );
   return (
         <div style={theme} className="relative isolate min-h-screen bg-background text-foreground">
-      {backgroundLayer && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10" style={backgroundLayer} />
+      {extras?.background_url && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+          <img
+            src={extras.background_url}
+            alt=""
+            className="h-full w-full object-scale-down object-center"
+          />
+          <div className="absolute inset-0" style={{ backgroundColor: colorWash }} />
+        </div>
       )}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
