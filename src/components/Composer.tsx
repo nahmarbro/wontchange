@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Music, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { createPost } from "@/lib/posts.functions";
+import { CAROUSEL_PHOTO_LIMIT, createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
 import { musicUploadMime } from "@/lib/upload-media";
 
@@ -78,9 +78,14 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
 
   const submit = useMutation({
     mutationFn: async () => {
+      if (mediaFiles.length > 1 && mediaFiles.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
+        throw new Error("Each carousel photo must be 8 MB or smaller.");
+      }
       const first = mediaFiles[0] ?? null;
       const mediaPath = first ? await upload(userId, first) : null;
       const musicPath = music ? await upload(userId, music, true) : null;
+      const extraMediaPaths = [];
+      for (const photo of mediaFiles.slice(1)) extraMediaPaths.push(await upload(userId, photo));
       const res = await create({
         data: {
           kind,
@@ -88,34 +93,10 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
           mediaPath,
           mediaType: first ? (first.type.startsWith("video") ? "video" : "image") : null,
           musicPath,
+          extraMediaPaths,
           musicTitle: music ? musicTitle || music.name.replace(/\.[^.]+$/, "") : "",
         },
       });
-      if (res.ok && mediaPath && mediaFiles.length > 1 && first && !first.type.startsWith("video")) {
-        const { data: created } = await supabase
-          .from("posts")
-          .select("id")
-          .eq("user_id", userId)
-          .eq("media_path", mediaPath)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (created?.id) {
-          const extraPaths: string[] = [];
-          for (const extra of mediaFiles.slice(1)) {
-            extraPaths.push(await upload(userId, extra));
-          }
-          const rows = extraPaths.map((storage_path, idx) => ({
-            post_id: created.id,
-            storage_path,
-            position: idx + 1,
-          }));
-          const { error: extraErr } = await (supabase as any).from("wc62_post_media").insert(rows);
-          if (extraErr) {
-            toast.error("First photo posted, but extra photos couldn't be saved. Run upgrade-v6.2-all-in-one.sql first.");
-          }
-        }
-      }
       return res;
     },
     onSuccess: (r) => {

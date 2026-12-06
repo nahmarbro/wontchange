@@ -1,8 +1,8 @@
 export const NOTE_PHOTO_BUCKET = "note-photos";
 export const NOTE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 
-export function isStaticNotePhoto(bytes: Uint8Array, mime: string) {
-  if (bytes.length < 12 || bytes.length > NOTE_PHOTO_MAX_BYTES) return false;
+export function isStaticNotePhoto(bytes: Uint8Array, mime: string, maxBytes = NOTE_PHOTO_MAX_BYTES) {
+  if (bytes.length < 12 || bytes.length > maxBytes) return false;
   if (mime === "image/jpeg") {
     return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
       bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
