@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { deleteOwnInboxNote, getContactInboxNotes, getInboxNoteSong, getOwnInboxNote, publishInboxNote } from "@/lib/notes.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { NOTE_PHOTO_BUCKET, NOTE_PHOTO_MAX_BYTES } from "@/lib/notes-photo";
 import { profileByIdQuery } from "@/lib/profiles";
 import { isNoteActive, NOTE_MAX_LENGTH, type NoteDraft } from "@/lib/notes-model";
 
@@ -19,6 +21,9 @@ export function InboxNotes({ userId }: { userId: string }) {
   const [audience, setAudience] = useState<NoteDraft["audience"]>("self");
   const [editing, setEditing] = useState(false);
   const [includeMusic, setIncludeMusic] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [keepPhoto, setKeepPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const [now, setNow] = useState(Date.now);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const qc = useQueryClient();
@@ -28,9 +33,18 @@ export function InboxNotes({ userId }: { userId: string }) {
   const note = useQuery({ queryKey: key, queryFn: () => getOwnInboxNote(), refetchInterval: 15_000 });
   const shared = useQuery({ queryKey: ["shared-inbox-notes", userId], queryFn: () => getContactInboxNotes(), refetchInterval: 15_000 });
   const publish = useMutation({
-    mutationFn: () => publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic) } }),
+    mutationFn: async () => {
+      let photoPath: string | undefined;
+      if (photo) {
+        photoPath = `${userId}/${crypto.randomUUID()}.${photo.type === "image/gif" ? "gif" : photo.type === "image/png" ? "png" : "jpg"}`;
+        const { error } = await supabase.storage.from(NOTE_PHOTO_BUCKET).upload(photoPath, photo, { contentType: photo.type });
+        if (error) throw new Error("Could not upload this note photo.");
+      }
+      return publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic), photoPath, keepPhoto } });
+    },
     onSuccess: () => {
       setDraft("");
+      setPhoto(null);
       setEditing(false);
       void qc.invalidateQueries({ queryKey: key });
     },
@@ -72,9 +86,12 @@ export function InboxNotes({ userId }: { userId: string }) {
         <h2 className="text-sm font-semibold">NOTES</h2>
         <Button type="button" variant="outline" onClick={() => {
           publish.reset();
+          setPhoto(null);
+          setPhotoError("");
           if (!editing) {
             setDraft(currentNote?.body ?? "");
             setIncludeMusic(Boolean(currentNote?.song_title));
+            setKeepPhoto(Boolean(currentNote?.has_photo));
             setAudience(currentNote?.audience === "contacts" ? "contacts" : "self");
           }
           setEditing(!editing);
@@ -87,6 +104,7 @@ export function InboxNotes({ userId }: { userId: string }) {
       ) : currentNote ? (
         <div className="mt-2">
           <p className="whitespace-pre-wrap break-words text-sm">{currentNote.body}</p>
+          {currentNote.photo_url && <img src={currentNote.photo_url} className="mt-2 max-h-40 w-full object-contain" alt="Photo attached to your note" />}
           {currentNote.song_title && <NoteSong key={currentNote.expires_at} ownerId={userId} title={currentNote.song_title} />}
           <p className="text-xs text-muted-foreground">{currentNote.audience === "contacts" ? "Mutual followers" : "Only you"}</p>
         </div>
@@ -101,6 +119,7 @@ export function InboxNotes({ userId }: { userId: string }) {
           <article key={item.user_id} className="min-w-32 max-w-48 shrink-0 rounded-lg border p-2">
             <p className="text-xs font-semibold">@{item.username}</p>
             <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
+            {item.photo_url && <img src={item.photo_url} className="mt-2 max-h-32 w-full object-contain" alt={`Photo attached to @${item.username}’s note`} />}
             {item.song_title && <NoteSong key={item.expires_at} ownerId={item.user_id} title={item.song_title} />}
           </article>
         ))}
@@ -128,6 +147,29 @@ export function InboxNotes({ userId }: { userId: string }) {
             ))}
           </div>
           <span className="text-xs">{draft.length}/{NOTE_MAX_LENGTH}</span>
+          <label className="grid gap-1 text-xs">
+            Add photo or GIF · Up to 2 MB
+            <input type="file" accept="image/jpeg,image/png,image/gif" disabled={publish.isPending} onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              if (!["image/jpeg", "image/png", "image/gif"].includes(file.type) || file.size < 1 || file.size > NOTE_PHOTO_MAX_BYTES) {
+                setPhotoError("Choose a JPG, PNG or GIF under 2 MB.");
+                return;
+              }
+              setPhotoError("");
+              setPhoto(file);
+            }} />
+          </label>
+          {(photo || keepPhoto) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span>{photo?.name ?? "Current photo"}</span>
+              <Button type="button" variant="ghost" disabled={publish.isPending} onClick={() => { setPhoto(null); setKeepPhoto(false); }}>
+                Remove attached photo
+              </Button>
+            </div>
+          )}
+          {photoError && <p role="alert" className="text-xs">{photoError}</p>}
           {approvedSong && (
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={includeMusic} onChange={(event) => setIncludeMusic(event.target.checked)} />

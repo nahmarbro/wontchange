@@ -42,7 +42,7 @@ function parse(raw: string): Verdict | null {
  * Local word screen + AI review of text and media. Fails closed: if the AI can't decide,
  * the content is held for a moderator instead of being published.
  */
-export async function moderate(text: string, media: MediaInput[] = []): Promise<Verdict & { needsReview: boolean }> {
+export async function moderate(text: string, media: MediaInput[] = [], options: { requireMediaReview?: boolean } = {}): Promise<Verdict & { needsReview: boolean }> {
   // Song titles may mention adult themes, so the local "sexual" word rule is skipped on those lines only.
   const lines = text.split("\n");
   const songLines = lines.filter((l) => l.startsWith("[SONG TITLE]"));
@@ -84,6 +84,9 @@ export async function moderate(text: string, media: MediaInput[] = []): Promise<
     return { ...v, needsReview: false };
   } catch (e) {
     console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
+    if (options.requireMediaReview && media.length) {
+      return { ...local, allowed: false, reason: local.reason || "Could not check the attachment", needsReview: true };
+    }
     // Light mode: the AI safety service is unavailable (off-Lovable). Fall back to the
     // local word screen only — allow anything it didn't flag, text and media alike.
     // (Add an AI key later to restore full image/context screening.)

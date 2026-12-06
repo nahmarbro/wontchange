@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isNoteActive, noteDraft, noteExpiry } from "./notes-model";
+import { isStaticNotePhoto, NOTE_PHOTO_BUCKET, NOTE_PHOTO_MAX_BYTES } from "./notes-photo";
 import { blockedMessage } from "./moderation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,6 +25,43 @@ function attachedSongTitle(ownerId: string, path: string | null, profile: MusicP
     : null;
 }
 
+function belongsToNoteOwner(path: string, ownerId: string) {
+  return path.startsWith(ownerId + "/") && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|gif)$/.test(path);
+}
+
+function dataUrl(bytes: Uint8Array, mime: string) {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+async function readPhotoForReview(db: SupabaseClient, path: string) {
+  const { data, error } = await db.storage.from(NOTE_PHOTO_BUCKET).download(path);
+  if (error || !data || data.size > NOTE_PHOTO_MAX_BYTES) throw new Error("Could not read this note attachment.");
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  if (data.type === "image/gif" && path.endsWith(".gif")) {
+    const { gifReviewFrames } = await import("./notes-gif.server");
+    let frames: Uint8Array[];
+    try {
+      frames = gifReviewFrames(bytes);
+    } catch {
+      throw new Error("Choose a GIF with up to 16 frames, at most 512 pixels per side and under 2 MB.");
+    }
+    return frames.map((frame) => ({ kind: "image" as const, url: dataUrl(frame, "image/png") }));
+  }
+  if (!isStaticNotePhoto(bytes, data.type)) throw new Error("Choose a still JPG or PNG, or a supported GIF under 2 MB.");
+  return [{ kind: "image" as const, url: dataUrl(bytes, data.type) }];
+}
+
+async function notePhotoUrl(db: SupabaseClient, ownerId: string, path: string | null, expiresAt: string) {
+  const seconds = Math.min(60, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000));
+  if (!path || !belongsToNoteOwner(path, ownerId) || !Number.isFinite(seconds) || seconds < 1) return null;
+  const { data, error } = await db.storage.from(NOTE_PHOTO_BUCKET).createSignedUrl(path, seconds);
+  return error ? null : data?.signedUrl ?? null;
+}
+
 export const publishInboxNote = createServerFn({method:"POST"})
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => noteDraft.parse(input))
@@ -35,13 +73,22 @@ export const publishInboxNote = createServerFn({method:"POST"})
     if (data.includeMusic && !attachedSongTitle(context.userId, musicPath, profile.data as MusicProfile)) {
       throw new Error("Choose an approved profile song before adding it to a note.");
     }
+    const previous = await db.from("wc_inbox_notes").select("photo_path,expires_at")
+      .eq("user_id", context.userId).maybeSingle();
+    if (previous.error) throw new Error("Could not load the existing note.");
+    const currentPhoto = previous.data?.photo_path as string | null | undefined;
+    const photoPath = data.photoPath ?? (data.keepPhoto && previous.data && isNoteActive(previous.data.expires_at) ? currentPhoto : null) ?? null;
+    if (photoPath && !belongsToNoteOwner(photoPath, context.userId)) throw new Error("This photo does not belong to your note.");
+    const media = data.photoPath ? await readPhotoForReview(db, data.photoPath) : [];
     const { moderate } = await import("./moderation.server");
-    const verdict = await moderate(data.text, []);
+    const reviewText = media.length > 1 ? `${data.text}\nReview every animation frame below.` : data.text;
+    const verdict = await moderate(reviewText, media, { requireMediaReview: true });
+    if (media.length && verdict.needsReview) throw new Error("Photo review is unavailable. Try again or post a text note.");
     if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
     const now = Date.now();
     const result = await db.from("wc_inbox_notes").upsert({
       user_id:context.userId, body:data.text, audience:data.audience,
-      created_at:new Date(now).toISOString(), expires_at:noteExpiry(now), music_path:musicPath,
+      created_at:new Date(now).toISOString(), expires_at:noteExpiry(now), music_path:musicPath, photo_path:photoPath,
     });
     if (result.error) throw new Error("Could not save your note.");
     return {ok:true};
@@ -50,17 +97,19 @@ export const getOwnInboxNote = createServerFn({method:"GET"})
   .middleware([requireSupabaseAuth])
   .handler(async ({context}) => {
     const db = await admin();
-    const result = await db.from("wc_inbox_notes").select(`body,audience,expires_at,music_path,profiles!inner(${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`body,audience,expires_at,music_path,photo_path,profiles!inner(${musicProfileFields})`)
       .eq("user_id",context.userId).gt("expires_at",new Date().toISOString()).maybeSingle();
     if (result.error) throw new Error("Could not load your note.");
     if (!result.data) return null;
-    const { body, audience, expires_at, music_path, profiles } = result.data;
+    const { body, audience, expires_at, music_path, photo_path, profiles } = result.data;
     const profile = Array.isArray(profiles) ? profiles[0] : profiles;
     return {
       body: body as string,
       audience: audience as string,
       expires_at: expires_at as string,
       song_title: attachedSongTitle(context.userId, music_path, profile),
+      photo_url: await notePhotoUrl(db, context.userId, photo_path, expires_at),
+      has_photo: Boolean(photo_path),
     };
   });
 
@@ -93,14 +142,14 @@ export const getContactInboxNotes = createServerFn({method:"GET"})
     const db = await admin();
     const ids = await contactIds(db, context.userId);
     if (!ids.length) return [];
-    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,profiles!inner(username,${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,photo_path,profiles!inner(username,${musicProfileFields})`)
       .in("user_id",ids).eq("audience","contacts").eq("profiles.suspended",false)
       .gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(100);
     if (result.error) throw new Error("Could not load shared notes.");
-    return (result.data ?? []).map(row=>{
+    return Promise.all((result.data ?? []).map(async (row) => {
       const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),song_title:attachedSongTitle(row.user_id, row.music_path, profile)};
-    });
+      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),song_title:attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
+    }));
   });
 
 export const getInboxNoteSong = createServerFn({ method: "GET" })
