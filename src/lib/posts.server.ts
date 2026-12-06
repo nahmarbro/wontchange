@@ -32,7 +32,7 @@ async function sign(bucket: string, path: string | null): Promise<string | null>
   return data?.signedUrl ?? null;
 }
 
-async function signBatch(bucket: "media" | "avatars", paths: (string | null | undefined)[]) {
+async function signBatch(bucket: "media", paths: (string | null | undefined)[]) {
   const urls = new Map<string, string>();
   const storagePaths = new Set<string>();
   for (const path of paths) {
@@ -74,6 +74,13 @@ async function getLibraryMusic(rows: Row[]) {
   return music;
 }
 
+function publicAvatarUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//.test(path)) return path;
+  // Profile pictures are stored in the public avatars bucket.
+  return supabaseAdmin.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+}
+
 export async function toFeedPosts(rows: unknown[], includeProfileMusic = false): Promise<FeedPost[]> {
   const posts = rows as Row[];
   const profileMusicPaths = posts.map((post) => {
@@ -83,9 +90,8 @@ export async function toFeedPosts(rows: unknown[], includeProfileMusic = false):
       ? profile.music_path
       : null;
   });
-  const [mediaUrls, avatarUrls, libraryMusic] = await Promise.all([
+  const [mediaUrls, libraryMusic] = await Promise.all([
     signBatch("media", posts.flatMap((post, index) => [post.media_path, post.music_path, profileMusicPaths[index]])),
-    signBatch("avatars", posts.map((post) => post.profiles?.avatar_url)),
     getLibraryMusic(posts),
   ]);
   return posts.map((r, index) => {
@@ -110,7 +116,7 @@ export async function toFeedPosts(rows: unknown[], includeProfileMusic = false):
         id: r.profiles?.id ?? "",
         username: r.profiles?.username ?? "",
         display_name: r.profiles?.display_name ?? "",
-        avatar_url: avatarUrls.get(r.profiles?.avatar_url ?? "") ?? null,
+        avatar_url: publicAvatarUrl(r.profiles?.avatar_url),
         verified: r.profiles?.verified ?? false,
       },
     };
