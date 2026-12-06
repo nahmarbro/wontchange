@@ -53,7 +53,7 @@ export function SiteHeader() {
   };
 
   return (
-    <header className="border-b border-border">
+    <header className="relative z-40 shrink-0 border-b border-border bg-background pointer-events-auto">
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 sm:px-12">
         <Link to="/" className="min-w-0 whitespace-nowrap font-display text-xs font-extrabold tracking-normal sm:text-2xl">
           WONTCHANGE
