@@ -15,11 +15,26 @@ export function VerifiedBadge({ className, userId }: { className?: string; userI
   return userId ? <span className={cn("inline-flex size-4 shrink-0", className)}><CustomVerificationBadge client={supabase} userId={userId} fallback={fallback} /></span> : fallback;
 }
 
-export function ProfileAvatar({ src, name, className }: { src: string | null; name: string; className?: string }) {
+export function ProfileAvatar({
+  src,
+  name,
+  className,
+  blendWithBackdrop = false,
+}: {
+  src: string | null;
+  name: string;
+  className?: string;
+  blendWithBackdrop?: boolean;
+}) {
+  const showCutout = blendWithBackdrop && !!src && /\.png(?:[?#]|$)/i.test(src);
   return (
-    <div className={cn("flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-card", className)}>
+    <div className={cn(
+      "flex size-10 shrink-0 items-center justify-center",
+      showCutout ? "bg-transparent" : "overflow-hidden rounded-full border border-border bg-card",
+      className,
+    )}>
       {src ? (
-        <img src={src} alt={`${name}'s profile picture`} className="size-full object-cover" />
+        <img src={src} alt={`${name}'s profile picture`} className={cn("size-full", showCutout ? "object-contain" : "object-cover")} />
       ) : (
         <span className="font-display text-sm font-bold uppercase text-muted-foreground">{name.slice(0, 1)}</span>
       )}
