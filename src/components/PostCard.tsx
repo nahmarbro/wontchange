@@ -98,7 +98,7 @@ export function PostMedia({
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
-        className={`aspect-[4/5] w-full object-scale-down ${transparentPhoto ? "" : "bg-background"}`}
+        className={`aspect-[4/5] w-full object-scale-down ${transparentPhoto || /\.(?:png|apng|webp|gif)(?:[?#]|$)/i.test(current) ? "bg-transparent" : "bg-background"}`}
       />
       {total > 1 && (
         <>
