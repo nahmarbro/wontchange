@@ -31,12 +31,3 @@ jobs:
         run: bun run build
       - name: Run tests
         run: bun run test --passWithNoTests
-
-      # Upload a new Worker version for preview only. This does not shift
-      # production traffic; production deployments remain unchanged.
-      - name: Upload Cloudflare preview version
-        if: github.ref == 'refs/heads/wontchange-full-upgrade'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 3b6d66949d411f838f62691ff9e6b921
-        run: bunx wrangler@4 versions upload --config .output/server/wrangler.json --message "GitHub preview: ${{ github.sha }}"
