@@ -113,14 +113,6 @@ function ProfilePage() {
     "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
         backgroundColor: bg,
   } as CSSProperties;
-  const backgroundLayer: CSSProperties | null = extras?.background_url
-    ? {
-        backgroundImage: `linear-gradient(${colorWash}, ${colorWash}), url("${extras.background_url}")`,
-        backgroundSize: "contain",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-      }
-    : null;
   if (extras?.suspended)
     return (
       <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">
