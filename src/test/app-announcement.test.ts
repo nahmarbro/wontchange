@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { getAppAnnouncement } from "@/lib/posts.functions";
+import { getAppAnnouncement, publishAppAnnouncement } from "@/lib/posts.functions";
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from } }));
@@ -37,4 +37,34 @@ it("limits app announcements to published posts from active admins", async () =>
   expect(posts.eq).toHaveBeenCalledWith("profiles.suspended", false);
   expect(posts.contains).toHaveBeenCalledWith("hashtags", ["appupdate"]);
   expect(posts.limit).toHaveBeenCalledWith(1);
+});
+
+it("publishes directly only for an active owner", async () => {
+  const insert = vi.fn().mockResolvedValue({ error: null });
+  const profile = vi.fn().mockResolvedValue({ data: { suspended: true }, error: null });
+  from.mockImplementation((table: string) => table === "profiles"
+    ? { select: () => ({ eq: () => ({ maybeSingle: profile }) }) }
+    : { insert },
+  );
+  const rpc = vi.fn().mockResolvedValue({ data: false, error: null });
+  type PublishHandler = (options: {
+    data: { text: string };
+    context: { userId: string; supabase: { rpc: typeof rpc } };
+  }) => Promise<{ ok: boolean }>;
+  const publish = publishAppAnnouncement as unknown as PublishHandler;
+  const request = { data: { text: "New videos" }, context: { userId: "owner-1", supabase: { rpc } } };
+  expect((await publish(request)).ok).toBe(false);
+  expect(profile).not.toHaveBeenCalled();
+
+  rpc.mockResolvedValue({ data: true, error: null });
+  expect((await publish(request)).ok).toBe(false);
+  expect(insert).not.toHaveBeenCalled();
+
+  profile.mockResolvedValue({ data: { suspended: false }, error: null });
+  expect((await publish(request)).ok).toBe(true);
+  expect(rpc).toHaveBeenCalledWith("wc_is_owner", { _uid: "owner-1" });
+  expect(insert).toHaveBeenCalledWith({
+    user_id: "owner-1", kind: "post", caption: "New videos\n\n#appupdate",
+    hashtags: ["appupdate"], status: "published",
+  });
 });

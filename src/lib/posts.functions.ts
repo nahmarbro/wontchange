@@ -54,6 +54,38 @@ export const getFeed = createServerFn({ method: "GET" })
 
 export const APP_UPDATE_TAG = "appupdate";
 
+export const publishAppAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ text: z.string().trim().min(1).max(1000) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const ownerDb = context.supabase as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: owner, error: ownerError } = await ownerDb.rpc("wc_is_owner", { _uid: context.userId });
+    if (ownerError || owner !== true) return { ok: false, message: "Only the app owner can publish here." };
+
+    const { data: profile, error: profileError } = await db.from("profiles")
+      .select("suspended")
+      .eq("id", context.userId)
+      .maybeSingle();
+    if (profileError || !profile || profile.suspended) {
+      return { ok: false, message: "An active profile is required to publish." };
+    }
+
+    const caption = `${data.text}\n\n#${APP_UPDATE_TAG}`;
+    const { error } = await db.from("posts").insert({
+      user_id: context.userId,
+      kind: "post",
+      caption,
+      hashtags: extractHashtags(caption),
+      status: "published",
+    });
+    if (error) {
+      logReadError("publishAppAnnouncement", error);
+      return { ok: false, message: "Could not publish the announcement. Try again." };
+    }
+    return { ok: true, message: "Announcement published." };
+  });
+
 export const getAppAnnouncement = createServerFn({ method: "GET" }).handler(async () => {
   const db = await admin();
   const { data: admins, error: roleError } = await db.from("user_roles").select("user_id").eq("role", "admin");

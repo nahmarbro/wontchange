@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { APP_UPDATE_TAG, createPost, getModQueue, getRoles, modAction, setRole } from "@/lib/posts.functions";
+import { getModQueue, getRoles, modAction, publishAppAnnouncement, setRole } from "@/lib/posts.functions";
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,17 @@ function Admin() {
   });
   const members = useQuery({ ...membersQuery(), enabled: staff.data === true });
   const owner = useQuery(isAdminQuery(userId));
+  const announcementAccess = useQuery({
+    queryKey: ["announcement-owner", userId],
+    enabled: owner.data === true,
+    queryFn: async () => {
+      const client = supabase as unknown as import("@supabase/supabase-js").SupabaseClient;
+      const { data, error } = await client.rpc("wc_is_owner", { _uid: userId });
+      if (error) throw error;
+      return data === true;
+    },
+  });
+
   const loadRoles = useServerFn(getRoles);
   const changeRole = useServerFn(setRole);
   const roles = useQuery({
@@ -117,7 +128,7 @@ function Admin() {
         reported to the NCMEC CyberTipline (report.cybertip.org).
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
-        {TABS.filter((t) => t !== "ANNOUNCEMENTS" || owner.data === true).map((t) => (
+        {TABS.filter((t) => t !== "ANNOUNCEMENTS" || announcementAccess.data === true).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={tab === t ? btnPrimary : btn}>
             {t}
             {counts[t] ? ` · ${counts[t]}` : ""}
@@ -125,7 +136,7 @@ function Admin() {
         ))}
       </div>
 
-      {tab === "ANNOUNCEMENTS" && owner.data === true && <AnnouncementForm />}
+      {tab === "ANNOUNCEMENTS" && announcementAccess.data === true && <AnnouncementForm />}
 
       {tab === "COLORS" && (
         <div className="mt-6">
@@ -376,12 +387,10 @@ function Admin() {
 function AnnouncementForm() {
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
-  const create = useServerFn(createPost);
+  const publishAnnouncement = useServerFn(publishAppAnnouncement);
   const qc = useQueryClient();
   const publish = useMutation({
-    mutationFn: (caption: string) => create({
-      data: { kind: "post", caption: `${caption}\n\n#${APP_UPDATE_TAG}`, mediaPath: null, mediaType: null, musicPath: null, musicTitle: "" },
-    }),
+    mutationFn: (text: string) => publishAnnouncement({ data: { text } }),
     onSuccess: async (result) => {
       setMessage(result.message);
       if (!result.ok) return;
@@ -412,7 +421,7 @@ function AnnouncementForm() {
         maxLength={1000}
         disabled={publish.isPending}
       />
-      <p className="text-sm text-muted-foreground">Your latest published announcement appears at the top of the feed.</p>
+      <p className="text-sm text-muted-foreground">Your announcement goes live at the top of the feed as soon as you publish.</p>
       <Button type="submit" disabled={!text.trim() || publish.isPending}>
         {publish.isPending ? "Submitting…" : "Publish announcement"}
       </Button>
