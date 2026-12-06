@@ -26,7 +26,7 @@ export function ProfileAvatar({
   className?: string;
   blendWithBackdrop?: boolean;
 }) {
-  const showCutout = blendWithBackdrop && !!src && /\.png(?:[?#]|$)/i.test(src);
+  const showCutout = blendWithBackdrop && !!src && /\.(?:png|apng|webp|gif)(?:[?#]|$)|^blob:|^data:image\/(?:png|apng|webp|gif)[;,]/i.test(src);
   return (
     <div className={cn(
       "flex size-10 shrink-0 items-center justify-center",
