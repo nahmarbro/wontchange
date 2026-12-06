@@ -23,7 +23,7 @@ async function getServerEntry(): Promise<ServerEntry> {
 }
 
 // Cloudflare provides Worker bindings as the second fetch() argument. Ensure a
-// process.env object exists, then copy only the two server-only Supabase values
+// process.env object exists, then copy the Supabase runtime bindings
 // before importing the TanStack server bundle. Never return or serialize them.
 function populateServerEnvironment(env: unknown): void {
   const bindings = env && typeof env === "object" ? (env as Record<string, unknown>) : {};
@@ -43,7 +43,7 @@ function populateServerEnvironment(env: unknown): void {
     runtimeProcess.env = {};
   }
 
-  for (const key of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const) {
+  for (const key of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"] as const) {
     const value = bindings[key];
     if (typeof value === "string" && value.length > 0) {
       runtimeProcess.env[key] = value;
