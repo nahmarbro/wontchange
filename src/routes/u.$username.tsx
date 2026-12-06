@@ -126,12 +126,12 @@ function ProfilePage() {
           <img
             src={extras.background_url}
             alt=""
-            className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl"
+            className="absolute inset-0 h-full w-full scale-110 object-cover object-center opacity-30 blur-2xl sm:opacity-100"
           />
           <img
             src={extras.background_url}
             alt=""
-            className="absolute inset-0 h-full w-full object-contain object-center sm:object-scale-down"
+            className="absolute inset-0 h-full w-full object-contain object-top sm:object-scale-down sm:object-center"
           />
           <div className="absolute inset-0 bg-background opacity-25 sm:opacity-[0.48]" />
         </div>
