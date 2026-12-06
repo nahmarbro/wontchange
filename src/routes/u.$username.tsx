@@ -100,7 +100,6 @@ function ProfilePage() {
   const fg = profileAppearance?.foreground ?? p.theme_fg;
   const accent = profileAppearance?.accent ?? p.theme_accent;
   const card = profileAppearance?.card ?? p.theme_card;
-  const colorWash = `color-mix(in oklab, ${bg} 48%, transparent)`;
   const theme = {
     "--background": bg,
     "--foreground": fg,
@@ -122,8 +121,8 @@ function ProfilePage() {
   return (
         <div style={theme} className="relative isolate min-h-screen bg-background text-foreground">
       {extras?.background_url && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          {/* Fill the space around the unscaled foreground with a soft copy of the same animated image. */}
+        <div aria-hidden="true" className="pointer-events-none sticky top-0 -z-10 -mb-[100dvh] h-dvh overflow-hidden sm:fixed sm:inset-0 sm:mb-0 sm:h-auto">
+          {/* Fill the space around the fitted GIF with a soft copy of the same animation. */}
           <img
             src={extras.background_url}
             alt=""
@@ -132,9 +131,9 @@ function ProfilePage() {
           <img
             src={extras.background_url}
             alt=""
-            className="relative h-full w-full object-scale-down object-center"
+            className="absolute inset-0 h-full w-full object-contain object-center sm:object-scale-down"
           />
-          <div className="absolute inset-0" style={{ backgroundColor: colorWash }} />
+          <div className="absolute inset-0 bg-background opacity-25 sm:opacity-[0.48]" />
         </div>
       )}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
