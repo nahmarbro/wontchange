@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { getModQueue, getRoles, modAction, setRole } from "@/lib/posts.functions";
+import { APP_UPDATE_TAG, createPost, getModQueue, getRoles, modAction, setRole } from "@/lib/posts.functions";
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ type Action =
   | "unverify"
   | "approve_song"
   | "reject_song";
-const TABS = ["REVIEW", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "COLORS"] as const;
+const TABS = ["REVIEW", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "COLORS", "ANNOUNCEMENTS"] as const;
 
 function Admin() {
   const { userId } = Route.useRouteContext();
@@ -101,6 +101,7 @@ function Admin() {
     SONGS: q?.songs.length ?? 0,
     MEMBERS: 0,
     COLORS: 0,
+    ANNOUNCEMENTS: 0,
   };
   const list = (members.data ?? []).filter(
     (m) =>
@@ -116,13 +117,15 @@ function Admin() {
         reported to the NCMEC CyberTipline (report.cybertip.org).
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== "ANNOUNCEMENTS" || owner.data === true).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={tab === t ? btnPrimary : btn}>
             {t}
             {counts[t] ? ` · ${counts[t]}` : ""}
           </button>
         ))}
       </div>
+
+      {tab === "ANNOUNCEMENTS" && owner.data === true && <AnnouncementForm />}
 
       {tab === "COLORS" && (
         <div className="mt-6">
@@ -367,5 +370,53 @@ function Admin() {
         </>
       )}
     </main>
+  );
+}
+
+function AnnouncementForm() {
+  const [text, setText] = useState("");
+  const [message, setMessage] = useState("");
+  const create = useServerFn(createPost);
+  const qc = useQueryClient();
+  const publish = useMutation({
+    mutationFn: (caption: string) => create({
+      data: { kind: "post", caption: `${caption}\n\n#${APP_UPDATE_TAG}`, mediaPath: null, mediaType: null, musicPath: null, musicTitle: "" },
+    }),
+    onSuccess: async (result) => {
+      setMessage(result.message);
+      if (!result.ok) return;
+      setText("");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["app-announcement"] }),
+        qc.invalidateQueries({ queryKey: ["feed"] }),
+      ]);
+    },
+    onError: () => setMessage("Could not submit the announcement. Try again."),
+  });
+
+  return (
+    <form className="mt-6 space-y-3 border border-border bg-card p-4" onSubmit={(event) => {
+      event.preventDefault();
+      if (!text.trim() || publish.isPending) return;
+      setMessage("");
+      publish.mutate(text.trim());
+    }}>
+      <h2 className="font-display text-lg font-bold">New app announcement</h2>
+      <label className="block text-sm" htmlFor="app-announcement">What changed?</label>
+      <textarea
+        id="app-announcement"
+        className="w-full border border-border bg-background p-3 text-sm"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        rows={4}
+        maxLength={1000}
+        disabled={publish.isPending}
+      />
+      <p className="text-sm text-muted-foreground">Your latest published announcement appears at the top of the feed.</p>
+      <Button type="submit" disabled={!text.trim() || publish.isPending}>
+        {publish.isPending ? "Submitting…" : "Publish announcement"}
+      </Button>
+      {message && <p role="status" className="text-sm">{message}</p>}
+    </form>
   );
 }
