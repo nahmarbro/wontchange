@@ -5,6 +5,7 @@ on:
     branches:
       - Test-fixes
       - wontchange-full-upgrade
+      - wontchange-next-features
   workflow_dispatch:
 
 permissions:
