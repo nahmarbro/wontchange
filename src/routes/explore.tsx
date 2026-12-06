@@ -17,7 +17,7 @@ function Explore() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-12">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">EXPLORE.</h1>
-      <form className="mt-6 flex gap-2" onSubmit={(e) => { e.preventDefault(); setTag(search.trim().replace(/^#/, "").toLowerCase()); }}>
+      <form className="mt-6 flex gap-2" onSubmit={(e) => { e.preventDefault(); setTag(search.trim().replace(/^#/, "").toLowerCase().slice(0, 40)); }}>
         <input aria-label="Search hashtags" placeholder="Search hashtags" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={41} className="min-w-0 flex-1 border border-border bg-background px-3 py-2 text-sm" />
         <button className="border border-border px-3 text-xs font-bold" type="submit">SEARCH</button>
       </form>
@@ -29,8 +29,8 @@ function Explore() {
       {posts.isPending && <p className="mt-4 text-sm">Loading posts…</p>}
       {posts.isError && <button className="mt-4 text-sm underline" onClick={() => void posts.refetch()}>Could not load posts. Try again.</button>}
       {posts.isSuccess && !posts.data.length && <p className="mt-4 text-sm text-muted-foreground">No posts found.</p>}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {(posts.data ?? []).map((p,i) => <PostCard key={p.id} post={p} eager={i<3}/>)}
+      <div className="mt-5 columns-1 gap-3 sm:columns-2 lg:columns-3">
+        {(posts.data ?? []).map((p,i) => <div key={p.id} className="mb-3 break-inside-avoid"><PostCard post={p} eager={i<3}/></div>)}
       </div>
     </main>
   );
