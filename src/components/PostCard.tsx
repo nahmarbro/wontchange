@@ -49,9 +49,9 @@ export function Caption({ text }: { text: string }) {
 }
 
 export function PostMedia({
-  post, eager, autoPlayInView, pauseOutOfView,
+  post, eager, autoPlayInView, pauseOutOfView, transparentPhoto,
 }: {
-  post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean;
+  post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean; transparentPhoto?: boolean;
 }) {
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
@@ -98,7 +98,7 @@ export function PostMedia({
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
-        className="aspect-[4/5] w-full bg-background object-scale-down"
+        className={`aspect-[4/5] w-full object-scale-down ${transparentPhoto ? "" : "bg-background"}`}
       />
       {total > 1 && (
         <>
@@ -200,7 +200,11 @@ export function LikeButton({ postId }: { postId: string }) {
   );
 }
 
-export function PostCard({ post, eager, feedSound = false }: { post: FeedPost; eager?: boolean; feedSound?: boolean }) {
+export function PostCard({
+  post, eager, feedSound = false, showProfileBackdrop = false,
+}: {
+  post: FeedPost; eager?: boolean; feedSound?: boolean; showProfileBackdrop?: boolean;
+}) {
   const { user } = useUser();
   const qc = useQueryClient();
   const del = useServerFn(deletePost);
@@ -234,8 +238,9 @@ export function PostCard({ post, eager, feedSound = false }: { post: FeedPost; e
     ? { url: post.music_url, title: post.music_title || "Post music" }
     : post.library_music ?? post.profile_music;
 
+  const transparentPhoto = showProfileBackdrop && !!post.media_url && post.media_type !== "video";
   return (
-    <article className="border border-border bg-card">
+    <article className={`border border-border ${transparentPhoto ? "" : "bg-card"}`}>
       {feedSound ? (
         <div className="relative">
           <PostMedia post={post} eager={eager} autoPlayInView pauseOutOfView />
@@ -246,15 +251,15 @@ export function PostCard({ post, eager, feedSound = false }: { post: FeedPost; e
           )}
         </div>
       ) : (
-        <PostMedia post={post} eager={eager} pauseOutOfView />
+        <PostMedia post={post} eager={eager} pauseOutOfView transparentPhoto={transparentPhoto} />
       )}
       {!feedSound && (post.music_url || post.library_music) && (
-        <div className="px-4">
+        <div className={transparentPhoto ? "flow-root bg-card px-4" : "px-4"}>
           <MusicBar url={post.music_url} title={post.music_title || "Post music"} />
           {post.library_music && <MusicBar url={post.library_music.url} title={post.library_music.title || "Library music"} />}
         </div>
       )}
-      <div className="p-4">
+      <div className={transparentPhoto ? "bg-card p-4" : "p-4"}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <Link
             to="/u/$username"
