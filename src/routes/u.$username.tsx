@@ -2,7 +2,7 @@ import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tans
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { FollowButton, FollowStats, Surface } from "@/components/wontchange-v6-social";
 import { Button } from "@/components/ui/button";
 import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
@@ -76,6 +76,13 @@ function ProfilePage() {
   const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
   const { data: stories } = useSuspenseQuery(storiesQuery(u));
   const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
+  const backgroundUrl = extras?.background_url;
+  const [wideBackgroundUrl, setWideBackgroundUrl] = useState<string | null>(null);
+  const measureBackground = useCallback((image: HTMLImageElement | null) => {
+    if (!image?.naturalHeight || !backgroundUrl) return;
+    setWideBackgroundUrl(image.naturalWidth > image.naturalHeight ? backgroundUrl : null);
+  }, [backgroundUrl]);
+
   const { data: members } = useQuery(membersQuery());
   const moderate = useServerFn(wc3Moderate);
   const moderateAction: ModerateCallback = (payload) => moderate({ data: payload });
@@ -129,9 +136,13 @@ function ProfilePage() {
             className="absolute inset-0 h-full w-full scale-110 object-cover object-center opacity-30 blur-2xl sm:opacity-100"
           />
           <img
+            ref={measureBackground}
+            onLoad={(event) => measureBackground(event.currentTarget)}
             src={extras.background_url}
             alt=""
-            className="absolute inset-0 h-full w-full object-contain object-top sm:object-scale-down sm:object-center"
+            className={`absolute inset-0 h-full w-full sm:object-scale-down sm:object-center ${
+              wideBackgroundUrl === backgroundUrl ? "object-cover object-center" : "object-contain object-top"
+            }`}
           />
           <div className="absolute inset-0 bg-background opacity-25 sm:opacity-[0.48]" />
         </div>
