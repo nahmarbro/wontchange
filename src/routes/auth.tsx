@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { resetPhonePassword } from "@/lib/wontchange-v64-phone.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { adminSignUp } from "@/lib/auth.functions";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -42,10 +41,23 @@ function Auth() {
     const cleanEmail = email.trim();
     if (mode === "up") {
       try {
-        await adminSignUp({ data: { email: cleanEmail, password, username: username.toLowerCase() } });
-        const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-        if (error) setMsg(error.message);
-        else navigate({ to: "/settings" });
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: { username: username.toLowerCase() },
+            emailRedirectTo: `${window.location.origin}/auth`,
+          },
+        });
+        if (error) {
+          setMsg(error.message);
+        } else if (data.session) {
+          navigate({ to: "/settings" });
+        } else {
+          setMsg("Account created. Check the inbox for " + cleanEmail + " and open the verification link before signing in.");
+          setMode("in");
+          setPassword("");
+        }
       } catch (err) {
         setMsg(err instanceof Error ? err.message : "Couldn't create account.");
       }
