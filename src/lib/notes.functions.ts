@@ -36,3 +36,12 @@ export const getOwnInboxNote = createServerFn({method:"GET"})
     if (result.error) throw new Error("Could not load your note.");
     return result.data as {body:string;audience:string;expires_at:string}|null;
   });
+
+export const deleteOwnInboxNote = createServerFn({method:"POST"})
+  .middleware([requireSupabaseAuth])
+  .handler(async ({context}) => {
+    const db = await admin();
+    const result = await db.from("wc_inbox_notes").delete().eq("user_id",context.userId);
+    if (result.error) throw new Error("Could not remove your note.");
+    return {ok:true};
+  });
