@@ -7,7 +7,7 @@ function PinMedia({ post }: { post: PinnedPost }) {
   const [index, setIndex] = useState(0);
   const url = post.urls[index];
   return <article className="min-w-0 border border-border bg-card">
-    {url && (post.mediaType === 'video' ? <video src={url} controls playsInline preload="none" className="aspect-[4/5] w-full object-contain" /> : <img src={url} alt={post.caption || 'Pinned photo'} className="aspect-[4/5] w-full object-contain" />)}
+    {url && (post.mediaType === 'video' ? <video src={url} controls playsInline preload="none" className="aspect-[4/5] w-full object-scale-down" /> : <img src={url} alt={post.caption || 'Pinned photo'} className="aspect-[4/5] w-full object-scale-down" />)}
     {post.urls.length > 1 && <div className="flex items-center justify-between px-2">
       <Button variant="ghost" aria-label="Previous pinned photo" disabled={index === 0} onClick={() => setIndex(i => i - 1)}>&lt;</Button>
       <span className="text-xs">{index + 1} / {post.urls.length}</span>
