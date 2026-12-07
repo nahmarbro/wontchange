@@ -4,6 +4,29 @@ import { fitWindows, recentWeekStarts, weekWindow, type FitWin } from "./fit";
 
 type Ranked = { post_id: string; author_id: string; average: number | string; total: number | string };
 
+/**
+ * Shares one answer between everyone who asks within `ttlMs`, and makes simultaneous callers wait for the same lookup.
+ * Each uncached call opens database connections, and the free plan only has a few dozen, so this keeps busy moments
+ * (many people opening the app at once) from using them all. Failures are not remembered.
+ */
+let epoch = 0;
+/** Forgets every shared answer (used by tests). */
+export const resetFitCaches = () => { epoch++; };
+
+export function memoFor<T>(ttlMs: number, load: () => Promise<T>): () => Promise<T> {
+  let hit: { at: number; epoch: number; value: Promise<T> } | null = null;
+  return () => {
+    if (hit && hit.epoch === epoch && Date.now() - hit.at < ttlMs) return hit.value;
+    const value = load();
+    const entry = { at: Date.now(), epoch, value };
+    hit = entry;
+    value.catch(() => {
+      if (hit === entry) hit = null;
+    });
+    return value;
+  };
+}
+
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient;
 }
@@ -18,7 +41,7 @@ async function ranking(db: SupabaseClient, window: { from: Date; to: Date }, lim
 }
 
 /** Public, like the feed: only published posts from active members are ever returned. */
-export const getFitOfWeek = createServerFn({ method: "GET" }).handler(async () => {
+const loadBoard = async () => {
   const db = await admin();
   const { POST_SELECT, toFeedPosts } = await import("./posts.server");
   const window = fitWindows().board;
@@ -42,7 +65,9 @@ export const getFitOfWeek = createServerFn({ method: "GET" }).handler(async () =
   const onBoard = new Set(board.map((b) => b.post.id));
   const recent = (await toFeedPosts(newest.data ?? [])).filter((p) => !onBoard.has(p.id)).slice(0, 12);
   return { board, recent };
-});
+};
+const boardOnce = memoFor(60_000, loadBoard);
+export const getFitOfWeek = createServerFn({ method: "GET" }).handler(() => boardOnce());
 
 const checkedWeeks = new Set<string>();
 
@@ -51,7 +76,7 @@ const checkedWeeks = new Set<string>();
  * week ends, and is never overwritten afterwards, so crowns are permanent even if ratings change later.
  * Failing to record or load must never break a page.
  */
-export const getFitWins = createServerFn({ method: "GET" }).handler(async (): Promise<FitWin[]> => {
+const loadWins = async (): Promise<FitWin[]> => {
   const db = await admin();
   const weeks = recentWeekStarts(new Date(), 8);
   const have = await db.from("wc65_fit_wins").select("week_start").in("week_start", weeks);
@@ -91,4 +116,6 @@ export const getFitWins = createServerFn({ method: "GET" }).handler(async (): Pr
       return [{ weekStart: r.week_start, userId: r.user_id, username, postId: r.post_id, average: Number(r.average), total: r.total, number }];
     })
     .reverse();
-});
+};
+const winsOnce = memoFor(5 * 60_000, loadWins);
+export const getFitWins = createServerFn({ method: "GET" }).handler(() => winsOnce());

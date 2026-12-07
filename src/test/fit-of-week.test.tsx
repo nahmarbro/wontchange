@@ -67,6 +67,7 @@ type Handler = () => Promise<unknown>;
 const weeks = recentWeekStarts(new Date(), 8);
 
 beforeEach(() => {
+  fit.resetFitCaches();
   state.ranking = [];
   state.rankByWeek = {};
   state.rpcError = null;
@@ -200,4 +201,25 @@ it("shows nothing for members who never won, or when wins cannot be loaded", asy
   const b = renderWith(<><FitCrown userId="w1" /><FitCrownRow userId="w1" /></>);
   await new Promise((r) => setTimeout(r, 30));
   expect(b.container.querySelector("svg")).toBeNull();
+});
+
+it("shares one lookup between simultaneous visitors and remembers nothing when it fails", async () => {
+  const load = vi.fn(async () => "answer");
+  const once = fit.memoFor(60_000, load);
+  await Promise.all(Array.from({ length: 50 }, () => once()));
+  expect(load).toHaveBeenCalledTimes(1);
+  const flaky = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue("ok");
+  const retry = fit.memoFor(60_000, flaky);
+  await expect(retry()).rejects.toThrow("down");
+  await expect(retry()).resolves.toBe("ok");
+  expect(flaky).toHaveBeenCalledTimes(2);
+});
+
+it("serves the board and wins from the shared answer instead of asking the database again", async () => {
+  state.ranking = [{ post_id: "p1", author_id: "a1", average: "9", total: "3" }];
+  state.posts = [{ id: "p1" }];
+  await (fit.getFitOfWeek as unknown as Handler)();
+  const calls = state.rpc.mock.calls.length;
+  await (fit.getFitOfWeek as unknown as Handler)();
+  expect(state.rpc.mock.calls.length).toBe(calls);
 });
