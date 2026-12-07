@@ -46,8 +46,7 @@ function table(name: string) {
       else rows.push({ ...payload });
       return { data: null, error: null };
     }
-    if (name === 'wc_chat_backgrounds') console.log('DEBUGSEL', JSON.stringify(filters), JSON.stringify(matches()));
-    return { data: matches(), error: null };
+    if (name === 'wc_chat_backgrounds')    return { data: matches().map((row) => ({ ...row })), error: null };
   };
   const builder: Record<string, unknown> = {
     select: () => builder,
@@ -67,8 +66,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: table,
     storage: {
       from: () => ({
-        remove: async (paths: string[]) => (console.log('DEBUGRM', JSON.stringify(paths)), state.removed.push(...paths), { error: null }),
-        createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.test/${path}` }, error: null }),
+        remove: async (paths: string[]) => (        createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.test/${path}` }, error: null }),
       }),
     },
   },
@@ -199,11 +197,8 @@ it("keeps each person's chat background private to them and to members of that c
 
 it("replaces a background by deleting the old file, and blocks suspended accounts", async () => {
   const other = `${MEMBER}/${"44444444-4444-4444-8444-444444444444"}.gif`;
-  console.log('DEBUGA', JSON.stringify(state.tables.wc_chat_backgrounds), JSON.stringify(state.removed));
   await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: pathFor(MEMBER) });
-  console.log('DEBUGB', JSON.stringify(state.tables.wc_chat_backgrounds), JSON.stringify(state.removed));
   await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: other });
-  console.log('DEBUG', JSON.stringify(state.removed), JSON.stringify(state.tables.wc_chat_backgrounds));
   expect(state.removed).toEqual([pathFor(MEMBER)]);
   expect(state.tables.wc_chat_backgrounds).toHaveLength(1);
   state.tables.profiles.find((p) => p.id === MEMBER)!.suspended = true;
