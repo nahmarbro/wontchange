@@ -49,10 +49,11 @@ vi.mock("@/lib/fit.functions", async () => {
 });
 
 import { fitWindows } from "@/lib/fit";
-import * as fit from "@/lib/fit.functions";
 import { FitCrown } from "@/components/FitCrown";
 
 type Handler = () => Promise<unknown>;
+// The crown test above replaces getFitWinner; the server tests need the real handlers.
+const fit = (await vi.importActual("@/lib/fit.functions")) as typeof import("@/lib/fit.functions");
 beforeEach(() => {
   state.ranking = [];
   state.rpcError = null;
