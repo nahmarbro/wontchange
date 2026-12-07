@@ -34,3 +34,32 @@ jobs:
         run: bun run test --passWithNoTests
       - name: Run isolated database checks
         run: bun run test:database
+  supabase-smoke:
+    if: github.ref_name == 'wontchange-next-features'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: bun install
+      - name: Start a disposable Supabase stack
+        run: |
+          mkdir -p "$RUNNER_TEMP/wc-supabase"
+          cd "$RUNNER_TEMP/wc-supabase"
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime > /dev/null
+          supabase status -o env > "$RUNNER_TEMP/wc-supabase.env"
+      - name: Verify real Auth and Storage with test accounts
+        run: |
+          set -a
+          source "$RUNNER_TEMP/wc-supabase.env"
+          set +a
+          node scripts/supabase-smoke.mjs
+      - name: Stop the disposable stack
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/wc-supabase"
+          supabase stop --no-backup
