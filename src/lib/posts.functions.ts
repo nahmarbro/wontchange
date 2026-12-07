@@ -286,11 +286,12 @@ export const createPost = createServerFn({ method: "POST" })
     }
 
     const text = [data.caption, data.musicTitle ? `[SONG TITLE] ${data.musicTitle}` : ""].filter(Boolean).join("\n");
-    let v = await moderate(text, media, { requireMediaReview: carousel });
+    // Photos fall back to the free Cloudflare reviewer when the main reviewer is unavailable; anything unclear still waits for a moderator.
+    let v = await moderate(text, media, { requireMediaReview: carousel, workersImageReview: true });
     if (carousel && v.allowed) {
       for (const path of data.extraMediaPaths) {
         const file = await fileAsDataUrl("media", path);
-        const review = await moderate("", await carouselReviewImages(file), { requireMediaReview: true });
+        const review = await moderate("", await carouselReviewImages(file), { requireMediaReview: true, workersImageReview: true });
         v = { ...combine(v, review), needsReview: review.needsReview };
         if (!v.allowed) break;
       }
