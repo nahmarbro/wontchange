@@ -48,8 +48,14 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
 
 function createSupabaseClient() {
   // Connection to our own Supabase backend (public values, safe in client code).
-  const SUPABASE_URL = "https://ozkmtafvxpzgdwrmhyrc.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_kSSeetG5JudZSTma4sbUCg_-bbZClFZ";
+  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
+  const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  if (SUPABASE_PUBLISHABLE_KEY && (SUPABASE_PUBLISHABLE_KEY.startsWith('sb_secret_'))) {
+    throw new Error('A secret key must never be used in the browser client.');
+  }
+  if (import.meta.env.VITE_WONTCHANGE_PREVIEW === 'true' && SUPABASE_URL?.includes('ozkmtafvxpzgdwrmhyrc')) {
+    throw new Error('Preview cannot connect to the production database.');
+  }
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     const missing = [
