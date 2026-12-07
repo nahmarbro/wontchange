@@ -1,4 +1,5 @@
--- NOT APPLIED by this branch. The owner applies it to the Supabase project behind the Cloudflare Worker
+-- APPLIED to production on 2026-12-07 (migration wc_chat_backgrounds_and_group_pictures) with the owner's approval. Kept here for review/reference.
+-- It targets the Supabase project behind the Cloudflare Worker
 -- (the repo's AGENTS.md Lovable rule does not apply: the owner does not use Lovable).
 -- Checked against the live schema (read-only): public.profiles(id), public.wc3_chats(id, creator_id, kind),
 -- public.wc3_members, the existing note-photos bucket and its note_photo_upload policy. Also run on a
