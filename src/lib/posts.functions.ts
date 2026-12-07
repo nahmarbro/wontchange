@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { extractHashtags } from "./hashtags";
 import { blockedMessage, combine } from "./moderation";
-import { parseMusicLink } from "./music-links";
+import { parseMusicLink, resolveShortMusicLink } from "./music-links";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const ownPath = z.string().max(300).nullable();
@@ -342,7 +342,8 @@ export const createPost = createServerFn({ method: "POST" })
     }
     // A SoundCloud or Spotify link is saved after the post exists; anything else is turned away, and a problem never loses the post.
     if (data.musicLink?.trim() && !data.musicPath && !data.trackId) {
-      const link = parseMusicLink(data.musicLink);
+      const parsedLink = parseMusicLink(data.musicLink);
+      const link = parsedLink ? await resolveShortMusicLink(parsedLink) : null;
       const linkDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
       const saved = link ? await linkDb.from("wc65_post_music_links").upsert({ post_id: postId, provider: link.provider, url: link.url }, { onConflict: "post_id" }) : { error: true };
       if (saved.error) songNote = " The song link couldn't be attached.";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { MUSIC_LINK_LABEL, parseMusicLink, type MusicLink } from "@/lib/music-links";
+import { MUSIC_LINK_LABEL, musicEmbed, parseMusicLink, type MusicLink } from "@/lib/music-links";
 
 /** Paste a SoundCloud or Spotify song link. Anything from another site is refused. */
 export function MusicLinkPicker({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled?: boolean }) {
@@ -33,14 +33,37 @@ export function MusicLinkPicker({ value, onChange, disabled }: { value: string; 
   );
 }
 
-/** A tap-through button that opens the song straight on SoundCloud or Spotify. */
+/** Plays the song inside the app with the official SoundCloud or Spotify player (loaded only after a tap), with a link to open it on the site. */
 export function MusicLinkChip({ link }: { link: MusicLink }) {
+  const [playing, setPlaying] = useState(false);
   const safe = parseMusicLink(link.url);
   if (!safe) return null;
+  const embed = musicEmbed(safe);
+  const name = MUSIC_LINK_LABEL[safe.provider];
   return (
-    <a href={safe.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] font-bold tracking-wider hover:bg-muted">
-      ♪ LISTEN ON {MUSIC_LINK_LABEL[safe.provider].toUpperCase()}
-      <ExternalLink className="size-3" aria-hidden />
-    </a>
+    <div className="mt-3 grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {embed && (
+          <button type="button" aria-expanded={playing} onClick={() => setPlaying(!playing)} className="inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1.5 text-[11px] font-bold tracking-wider text-primary-foreground">
+            {playing ? "■ CLOSE PLAYER" : `▶ PLAY ${name.toUpperCase()}`}
+          </button>
+        )}
+        <a href={safe.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] font-bold tracking-wider hover:bg-muted">
+          {embed ? `OPEN IN ${name.toUpperCase()}` : `♪ LISTEN ON ${name.toUpperCase()}`}
+          <ExternalLink className="size-3" aria-hidden />
+        </a>
+      </div>
+      {embed && playing && (
+        <iframe
+          title={`${name} player`}
+          src={embed.src}
+          height={embed.height}
+          loading="lazy"
+          allow="autoplay; encrypted-media; clipboard-write"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          className="w-full rounded border-0"
+        />
+      )}
+    </div>
   );
 }
