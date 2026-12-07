@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Settings } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -40,7 +41,8 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
 export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
-  const [panel, setPanel] = useState<"background" | "group" | "polls" | null>(null);
+  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<"background" | "group" | "polls">("background");
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
@@ -65,17 +67,40 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
     onSuccess: () => { setStatus("Background removed."); void refresh(); },
   });
   const busy = choose.isPending || reset.isPending;
-  const toggle = (next: "background" | "group" | "polls") => setPanel((current) => (current === next ? null : next));
   const pill = "rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2";
+  const segment = (id: "background" | "group" | "polls", label: string) => (
+    <button
+      key={id}
+      type="button"
+      aria-pressed={panel === id}
+      aria-controls={`conversation-${id}`}
+      onClick={() => setPanel(id)}
+      className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${panel === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
+    >
+      {label}
+    </button>
+  );
   return (
-    <section aria-label="Conversation tools" className="border-b border-border bg-background/85 px-2 py-1.5 backdrop-blur">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={pill} aria-expanded={panel === "background"} aria-controls="conversation-background" onClick={() => toggle("background")}>Background</button>
-        {kind === "group" && <button type="button" className={pill} aria-expanded={panel === "group"} aria-controls="conversation-group" onClick={() => toggle("group")}>Group</button>}
-        {kind === "group" && <button type="button" className={pill} aria-expanded={panel === "polls"} aria-controls="conversation-polls" onClick={() => toggle("polls")}>Polls</button>}
-      </div>
+    <section aria-label="Conversation tools" className="border-b border-border bg-background/85 px-3 py-2 backdrop-blur">
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2"
+        aria-expanded={open}
+        aria-controls="conversation-settings"
+        onClick={() => setOpen(!open)}
+      >
+        <Settings className="size-3.5" aria-hidden="true" />
+        Chat settings
+      </button>
+      {open && (
+        <div id="conversation-settings" className="mt-2 grid gap-3 rounded-xl border border-border bg-card/90 p-3">
+          <div className="flex gap-1 rounded-full bg-muted p-1" role="group" aria-label="Settings sections">
+            {segment("background", "Background")}
+            {kind === "group" && segment("group", "Group")}
+            {kind === "group" && segment("polls", "Polls")}
+          </div>
       {panel === "background" && (
-        <div id="conversation-background" className="mt-2 grid gap-2 pb-1 text-xs">
+        <div id="conversation-background" className="grid gap-2 text-xs">
           <p className="text-muted-foreground">Everyone in this chat sees this background. {canChange ? "" : "Only the group's creator and moderators can change it. "}JPG, PNG or GIF, under 2 MB (GIFs: up to 512 px and 16 frames). Pictures are safety-checked before they are used.</p>
           <div className="flex flex-wrap items-center gap-2">
             {canChange && <label className={`${pill} cursor-pointer ${busy ? "opacity-50" : ""}`}>
@@ -105,8 +130,10 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
           {background.error && <p role="alert">Could not load the background.</p>}
         </div>
       )}
-      {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}
-      {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
+          {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}
+          {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
+        </div>
+      )}
     </section>
   );
 }
@@ -153,7 +180,7 @@ function GroupPanel({ chatId, userId, pill }: { chatId: string; userId: string; 
   const data = access.data;
   const failure = choose.error ?? clear.error ?? moderator.error ?? permissions.error;
   return (
-    <div id="conversation-group" className="mt-2 grid gap-2 pb-1 text-xs">
+    <div id="conversation-group" className="grid gap-2 text-xs">
       {access.isPending && <p>Loading group settings…</p>}
       {access.error && <p role="alert">Could not load group settings.</p>}
       {data && (
@@ -329,7 +356,7 @@ export function PollsPanel({ chatId, userId, pill }: { chatId: string; userId: s
   const busy = create.isPending || vote.isPending || close.isPending;
   const failure = create.error ?? vote.error ?? close.error;
   return (
-    <div id="conversation-polls" className="mt-2 grid gap-2 pb-1 text-xs">
+    <div id="conversation-polls" className="grid gap-2 text-xs">
       {!adding && <button type="button" className={`${pill} justify-self-start`} onClick={() => setAdding(true)}>New poll</button>}
       {adding && (
         <form className="grid gap-2 rounded-lg border border-border p-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
