@@ -24,6 +24,7 @@ vi.mock("@/lib/group-pictures.functions", () => ({
   setGroupModerator: mocks.setGroupModerator,
   setGroupPermissions: mocks.setGroupPermissions,
 }));
+vi.mock("@/lib/group-polls.functions", () => ({ createPoll: vi.fn() }));
 vi.mock("@/lib/chat-backgrounds.functions", () => ({
   getChatBackground: mocks.getChatBackground,
   setChatBackground: mocks.setChatBackground,

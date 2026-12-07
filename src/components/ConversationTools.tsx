@@ -8,6 +8,7 @@ import {
   checkBackgroundFile,
 } from "@/lib/chat-backgrounds";
 import { clearChatBackground, getChatBackground, setChatBackground } from "@/lib/chat-backgrounds.functions";
+import { createPoll } from "@/lib/group-polls.functions";
 import { GROUP_PICTURE_BUCKET } from "@/lib/group-pictures";
 import {
   clearGroupPicture,
@@ -39,7 +40,7 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
 export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
-  const [panel, setPanel] = useState<"background" | "group" | null>(null);
+  const [panel, setPanel] = useState<"background" | "group" | "polls" | null>(null);
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
@@ -64,13 +65,14 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
     onSuccess: () => { setStatus("Background removed."); void refresh(); },
   });
   const busy = choose.isPending || reset.isPending;
-  const toggle = (next: "background" | "group") => setPanel((current) => (current === next ? null : next));
+  const toggle = (next: "background" | "group" | "polls") => setPanel((current) => (current === next ? null : next));
   const pill = "rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2";
   return (
     <section aria-label="Conversation tools" className="border-b border-border bg-background/85 px-2 py-1.5 backdrop-blur">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={pill} aria-expanded={panel === "background"} aria-controls="conversation-background" onClick={() => toggle("background")}>Background</button>
         {kind === "group" && <button type="button" className={pill} aria-expanded={panel === "group"} aria-controls="conversation-group" onClick={() => toggle("group")}>Group</button>}
+        {kind === "group" && <button type="button" className={pill} aria-expanded={panel === "polls"} aria-controls="conversation-polls" onClick={() => toggle("polls")}>Polls</button>}
       </div>
       {panel === "background" && (
         <div id="conversation-background" className="mt-2 grid gap-2 pb-1 text-xs">
@@ -104,6 +106,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
         </div>
       )}
       {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}
+      {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
     </section>
   );
 }
@@ -269,6 +272,109 @@ function AddPeople({ chatId, pill }: { chatId: string; pill: string }) {
       </ul>
       {message && <p role="status">{message}</p>}
       {(search.error || invite.error) && <p role="alert">{(search.error ?? invite.error)?.message}</p>}
+    </div>
+  );
+}
+
+type PollRow = { id: string; creator_id: string | null; question: string; multi: boolean; closed_at: string | null };
+type OptionRow = { id: string; poll_id: string; label: string; position: number };
+type VoteRow = { option_id: string; user_id: string };
+
+/** Group polls: everything is read through member-only policies and changed through checked database functions. */
+export function PollsPanel({ chatId, userId, pill }: { chatId: string; userId: string; pill: string }) {
+  const qc = useQueryClient();
+  const key = ["group-polls", chatId];
+  const [adding, setAdding] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [options, setOptions] = useState(["", ""]);
+  const [multi, setMulti] = useState(false);
+  const polls = useQuery({
+    queryKey: key,
+    retry: false,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const p = await supabase.from("wc65_polls").select("id,creator_id,question,multi,closed_at").eq("chat_id", chatId).order("created_at", { ascending: false }).limit(20);
+      if (p.error) throw new Error("Could not load polls.");
+      const rows = (p.data ?? []) as PollRow[];
+      if (!rows.length) return { rows, opts: [] as OptionRow[], votes: [] as VoteRow[] };
+      const ids = rows.map((r) => r.id);
+      const [o, v] = await Promise.all([
+        supabase.from("wc65_poll_options").select("id,poll_id,label,position").in("poll_id", ids).order("position"),
+        supabase.from("wc65_poll_votes").select("option_id,user_id").in("poll_id", ids),
+      ]);
+      if (o.error || v.error) throw new Error("Could not load polls.");
+      return { rows, opts: (o.data ?? []) as OptionRow[], votes: (v.data ?? []) as VoteRow[] };
+    },
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const create = useMutation({
+    mutationFn: () => createPoll({ data: { chatId, question, options: options.map((x) => x.trim()).filter(Boolean), multi } }),
+    onSuccess: () => { setAdding(false); setQuestion(""); setOptions(["", ""]); setMulti(false); void refresh(); },
+  });
+  const vote = useMutation({
+    mutationFn: async (v: { option: string; on: boolean }) => {
+      const r = await supabase.rpc("wc65_vote", { p_option: v.option, p_on: v.on });
+      if (r.error) throw new Error(r.error.message);
+    },
+    onSuccess: () => void refresh(),
+  });
+  const close = useMutation({
+    mutationFn: async (poll: string) => {
+      const r = await supabase.rpc("wc65_close_poll", { p_poll: poll });
+      if (r.error) throw new Error(r.error.message);
+    },
+    onSuccess: () => void refresh(),
+  });
+  const filled = options.map((x) => x.trim()).filter(Boolean).length;
+  const busy = create.isPending || vote.isPending || close.isPending;
+  const failure = create.error ?? vote.error ?? close.error;
+  return (
+    <div id="conversation-polls" className="mt-2 grid gap-2 pb-1 text-xs">
+      {!adding && <button type="button" className={`${pill} justify-self-start`} onClick={() => setAdding(true)}>New poll</button>}
+      {adding && (
+        <form className="grid gap-2 rounded-lg border border-border p-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+          <input aria-label="Poll question" className="rounded border border-border bg-background px-2 py-1" maxLength={120} placeholder="Ask the group…" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          {options.map((value, i) => (
+            <input key={i} aria-label={`Option ${i + 1}`} className="rounded border border-border bg-background px-2 py-1" maxLength={60} placeholder={`Option ${i + 1}`} value={value} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} />
+          ))}
+          <div className="flex flex-wrap items-center gap-2">
+            {options.length < 6 && <button type="button" className={pill} onClick={() => setOptions([...options, ""])}>Add option</button>}
+            <label className="flex items-center gap-1"><input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> Allow several answers</label>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className={pill} disabled={busy || !question.trim() || filled < 2}>{create.isPending ? "Checking…" : "Post poll"}</button>
+            <button type="button" className={pill} disabled={busy} onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {polls.error && <p role="alert">Could not load polls.</p>}
+      {polls.data && polls.data.rows.length === 0 && !adding && <p className="text-muted-foreground">No polls yet.</p>}
+      {polls.data?.rows.map((poll) => {
+        const opts = polls.data.opts.filter((o) => o.poll_id === poll.id);
+        const total = new Set(polls.data.votes.filter((v) => opts.some((o) => o.id === v.option_id)).map((v) => v.user_id)).size;
+        const closed = Boolean(poll.closed_at);
+        return (
+          <article key={poll.id} aria-label={`Poll: ${poll.question}`} className="grid gap-1 rounded-lg border border-border p-2">
+            <p className="font-semibold">{poll.question} {closed && <span className="font-normal text-muted-foreground">(closed)</span>}</p>
+            {opts.map((o) => {
+              const count = polls.data.votes.filter((v) => v.option_id === o.id).length;
+              const mine = polls.data.votes.some((v) => v.option_id === o.id && v.user_id === userId);
+              const pct = total ? Math.round((count / total) * 100) : 0;
+              return (
+                <button key={o.id} type="button" aria-pressed={mine} disabled={busy || closed} onClick={() => vote.mutate({ option: o.id, on: !mine })} className="relative overflow-hidden rounded border border-border px-2 py-1 text-left disabled:opacity-70">
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${pct}%` }} />
+                  <span className="relative flex justify-between gap-2"><span>{mine ? "✓ " : ""}{o.label}</span><span>{count} · {pct}%</span></span>
+                </button>
+              );
+            })}
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>{total} {total === 1 ? "voter" : "voters"}{poll.multi ? " · several answers allowed" : ""}</span>
+              {!closed && <button type="button" className="underline" disabled={busy} onClick={() => close.mutate(poll.id)}>Close poll</button>}
+            </div>
+          </article>
+        );
+      })}
+      {failure && <p role="alert">{failure.message}</p>}
     </div>
   );
 }
