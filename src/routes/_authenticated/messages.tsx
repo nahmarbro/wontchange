@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { InboxNotes } from "@/components/InboxNotes";
+import { ConversationBackground, ConversationTools } from "@/components/ConversationTools";
 import { MessagesPanel } from "@/components/wontchange-v6-social";
+import { getGroupPictures } from "@/lib/group-pictures.functions";
 export const Route = createFileRoute("/_authenticated/messages")({
   validateSearch: z.object({
     chat: z.string().uuid().optional(),
@@ -31,15 +34,26 @@ export const Route = createFileRoute("/_authenticated/messages")({
 function Messages() {
   const { userId } = Route.useRouteContext();
   const { chat, view } = Route.useSearch();
+  const [groupIds, setGroupIds] = useState<string[]>([]);
+  const pictures = useQuery({
+    queryKey: ["group-pictures", groupIds.join(",")],
+    queryFn: () => getGroupPictures({ data: { chatIds: groupIds } }),
+    enabled: groupIds.length > 0,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
   return (
     <main className="mx-auto max-w-5xl px-2 py-5 sm:px-6">
-      {!chat && !view && <InboxNotes userId={userId} />}
       <MessagesPanel
         key={chat ?? view ?? "inbox"}
         client={supabase}
         currentUserId={userId}
         Button={Button}
         embedded
+        threadBackground={(chatId) => <ConversationBackground chatId={chatId} />}
+        threadTools={(chatId, kind) => <ConversationTools chatId={chatId} userId={userId} kind={kind} />}
+        groupAvatars={pictures.data?.pictures ?? {}}
+        onGroupIds={(ids) => setGroupIds((current) => (current.join(",") === ids.join(",") ? current : ids))}
         initialInvites={view === "invites"}
         {...(chat ? { initialChatId: chat } : {})}
       />
