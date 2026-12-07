@@ -184,7 +184,7 @@ export function SiteHeader() {
           </div>
         </div>
       </div>
-      <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border px-4 py-3">
+      <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-border px-4 py-3">
         <Link to="/" className={navClass} activeProps={active} activeOptions={{ exact: true }}>
           FEED
         </Link>
@@ -207,9 +207,9 @@ export function SiteHeader() {
           </Link>
         )}
         {user ? (
-          <Button variant="ghost" onClick={signOut} className={navClass}>
+          <button type="button" onClick={signOut} className={navClass}>
             SIGN OUT
-          </Button>
+          </button>
         ) : (
           <Link to="/auth" className={navClass} activeProps={active}>
             SIGN IN
