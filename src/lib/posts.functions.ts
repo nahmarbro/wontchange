@@ -57,7 +57,7 @@ const ANNOUNCEMENT_LIFETIME_MS = 3 * 60 * 60 * 1000;
 
 export const publishAppAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ text: z.string().trim().min(1).max(1000) }).parse(data))
+  .inputValidator((data) => z.object({ text: z.string().trim().min(1).max(10000) }).parse(data))
   .handler(async ({ data, context }) => {
     const db = await admin();
     const ownerDb = context.supabase as unknown as import("@supabase/supabase-js").SupabaseClient;
