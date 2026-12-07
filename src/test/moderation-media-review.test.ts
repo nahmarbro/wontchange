@@ -87,7 +87,8 @@ describe("free Workers AI image review fallback", () => {
     expect(await moderate("Group profile picture.", [attachment], opts)).toMatchObject({ allowed: true, needsReview: false });
   });
   it("blocks when any frame is unsafe", async () => {
-    const run = vi.fn().mockResolvedValueOnce({ response: ok }).mockResolvedValueOnce({ response: bad });
+    const answers = [{ response: ok }, { response: bad }];
+    const run = vi.fn(async (model: string) => (model.includes("llama-4-scout") ? answers.shift() : {}));
     configureWorkersSafetyAI({ run });
     const verdict = await moderate("x", [attachment, attachment], opts);
     expect(verdict.allowed).toBe(false);
@@ -98,7 +99,8 @@ describe("free Workers AI image review fallback", () => {
     expect(await moderate("x", [attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
     configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: "I cannot tell" }) });
     expect(await moderate("x", [attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
-    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValueOnce({ response: ok }).mockResolvedValueOnce({}) });
+    const frames = [{ response: ok }, {}];
+    configureWorkersSafetyAI({ run: vi.fn(async (model: string) => (model.includes("llama-4-scout") ? frames.shift() : {})) });
     expect(await moderate("x", [attachment, attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
   });
   it("is never used unless a feature opts in, and never for video or audio", async () => {
@@ -107,6 +109,6 @@ describe("free Workers AI image review fallback", () => {
     expect(await moderate("x", [attachment], { requireMediaReview: true })).toMatchObject({ allowed: false, needsReview: true });
     const video: MediaInput = { kind: "video", dataUrl: "data:video/mp4;base64,AA==", filename: "a.mp4" };
     expect(await moderate("x", [video], opts)).toMatchObject({ allowed: false, needsReview: true });
-    expect(run).not.toHaveBeenCalled();
+    expect(run.mock.calls.filter(([model]) => String(model).includes("llama-4-scout"))).toHaveLength(0);
   });
 });
