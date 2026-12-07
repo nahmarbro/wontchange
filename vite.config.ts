@@ -20,6 +20,8 @@ export default defineConfig({
         // server-side Supabase integration reads.
         compatibility_flags: ["nodejs_compat", "nodejs_compat_populate_process_env"],
         previews: {},
+        // Workers AI (free daily allowance) reviews chat background and group pictures.
+        ai: { binding: "AI" },
       },
     },
   },
