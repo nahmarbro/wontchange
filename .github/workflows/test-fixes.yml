@@ -6,6 +6,7 @@ on:
       - Test-fixes
       - wontchange-full-upgrade
       - wontchange-next-features
+      - inbox-polish
   workflow_dispatch:
 
 permissions:

@@ -68,6 +68,34 @@ const CSS = `
 /* v7 layout fixes: shadcn Button forces h-9 (36px), which made 54px inbox rows overlap. */
 .wc6 .wc6-inbox{display:flex;flex-direction:column;gap:8px}.wc6 .wc6-inbox>*{flex-shrink:0}.wc6 .wc6-inbox .wc6-action{align-self:flex-start;height:auto;min-height:40px}.wc6 .wc6-tabs button{height:auto}.wc6 .wc6-inbox-item{height:auto;min-height:76px;padding:12px 0;white-space:normal;justify-content:flex-start}.wc6 .wc6-inbox-item .wc6-grow{display:flex;flex-direction:column;gap:4px;text-align:left}.wc6 .wc6-inbox-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc6 .wc6-preview{margin-top:0}
 .wc6 .wc6-messages{gap:18px;padding:18px 16px}.wc6 .wc6-bubble{display:flex;flex-direction:column;gap:6px;max-width:80%}.wc6 .wc6-bubble.mine{align-items:flex-end}.wc6 .wc6-bubble.grouped{margin-top:0}.wc6 .wc6-bubble .wc6-row{gap:8px}.wc6 .wc6-bubble .wc6-avatar{width:24px;height:24px;font-size:11px}.wc6 .wc6-bubble-body{padding:10px 14px;line-height:1.45}.wc6 .wc6-bubble time{padding-inline:6px}
+/* Inbox refresh: preserve all existing chat actions and media behavior. */
+.wc6.wc6-chat{border-radius:20px}
+.wc6.wc6-chat.wc61-embedded{border:0;border-radius:0;background:transparent}
+.wc6.wc6-chat .wc6-inbox{padding:12px 16px;gap:8px}
+.wc6.wc6-chat .wc6-inbox>input{background:var(--wc6-card);border:0;border-radius:999px;padding:13px 17px;font-size:15px}
+.wc6.wc6-chat .wc6-inbox> .wc6-row h2{font-size:20px;font-weight:700;letter-spacing:-.025em}
+.wc6.wc6-chat .wc6-tabs{gap:8px;margin:6px 0;border:0}
+.wc6.wc6-chat .wc6-tabs button{flex:1;border:0;box-shadow:none;background:transparent;color:var(--wc6-muted);border-radius:999px;padding:9px 10px;font-size:13px}
+.wc6.wc6-chat .wc6-tabs button[aria-selected=true]{background:var(--wc6-card);color:var(--wc6-fg);border:0}
+.wc6.wc6-chat .wc6-inbox>.wc6-action{border-radius:999px;min-height:32px;font-size:12px}
+.wc6.wc6-chat .wc6-inbox-item{background:transparent;border:0;box-shadow:none;border-radius:16px;min-height:72px;padding:8px 4px;gap:13px;color:var(--wc6-fg)}
+.wc6.wc6-chat .wc6-inbox-item:hover,.wc6.wc6-chat .wc6-inbox-item:focus-visible{background:var(--wc6-card)}
+.wc6.wc6-chat .wc6-inbox-item .wc6-avatar{width:58px;height:58px}
+.wc6.wc6-chat .wc6-inbox-item strong{font-size:15px;font-weight:600}
+.wc6.wc6-chat .wc6-inbox-item .wc6-preview{font-size:13px;font-weight:400}
+.wc6.wc6-chat .wc6-inbox-item[data-unread=true] strong,.wc6.wc6-chat .wc6-inbox-item[data-unread=true] .wc6-preview{color:var(--wc6-fg);font-weight:700}
+.wc6.wc6-chat .wc6-inbox-item[aria-current=true]{background:var(--wc6-card)}
+.wc6.wc6-chat .wc6-chat-head{padding:12px 14px;gap:10px}
+.wc6.wc6-chat .wc6-chat-head .wc6-icon{background:transparent;color:var(--wc6-fg);border:0;box-shadow:none;border-radius:50%}
+.wc6.wc6-chat .wc6-messages{gap:12px;padding:14px}
+.wc6.wc6-chat .wc6-bubble-body{border-radius:20px 20px 20px 6px;padding:10px 14px}
+.wc6.wc6-chat .mine .wc6-bubble-body{border-radius:20px 20px 6px 20px}
+.wc6.wc6-chat .wc6-bubble.grouped{margin-top:-5px}
+.wc6.wc6-chat .wc6-bubble.grouped .wc6-bubble-body{border-radius:20px}
+.wc6.wc6-chat .wc6-composer{gap:5px;padding:10px 8px max(10px,env(safe-area-inset-bottom))}
+.wc6.wc6-chat .wc6-composer .wc6-icon{width:30px;height:36px;border:0;box-shadow:none;border-radius:50%;background:transparent;color:var(--wc6-fg)}
+.wc6.wc6-chat .wc6-composer input[aria-label=Message]{background:var(--wc6-card);border:0}
+@media(max-width:640px){.wc6.wc6-chat{border-radius:0}.wc6.wc6-chat.wc61-embedded[data-thread=false]{height:auto;max-height:none;min-height:0}.wc6.wc6-chat .wc6-inbox{padding:8px 6px}.wc6.wc6-chat.wc61-embedded[data-thread=false] .wc6-inbox{overflow:visible}}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
@@ -1226,6 +1254,8 @@ export function MessagesPanel(
           return (
             <Button
               className="wc6-inbox-item"
+              data-unread={c.unread > 0}
+              aria-current={active === c.id ? true : undefined}
               key={c.id}
               onClick={() => {
                 setCreating(null);
