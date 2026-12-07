@@ -50,6 +50,7 @@ const open = async (f: ReturnType<typeof fake>) => {
 };
 
 describe("message reactions and replies", () => {
+  Element.prototype.scrollIntoView = vi.fn();
   it("shows existing reactions with counts and marks the viewer's own", async () => {
     await open(fake({ reactions: [
       { message_id: "m1", user_id: ME, emoji: "❤️" },
