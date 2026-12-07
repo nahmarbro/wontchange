@@ -1,12 +1,15 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+/** Feeds stay fresh for a minute: going back and forth between pages is instant and the signed media links stay the same, so browsers reuse the images they already have. Posting and deleting invalidate them. */
+export const FEED_STALE_MS = 60_000;
 import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getProfileExtras, getStories, getTrendingTags } from "./posts.functions";
 
 export const feedQuery = (opts: { tag?: string; username?: string } = {}) =>
-  queryOptions({ queryKey: ["feed", opts.tag ?? "", opts.username ?? ""], queryFn: () => getFeed({ data: opts }) });
+  queryOptions({ queryKey: ["feed", opts.tag ?? "", opts.username ?? ""], staleTime: FEED_STALE_MS, queryFn: () => getFeed({ data: opts }) });
 /** Explore: pages through every published post (optionally one hashtag), newest first. */
 export const exploreFeedQuery = (tag = "") =>
   infiniteQueryOptions({
     queryKey: ["feed", "explore", tag],
+    staleTime: FEED_STALE_MS,
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
     queryFn: ({ pageParam }) => getFeed({ data: { ...(tag ? { tag } : {}), ...(pageParam ? { before: pageParam } : {}) } }),
     getNextPageParam: (page) => {
@@ -17,6 +20,7 @@ export const exploreFeedQuery = (tag = "") =>
 export const pagedFeedQuery = () =>
   infiniteQueryOptions({
     queryKey: ["feed", "paginated"],
+    staleTime: FEED_STALE_MS,
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
     queryFn: ({ pageParam }) => getFeed({ data: pageParam ? { before: pageParam } : {} }),
     getNextPageParam: (page) => {

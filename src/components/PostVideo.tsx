@@ -18,6 +18,24 @@ export function PostVideo({
   const userPaused = useRef(false);
   const scrollingPause = useRef(false);
   const [muted, setMuted] = useState(false);
+  // A feed can hold dozens of videos; only the ones near the screen get to download anything.
+  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (near || !video || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [near]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -58,7 +76,7 @@ export function PostVideo({
         src={url.includes("#") ? url : url + "#t=0.001"}
         controls
         playsInline
-        preload="metadata"
+        preload={near ? "metadata" : "none"}
         className={`${natural ? "h-auto max-h-[75dvh] object-contain" : "aspect-[4/5] object-scale-down"} w-full bg-background`}
         onPlay={(event) => {
           userPaused.current = false;

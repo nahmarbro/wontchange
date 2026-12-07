@@ -99,6 +99,7 @@ export function PostMedia({
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
+        decoding="async"
         className={`${natural ? "h-auto max-h-[75dvh] object-contain" : "aspect-[4/5] object-scale-down"} w-full ${transparentPhoto || /\.(?:png|apng|webp|gif)(?:[?#]|$)/i.test(current) ? "bg-transparent" : "bg-background"}`}
       />
       {total > 1 && (
