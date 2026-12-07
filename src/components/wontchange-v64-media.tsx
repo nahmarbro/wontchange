@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { fileExtension } from "@/lib/upload-media";
 import type { Client } from "./wontchange-all-in-one";
 
@@ -82,23 +82,74 @@ export async function sendChatMedia(db: Client, chatId: string, userId: string, 
 export function ChatMedia({ client, path, kind }: { client: Client; path: string; kind: string }) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
+  const video = useRef<HTMLVideoElement>(null);
+  const pendingUrl = useRef<string | null>(null);
+  const resumeTime = useRef<number | null>(null);
+
+  function applyPendingUrl() {
+    if (!pendingUrl.current) return;
+    resumeTime.current = video.current?.currentTime ?? null;
+    setUrl(pendingUrl.current);
+    pendingUrl.current = null;
+  }
+
   useEffect(() => {
     let alive = true;
+    let loading = false;
+    pendingUrl.current = null;
+    resumeTime.current = null;
     setUrl("");
     setError("");
     const load = async () => {
+      if (loading) return;
+      loading = true;
       try {
         const result = await client.storage.from("media").createSignedUrl(path, 60);
         if (result.error || !result.data?.signedUrl) throw new Error("This attachment is unavailable.");
-        if (alive) { setUrl(result.data.signedUrl); setError(""); }
-      } catch { if (alive) { setUrl(""); setError("This attachment is unavailable."); } }
+        if (!alive) return;
+        setError("");
+        pendingUrl.current = result.data.signedUrl;
+        if (!video.current || video.current.paused) applyPendingUrl();
+      } catch {
+        if (alive) {
+          pendingUrl.current = null;
+          resumeTime.current = null;
+          setUrl("");
+          setError("This attachment is unavailable.");
+        }
+      } finally {
+        loading = false;
+      }
     };
     void load();
     const timer = setInterval(() => void load(), 45000);
     return () => { alive = false; clearInterval(timer); };
   }, [client, path]);
+
   return <div className="wc64-media">
-    {url && (kind === "image" ? <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open full photo"><img src={url} alt="Shared photo" /></a> : <video src={url} controls playsInline preload="metadata" aria-label="Shared video" />)}
+    {url && (kind === "image" ? (
+      <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open full photo"><img src={url} alt="Shared photo" /></a>
+    ) : (
+      <video
+        ref={video}
+        src={url}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label="Shared video"
+        onPause={applyPendingUrl}
+        onEnded={applyPendingUrl}
+        onError={applyPendingUrl}
+        onLoadedMetadata={(event) => {
+          const time = resumeTime.current;
+          resumeTime.current = null;
+          if (time !== null) {
+            const element = event.currentTarget;
+            element.currentTime = Math.min(time, element.duration || time);
+          }
+        }}
+      />
+    ))}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

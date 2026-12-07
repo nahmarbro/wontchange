@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { extractHashtags } from "./hashtags";
-import { blockedMessage } from "./moderation";
+import { blockedMessage, combine } from "./moderation";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const ownPath = z.string().max(300).nullable();
@@ -193,10 +193,39 @@ const createInput = z.object({
   kind: z.enum(["post", "story"]),
   caption: z.string().max(2200),
   mediaPath: ownPath,
+  extraMediaPaths: z.array(z.string().min(1).max(300)).max(9).default([]),
   mediaType: z.enum(["image", "video"]).nullable(),
   musicPath: ownPath,
   musicTitle: z.string().max(100),
 });
+
+export const CAROUSEL_PHOTO_LIMIT = 8 * 1024 * 1024;
+
+async function carouselReviewImages(file: { dataUrl: string; size: number; type: string }) {
+  if (!file.size || file.size > CAROUSEL_PHOTO_LIMIT) throw new Error("Each carousel photo must be 8 MB or smaller.");
+  const bytes = Uint8Array.from(atob(file.dataUrl.slice(file.dataUrl.indexOf(",") + 1)), (byte) => byte.charCodeAt(0));
+  if (file.type === "image/gif") {
+    const { gifReviewFrames } = await import("./notes-gif.server");
+    return gifReviewFrames(bytes).map((frame) => {
+      let binary = "";
+      for (let i = 0; i < frame.length; i += 8192) {
+        binary += String.fromCharCode(...frame.subarray(i, i + 8192));
+      }
+      return { kind: "image" as const, url: `data:image/png;base64,${btoa(binary)}` };
+    });
+  }
+  const { isStaticNotePhoto } = await import("./notes-photo");
+  const isStillWebP = file.type === "image/webp" &&
+    String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" &&
+    String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP" &&
+    (String.fromCharCode(...bytes.subarray(12, 16)) === "VP8 " ||
+      String.fromCharCode(...bytes.subarray(12, 16)) === "VP8L" ||
+      (String.fromCharCode(...bytes.subarray(12, 16)) === "VP8X" && bytes.length > 20 && !(bytes[20] & 2)));
+  if (!isStillWebP && !isStaticNotePhoto(bytes, file.type, CAROUSEL_PHOTO_LIMIT)) {
+    throw new Error("Use still JPG, PNG, WebP or a supported short GIF in a carousel.");
+  }
+  return [{ kind: "image" as const, url: file.dataUrl }];
+}
 
 export const createPost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -209,7 +238,12 @@ export const createPost = createServerFn({ method: "POST" })
 
     const { data: me } = await db.from("profiles").select("suspended").eq("id", userId).single();
     if (me?.suspended) return { ok: false as const, message: "Your account is paused while our safety team reviews it." };
-    for (const p of [data.mediaPath, data.musicPath]) if (p && !p.startsWith(`${userId}/`)) throw new Error("Invalid file.");
+    const carousel = data.extraMediaPaths.length > 0;
+    const paths = [data.mediaPath, data.musicPath, ...data.extraMediaPaths].filter((path): path is string => !!path);
+    if (paths.some((path) => !path.startsWith(`${userId}/`) || path.split("/").some((part) => part === "." || part === ".."))) throw new Error("Invalid file.");
+    if (carousel && (!data.mediaPath || data.mediaType !== "image" || new Set(paths).size !== paths.length)) {
+      return { ok: false as const, message: "A photo carousel needs distinct photos." };
+    }
     if (!data.caption.trim() && !data.mediaPath) return { ok: false as const, message: "Add a photo, video or some words." };
     if (data.kind === "story" && !data.mediaPath) return { ok: false as const, message: "Stories need a photo or video." };
 
@@ -223,7 +257,8 @@ export const createPost = createServerFn({ method: "POST" })
         return { ok: false as const, message: "Photos and videos must be 50 MB or smaller." };
       }
       if (data.mediaType === "image") {
-        media.push({ kind: "image", url: file.dataUrl });
+        if (carousel) media.push(...await carouselReviewImages(file));
+        else media.push({ kind: "image", url: file.dataUrl });
       } else {
         media.push({
           kind: "video",
@@ -246,33 +281,48 @@ export const createPost = createServerFn({ method: "POST" })
     }
 
     const text = [data.caption, data.musicTitle ? `[SONG TITLE] ${data.musicTitle}` : ""].filter(Boolean).join("\n");
-    const v = await moderate(text, media);
+    let v = await moderate(text, media, { requireMediaReview: carousel });
+    if (carousel && v.allowed) {
+      for (const path of data.extraMediaPaths) {
+        const file = await fileAsDataUrl("media", path);
+        const review = await moderate("", await carouselReviewImages(file), { requireMediaReview: true });
+        v = { ...combine(v, review), needsReview: review.needsReview };
+        if (!v.allowed) break;
+      }
+    }
+    if (carousel && v.needsReview) {
+      return { ok: false as const, message: "Could not review all carousel photos. Try again later." };
+    }
     const status = v.allowed ? "published" : v.needsReview ? "pending" : "removed";
-
-    const { data: row, error } = await db
-      .from("posts")
-      .insert({
-        user_id: userId,
-        kind: data.kind,
-        caption: data.caption,
-        media_path: data.mediaPath,
-        media_type: data.mediaType,
-        music_path: data.musicPath,
-        music_title: data.musicTitle,
-        hashtags: extractHashtags(data.caption),
-        status,
-        moderation_note: v.reason,
-        ...(data.kind === "story" ? { expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString() } : {}),
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error("Couldn't save your post.");
+    const row = {
+      user_id: userId,
+      kind: data.kind,
+      caption: data.caption,
+      media_path: data.mediaPath,
+      media_type: data.mediaType,
+      music_path: data.musicPath,
+      music_title: data.musicTitle,
+      hashtags: extractHashtags(data.caption),
+      status,
+      moderation_note: v.reason,
+      expires_at: data.kind === "story" ? new Date(Date.now() + 24 * 3600 * 1000).toISOString() : null,
+    };
+    let postId: string;
+    if (carousel) {
+      const carouselDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+      const { data: id, error } = await carouselDb.rpc("wc_publish_carousel", { p_post: row, p_photos: data.extraMediaPaths });
+      if (error || typeof id !== "string") throw new Error("Couldn't save your photo carousel.");
+      postId = id;
+    } else {
+      const { data: saved, error } = await db.from("posts").insert(row).select("id").single();
+      if (error) throw new Error("Couldn't save your post.");
+      postId = saved.id;
+    }
 
     if (status === "removed") {
-      await recordFlag(userId, data.kind, v, text, row.id);
+      await recordFlag(userId, data.kind, v, text, postId);
       // Never keep files that failed the safety check where they could be shared.
       if (v.severity !== "critical") {
-        const paths = [data.mediaPath, data.musicPath].filter((p): p is string => !!p);
         if (paths.length) await db.storage.from("media").remove(paths);
       }
       return { ok: false as const, message: blockedMessage(v) };
@@ -364,7 +414,7 @@ export const saveProfile = createServerFn({ method: "POST" })
       await recordFlag(userId, "profile", v, text);
       return { ok: false as const, message: blockedMessage(v) };
     }
-    if (!v.allowed && v.needsReview && !data.musicPath) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
+    if (!v.allowed && v.needsReview && (!data.musicPath || data.avatarPath || data.backgroundPath)) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
 
     const { error } = await db
       .from("profiles")

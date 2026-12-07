@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
@@ -24,6 +24,8 @@ function Auth() {
   const navigate = useNavigate();
   const resetPhone = useServerFn(resetPhonePassword);
   const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => { setInteractive(true); }, []);
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,7 +95,7 @@ function Auth() {
     }
   };
   return (
-    <main className="mx-auto max-w-sm px-5 py-16">
+    <main data-auth-ready={interactive ? "true" : "false"} className="mx-auto max-w-sm px-5 py-16">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">{mode === "in" ? "SIGN IN." : "JOIN."}</h1>
       <form className="mt-8 space-y-3" onSubmit={submit}>
         {mode === "up" && (
@@ -101,7 +103,7 @@ function Auth() {
         )}
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="EMAIL" aria-label="Email" className={field} />
         <input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" className={field} />
-        <button disabled={busy} className="w-full rounded-full bg-primary py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
+        <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
           {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
         </button>
       </form>
@@ -141,7 +143,7 @@ function Auth() {
       )}
       <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">By joining you agree to be kind and follow our <Link to="/safety" className="underline">safety rules</Link>. Under 13? Ask a parent before joining.</p>
       {msg && <p className="mt-4 text-sm text-muted-foreground">{msg}</p>}
-      <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-6 text-xs tracking-wider text-muted-foreground underline">
+      <button type="button" disabled={!interactive} onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-6 text-xs tracking-wider text-muted-foreground underline">
         {mode === "in" ? "NEW HERE? CREATE AN ACCOUNT" : "ALREADY HAVE AN ACCOUNT? SIGN IN"}
       </button>
     </main>

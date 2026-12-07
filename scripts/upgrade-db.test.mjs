@@ -1,0 +1,271 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+
+// Each test starts a fresh in-memory Postgres instance with only the production
+// schema dependencies relevant to the SQL under test.
+const readSql = (name) => readFile(new URL("../src/lib/" + name, import.meta.url), "utf8");
+
+test("Notes migration keeps existing rows and permissions", async () => {
+  const db = new PGlite();
+  const alice = "10000000-0000-4000-8000-000000000001";
+  const bob = "10000000-0000-4000-8000-000000000002";
+
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as
+        'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth to authenticated;
+      create table public.profiles (id uuid primary key);
+    `);
+    await db.query("insert into public.profiles values ($1), ($2)", [alice, bob]);
+    await db.exec(await readSql("notes-storage.sql"));
+    await db.query("insert into public.wc_inbox_notes(user_id, body, audience) values ($1, 'Pre-existing note', 'self')", [alice]);
+
+    const migration = await readSql("notes-music.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+    assert.deepEqual((await db.query("select body, music_path from public.wc_inbox_notes")).rows, [
+      { body: "Pre-existing note", music_path: null },
+    ]);
+
+    await db.exec("set role service_role");
+    await db.query(`
+      insert into public.wc_inbox_notes(user_id, body, audience, music_path)
+      values ($1, 'New shared note', 'contacts', $2)
+    `, [bob, bob + "/song.m4a"]);
+    await assert.rejects(db.query(`
+      update public.wc_inbox_notes set expires_at = created_at + interval '23 hours'
+      where user_id = $1
+    `, [bob]), { code: "23514" });
+    await db.exec("reset role");
+
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [alice]);
+    assert.deepEqual((await db.query("select user_id, music_path from public.wc_inbox_notes")).rows, [
+      { user_id: alice, music_path: null },
+    ]);
+    await assert.rejects(db.query("update public.wc_inbox_notes set music_path = $1", [alice + "/song.m4a"]), { code: "42501" });
+    await assert.rejects(db.query(`
+      insert into public.wc_inbox_notes(user_id, body, audience, music_path)
+      values ($1, 'replacement', 'self', $2)
+    `, [alice, alice + "/song.m4a"]), { code: "42501" });
+    assert.equal((await db.query("delete from public.wc_inbox_notes where user_id = $1 returning user_id", [bob])).rows.length, 0);
+    await db.exec("reset role");
+
+    await db.exec("set role anon");
+    await assert.rejects(db.query("select music_path from public.wc_inbox_notes"), { code: "42501" });
+    await db.exec("reset role");
+
+    await db.query(`
+      update public.wc_inbox_notes set created_at = now() - interval '25 hours', expires_at = now() - interval '1 hour'
+      where user_id = $1
+    `, [bob]);
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [bob]);
+    assert.equal((await db.query("select music_path from public.wc_inbox_notes")).rows.length, 0);
+    await db.exec("reset role");
+  } finally {
+    await db.close();
+  }
+});
+
+test("Collections enforce ownership, blocking and visible photos", async () => {
+  const db = new PGlite();
+  const owner = "10000000-0000-4000-8000-000000000001";
+  const other = "10000000-0000-4000-8000-000000000002";
+  const photo = "20000000-0000-4000-8000-000000000001";
+  const video = "20000000-0000-4000-8000-000000000002";
+  const setUser = (id) => db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
+
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create schema auth;
+      grant usage on schema auth to authenticated;
+      create function auth.uid() returns uuid language sql stable as
+        'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';
+      create table public.profiles (id uuid primary key, suspended boolean not null default false);
+      create table public.posts (id uuid primary key, user_id uuid references profiles(id), kind text, media_type text, status text, media_path text);
+      create table public.blocks (blocker uuid, blocked uuid);
+      grant select on profiles,posts,blocks to authenticated;
+      create function public.wc3_are_blocked(p_a uuid, p_b uuid) returns boolean
+        language sql stable as 'select exists(select 1 from blocks where (blocker=p_a and blocked=p_b) or (blocker=p_b and blocked=p_a))';
+    `);
+    await db.query("insert into profiles(id) values ($1),($2)", [owner, other]);
+    await db.query("insert into posts values ($1,$2,'post','image','published','img'),($3,$2,'post','video','published','video')",[photo,other,video]);
+    await db.exec(await readSql("photo-collections.sql"));
+    await db.exec("set role authenticated");
+    await setUser(owner);
+
+    const { rows: [collection] } = await db.query("insert into wc_photo_collections(name) values ('Looks') returning id, owner_id");
+    assert.equal(collection.owner_id, owner);
+    await assert.rejects(db.query("insert into wc_photo_collections(name) values ('looks')"), {code:"23505"});
+    await assert.rejects(db.query("insert into wc_photo_collections(name, owner_id) values ('Fake',$1)",[other]), {code:"42501"});
+    await db.query("insert into wc_photo_collection_items(collection_id,post_id) values ($1,$2)",[collection.id,photo]);
+    await assert.rejects(db.query("insert into wc_photo_collection_items(collection_id,post_id) values ($1,$2)",[collection.id,video]), {code:"42501"});
+    assert.equal((await db.query("select * from wc_photo_collection_items")).rows.length,1);
+
+    await setUser(other);
+    assert.equal((await db.query("select * from wc_photo_collections")).rows.length,0);
+    assert.equal((await db.query("select * from wc_photo_collection_items")).rows.length,0);
+    await assert.rejects(db.query("insert into wc_photo_collection_items(collection_id,post_id) values ($1,$2)",[collection.id,photo]), {code:"42501"});
+    assert.equal((await db.query("delete from wc_photo_collections where id=$1 returning id",[collection.id])).rows.length,0);
+
+    await db.exec("reset role");
+    await db.query("insert into blocks values ($1,$2)",[other,owner]);
+    await db.exec("set role authenticated");
+    await setUser(owner);
+    assert.equal((await db.query("select * from wc_photo_collection_items")).rows.length,0);
+    await db.exec("reset role");
+    await db.exec("delete from blocks");
+    await db.query("update posts set status='removed' where id=$1",[photo]);
+    await db.exec("set role authenticated");
+    assert.equal((await db.query("select * from wc_photo_collection_items")).rows.length,0);
+    await db.query("delete from wc_photo_collections where id=$1",[collection.id]);
+    await db.exec("reset role");
+    assert.equal((await db.query("select * from wc_photo_collection_items")).rows.length,0);
+
+    await db.exec("set role anon");
+    await assert.rejects(db.query("select * from wc_photo_collections"),{code:"42501"});
+  } finally {
+    await db.close();
+  }
+});
+
+test("Notes attachments use a private immutable bucket", async () => {
+  const db = new PGlite();
+  const owner = "10000000-0000-4000-8000-000000000001";
+  const other = "10000000-0000-4000-8000-000000000002";
+  const name = "20000000-0000-4000-8000-000000000001.gif";
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; create schema storage;
+      create function auth.uid() returns uuid language sql stable as
+        'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';
+      create table profiles(id uuid primary key);
+      create table storage.buckets(id text primary key,name text not null,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+      create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+      grant usage on schema auth,storage to authenticated,anon,service_role;
+      grant select,insert,update,delete on storage.objects to authenticated,anon,service_role;
+      alter table storage.objects enable row level security;
+    `);
+    await db.exec(await readSql("notes-storage.sql"));
+    await db.exec(await readSql("notes-photo.sql"));
+    const bucket = (await db.query("select public,file_size_limit,allowed_mime_types from storage.buckets where id='note-photos'")).rows[0];
+    assert.equal(bucket.public, false);
+    assert.equal(Number(bucket.file_size_limit),2097152);
+    assert.deepEqual(bucket.allowed_mime_types,["image/jpeg","image/png","image/gif"]);
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
+    await db.query("insert into storage.objects values ('note-photos',$1)",[owner + "/" + name]);
+    await assert.rejects(db.query("insert into storage.objects values ('note-photos',$1)",[other + "/" + name]),{code:"42501"});
+    assert.equal((await db.query("select * from storage.objects")).rows.length,0);
+    assert.equal((await db.query("update storage.objects set name = $1 returning name",[owner+"/renamed.gif"])).rows.length,0);
+    assert.equal((await db.query("delete from storage.objects returning name")).rows.length,0);
+    await db.exec("reset role");
+    await db.exec("set role service_role");
+    assert.equal((await db.query("select * from storage.objects")).rows.length,1);
+    await db.exec("reset role");
+    await db.exec("set role anon");
+    assert.equal((await db.query("select * from storage.objects")).rows.length,0);
+    await assert.rejects(db.query("insert into storage.objects values ('note-photos',$1)",[owner + "/" + name]),{code:"42501"});
+  } finally {
+    await db.close();
+  }
+});
+
+test("Carousel publishing is service-only and atomic", async () => {
+  const db = new PGlite();
+  const owner = "10000000-0000-4000-8000-000000000001";
+  const other = "10000000-0000-4000-8000-000000000002";
+  const post = { user_id: owner, kind: "post", caption: "Two photos", media_type: "image",
+    media_path: owner + "/first.jpg", music_title: "", hashtags: [], status: "published", moderation_note: "" };
+  const publish = (row, photos) => db.query("select public.wc_publish_carousel($1::jsonb,$2::text[]) as id", [JSON.stringify(row), photos]);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create table public.posts(
+        id uuid primary key default gen_random_uuid(), user_id uuid not null, kind text, caption text, media_path text,
+        media_type text, music_path text, music_title text, hashtags text[], status text, moderation_note text, expires_at timestamptz
+      );
+      create table public.wc62_post_media(
+        post_id uuid references public.posts(id), storage_path text unique, position integer,
+        primary key(post_id,position)
+      );
+      grant select,insert,update on public.posts,public.wc62_post_media to authenticated, service_role;
+    `);
+    await db.exec(await readSql("carousel-publication.sql"));
+    await db.exec("set role authenticated");
+    await assert.rejects(publish(post,[owner+"/second.jpg"]),{code:"42501"});
+    await assert.rejects(db.query("insert into wc62_post_media(storage_path,position) values ('extra',1)"),{code:"42501"});
+
+    await db.exec("reset role; set role service_role");
+    await assert.rejects(publish(post,[other+"/second.jpg"]), {code:"P0001"});
+    const { rows: [{ id }] } = await publish(post,[owner+"/second.jpg",owner+"/third.jpg"]);
+    assert.deepEqual((await db.query("select position from wc62_post_media where post_id=$1 order by position",[id])).rows,[{position:1},{position:2}]);
+    await assert.rejects(publish({...post,caption:"Fails atomically"},[owner+"/second.jpg"]),{code:"23505"});
+    assert.equal((await db.query("select count(*) from posts where caption='Fails atomically'")).rows[0].count,0);
+    const removed = await publish({...post,status:"removed"},[owner+"/removed.jpg"]);
+    assert.equal((await db.query("select count(*) from wc62_post_media where post_id=$1",[removed.rows[0].id])).rows[0].count,0);
+  } finally {
+    await db.close();
+  }
+});
+
+test("Restrictive pin policy enforces privacy and blocking", async () => {
+  const db = new PGlite();
+  const owner = "10000000-0000-4000-8000-000000000001";
+  const friend = "10000000-0000-4000-8000-000000000002";
+  const blocked = "10000000-0000-4000-8000-000000000003";
+  const testSql = await readSql("profile-pin-privacy.sql");
+  const query = (id) => db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
+  const visible = async () => (await db.query("select count(*) from profile_pins")).rows[0].count;
+  try {
+    await db.exec(`
+      create role anon; create role authenticated;
+      create schema auth;
+      grant usage on schema auth to anon,authenticated;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';
+      create table profile_pins(user_id uuid, post_id uuid);
+      create table private_pins(user_id uuid);
+      create table blocks(blocker uuid, blocked uuid);
+      create function wc6_pin_visible(p_user uuid) returns boolean language sql stable security definer as
+        'select p_user=auth.uid() or not exists(select 1 from private_pins where user_id=p_user)';
+      create function wc3_are_blocked(p_a uuid,p_b uuid) returns boolean language sql stable security definer as
+        'select exists(select 1 from blocks where (blocker=p_a and blocked=p_b) or (blocker=p_b and blocked=p_a))';
+      grant select on profile_pins to anon,authenticated;
+      alter table profile_pins enable row level security;
+      create policy old_public_read on profile_pins for select to anon,authenticated using(true);
+    `);
+    await db.query("insert into profile_pins values($1,gen_random_uuid())",[owner]);
+    await db.query("insert into blocks values($1,$2)",[owner,blocked]);
+    await db.exec(testSql);
+    await db.exec(testSql);
+    await db.exec("set role authenticated");
+    await query(friend);
+    assert.equal(await visible(), 1);
+    await query(blocked);
+    assert.equal(await visible(),0);
+    await db.exec("reset role");
+    await db.query("insert into private_pins values($1)",[owner]);
+
+    await db.exec("set role anon");
+    await query("");
+    assert.equal(await visible(),0);
+    await db.exec("reset role; set role authenticated");
+    await query(friend);
+    assert.equal(await visible(),0);
+    await query(owner);
+    assert.equal(await visible(),1);
+  } finally {
+    await db.close();
+  }
+});

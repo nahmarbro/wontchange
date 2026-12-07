@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Flag, Heart, Music, Trash2 } from "lucide-react";
@@ -143,13 +143,22 @@ export function PostMedia({
 }
 
 export function MusicBar({ url, title }: { url: string | null; title: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => { audio?.pause(); };
+  }, [url]);
   if (!url) return null;
   return (
     <div className="mt-3 flex items-center gap-2 border border-border bg-background/60 p-2">
       <Music className="size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         {title && <p className="truncate text-[11px] tracking-wider">{title}</p>}
-        <audio src={url} controls preload="none" aria-label={title || "Play music"} className="h-8 w-full" />
+        <audio key={url} ref={audioRef} src={url} controls preload="none" onPlay={(event) => {
+          document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
+            if (media !== event.currentTarget) media.pause();
+          });
+        }} aria-label={title || "Play music"} className="h-8 w-full" />
       </div>
     </div>
   );
@@ -236,7 +245,7 @@ export function PostCard({
   const name = post.author.display_name || post.author.username;
   const track = post.music_url
     ? { url: post.music_url, title: post.music_title || "Post music" }
-    : post.library_music ?? post.profile_music;
+    : post.library_music;
 
   const transparentPhoto = showProfileBackdrop && !!post.media_url && post.media_type !== "video";
   return (

@@ -4,18 +4,54 @@ import { screenText, combine, type Verdict, type Category, type Severity } from 
 const MODEL = "google/gemini-3.8-flash"; // reads text, images, video and audio
 
 const POLICY = `You are the safety moderator for WONTCHANGE, a kid-friendly social app used by children and teens.
-Judge the content strictly. Block anything that is:
+Protect users from abuse and exploitation while allowing broad creative expression. Judge context and actual harm rather than merely the presence of a sensitive subject. Block anything that is:
 - child_safety: ANY sexualization, nudity or exploitation of minors, grooming, asking kids for photos, location or secrets (always "critical" if sexual content involves anyone who may be a minor)
 - sexual: nudity, sexual acts, sexually suggestive content, adult content
 - hate: racism, sexism, homophobia, transphobia, religious hatred, slurs, hate symbols, discrimination of any kind
 - harassment: bullying, insults aimed at a person, threats, humiliation, encouraging self-harm
 - self_harm: self-harm or suicide content
-- violence: graphic violence, gore, weapons used to threaten
+- violence: graphic violence, credible threats, promotion of violent harm, or weapons used to threaten
 - spam: scams, fraud
-Normal fashion, friends, music, art, jokes and everyday life are allowed. Swimwear or underwear product photos of adults with no sexual framing may be allowed; with possible minors, block.
+Normal fashion, friends, music, art, jokes, controversial opinions, and everyday life are allowed. Non-graphic, non-threatening depictions of firearms in art, fashion, historical reporting, or lawful sporting contexts are not prohibited merely because a firearm appears. Do not allow threats, encouragement of violence, dangerous challenges, or instructions that facilitate harm. Do not relax protections for children or teens. Swimwear or underwear product photos of adults with no sexual framing may be allowed; with possible minors, block.
 For audio/music, judge lyrics and sounds. For video, judge every scene.
 SWEARING EXCEPTION: in parts labeled [USERNAME], [DISPLAY NAME], [SONG TITLE], and in uploaded songs/audio, ordinary swearing and cuss words (for example f*ck, sh*t, damn, b*tch used as slang, explicit-language lyrics) are ALLOWED and must not be flagged on their own. Slurs, hate, sexual content involving minors, grooming, threats, targeted bullying and graphic sexual content are still blocked there. In [SONG TITLE] and in uploaded songs/audio ONLY, lyrics may also mention nudity, sex or women's bodies (adult themes in music); do not flag that on its own. The n-word and its variants (for example in hip-hop/rap lyrics) are ALLOWED in [SONG TITLE] and in songs/audio as artistic language; still block it when the song or title is clearly hateful or racist toward Black people (e.g. white-supremacist content). All other slurs stay blocked. Anything sexual involving or aimed at minors is still "critical" child_safety, and sexual images/video are still blocked. Everywhere else the normal rules apply.
 Reply ONLY with JSON: {"allowed": boolean, "severity": "none"|"low"|"high"|"critical", "categories": string[], "reason": string}`;
+
+
+// Server-only optional Workers AI safety layer. An approval here is never a
+// substitute for reviewing an attachment with the multimedia provider.
+type WorkersSafetyAI = { run(model: string, input: unknown): Promise<unknown> };
+export function configureWorkersSafetyAI(binding: unknown): void {
+  const runtime = globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI };
+  if (binding && typeof (binding as WorkersSafetyAI).run === "function") {
+    runtime.__wcSafetyAI = binding as WorkersSafetyAI;
+  } else {
+    delete runtime.__wcSafetyAI;
+  }
+}
+
+async function supplementalTextReview(text: string): Promise<Verdict | null> {
+  const ai = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
+  if (!ai || !text.trim()) return null;
+  try {
+    const result = await ai.run("@cf/meta/llama-guard-3-8b", {
+      messages: [{ role: "user", content: text.slice(0, 4000) }],
+      max_tokens: 64,
+      temperature: 0,
+      response_format: { type: "json_object" },
+    }) as { response?: unknown };
+    const response = result?.response;
+    if (!response || typeof response !== "object") return null;
+    const verdict = response as { safe?: unknown; categories?: unknown };
+    if (verdict.safe !== false || !Array.isArray(verdict.categories)) return null;
+    // Any negative safety finding requires review; do not infer a precise
+    // category from unknown provider codes or expose model output to users.
+    return { allowed: false, severity: "high", categories: [], reason: "Additional safety review required" };
+  } catch {
+    // This layer is supplementary. Keep existing local and multimedia checks.
+    return null;
+  }
+}
 
 const CATS: Category[] = ["child_safety", "sexual", "hate", "harassment", "self_harm", "violence", "spam"];
 const SEVS: Severity[] = ["none", "low", "high", "critical"];
@@ -42,7 +78,7 @@ function parse(raw: string): Verdict | null {
  * Local word screen + AI review of text and media. Fails closed: if the AI can't decide,
  * the content is held for a moderator instead of being published.
  */
-export async function moderate(text: string, media: MediaInput[] = []): Promise<Verdict & { needsReview: boolean }> {
+export async function moderate(text: string, media: MediaInput[] = [], options: { requireMediaReview?: boolean } = {}): Promise<Verdict & { needsReview: boolean }> {
   // Song titles may mention adult themes, so the local "sexual" word rule is skipped on those lines only.
   const lines = text.split("\n");
   const songLines = lines.filter((l) => l.startsWith("[SONG TITLE]"));
@@ -54,6 +90,9 @@ export async function moderate(text: string, media: MediaInput[] = []): Promise<
     songLocal.categories.length ? songLocal : { allowed: true, severity: "none", categories: [], reason: "" },
   );
   if (local.severity === "critical") return { ...local, needsReview: false };
+
+  const supplemental = await supplementalTextReview(text);
+  if (supplemental) return { ...combine(local, supplemental), needsReview: local.allowed };
 
   const content: Array<
     | { type: "text"; text: string }
@@ -84,9 +123,10 @@ export async function moderate(text: string, media: MediaInput[] = []): Promise<
     return { ...v, needsReview: false };
   } catch (e) {
     console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
-    // Light mode: the AI safety service is unavailable (off-Lovable). Fall back to the
-    // local word screen only — allow anything it didn't flag, text and media alike.
-    // (Add an AI key later to restore full image/context screening.)
+    if (media.length || options.requireMediaReview) {
+      return { ...local, allowed: false, reason: local.reason || "Could not check the attachment", needsReview: local.allowed };
+    }
+    // Text-only fallback retains the local safety screen; attachments require review.
     return { ...local, needsReview: false };
   }
 }

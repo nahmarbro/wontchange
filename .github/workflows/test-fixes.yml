@@ -5,6 +5,7 @@ on:
     branches:
       - Test-fixes
       - wontchange-full-upgrade
+      - wontchange-next-features
   workflow_dispatch:
 
 permissions:
@@ -31,3 +32,59 @@ jobs:
         run: bun run build
       - name: Run tests
         run: bun run test --passWithNoTests
+      - name: Run isolated database checks
+        run: bun run test:database
+  supabase-smoke:
+    if: github.ref_name == 'wontchange-next-features'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.81.3
+      - run: bun install
+      - name: Start a disposable Supabase stack
+        run: |
+          mkdir -p "$RUNNER_TEMP/wc-supabase"
+          cd "$RUNNER_TEMP/wc-supabase"
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime > /dev/null
+          supabase status -o env > "$RUNNER_TEMP/wc-supabase.env"
+      - name: Verify real Auth and Storage with test accounts
+        run: |
+          set -a
+          source "$RUNNER_TEMP/wc-supabase.env"
+          set +a
+          node scripts/supabase-smoke.mjs
+      - name: Install browser test tools
+        run: |
+          bun add --no-save --exact playwright@1.51.1
+          bunx playwright install --with-deps chromium webkit
+      - name: Run isolated browser checks
+        run: |
+          set -a
+          source "$RUNNER_TEMP/wc-supabase.env"
+          set +a
+          export SUPABASE_URL="$API_URL"
+          export SUPABASE_PUBLISHABLE_KEY="${ANON_KEY:-$PUBLISHABLE_KEY}"
+          export SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:-$SECRET_KEY}"
+          export VITE_SUPABASE_URL="$API_URL"
+          export VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          export VITE_WONTCHANGE_PREVIEW=true
+          bun run dev --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/wc-browser.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl --silent --fail --max-time 5 http://127.0.0.1:4173/auth > /dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/browser-smoke.mjs
+      - name: Stop the disposable stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/wc-supabase" ] && command -v supabase >/dev/null; then
+            cd "$RUNNER_TEMP/wc-supabase"
+            supabase stop --no-backup
+          fi

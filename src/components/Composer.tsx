@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Music, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { createPost } from "@/lib/posts.functions";
+import { CAROUSEL_PHOTO_LIMIT, createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
+import { musicUploadMime } from "@/lib/upload-media";
 
 const field = "w-full border border-border bg-background px-3 py-2 text-sm focus:outline-hidden";
 const MAX_PHOTOS = 10;
@@ -13,15 +14,15 @@ const MAX_PHOTOS = 10;
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
 const MAX_MUSIC_BYTES = 20 * 1024 * 1024;
 
-async function upload(userId: string, file: File) {
-  const isAudio = file.type.startsWith("audio/");
+async function upload(userId: string, file: File, isAudio = false) {
   const limit = isAudio ? MAX_MUSIC_BYTES : MAX_MEDIA_BYTES;
   if (file.size <= 0 || file.size > limit) {
     throw new Error(isAudio ? "Music must be 20 MB or smaller." : "Photos and videos must be 50 MB or smaller.");
   }
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
+  const contentType = isAudio ? musicUploadMime(file) ?? file.type : file.type;
+  const { error } = await supabase.storage.from("media").upload(path, file, { contentType });
   if (error) throw new Error("Upload failed. Check the 50 MB media limit in Supabase Storage settings.");
   return path;
 }
@@ -77,9 +78,14 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
 
   const submit = useMutation({
     mutationFn: async () => {
+      if (mediaFiles.length > 1 && mediaFiles.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
+        throw new Error("Each carousel photo must be 8 MB or smaller.");
+      }
       const first = mediaFiles[0] ?? null;
       const mediaPath = first ? await upload(userId, first) : null;
-      const musicPath = music ? await upload(userId, music) : null;
+      const musicPath = music ? await upload(userId, music, true) : null;
+      const extraMediaPaths = [];
+      for (const photo of mediaFiles.slice(1)) extraMediaPaths.push(await upload(userId, photo));
       const res = await create({
         data: {
           kind,
@@ -87,34 +93,10 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
           mediaPath,
           mediaType: first ? (first.type.startsWith("video") ? "video" : "image") : null,
           musicPath,
+          extraMediaPaths,
           musicTitle: music ? musicTitle || music.name.replace(/\.[^.]+$/, "") : "",
         },
       });
-      if (res.ok && mediaPath && mediaFiles.length > 1 && first && !first.type.startsWith("video")) {
-        const { data: created } = await supabase
-          .from("posts")
-          .select("id")
-          .eq("user_id", userId)
-          .eq("media_path", mediaPath)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (created?.id) {
-          const extraPaths: string[] = [];
-          for (const extra of mediaFiles.slice(1)) {
-            extraPaths.push(await upload(userId, extra));
-          }
-          const rows = extraPaths.map((storage_path, idx) => ({
-            post_id: created.id,
-            storage_path,
-            position: idx + 1,
-          }));
-          const { error: extraErr } = await (supabase as any).from("wc62_post_media").insert(rows);
-          if (extraErr) {
-            toast.error("First photo posted, but extra photos couldn't be saved. Run upgrade-v6.2-all-in-one.sql first.");
-          }
-        }
-      }
       return res;
     },
     onSuccess: (r) => {
@@ -213,7 +195,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
       ) : (
         <label className="flex cursor-pointer items-center gap-2 text-xs tracking-wider text-muted-foreground">
           <Music className="size-4" /> ADD MUSIC
-          <input type="file" accept="audio/*" aria-label="Music" className="sr-only" onChange={(e) => {
+          <input type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" aria-label="Music" className="sr-only" onChange={(e) => {
             const file = e.target.files?.[0] ?? null;
             if (file && (file.size <= 0 || file.size > MAX_MUSIC_BYTES)) {
               toast.error("Music must be 20 MB or smaller.");
