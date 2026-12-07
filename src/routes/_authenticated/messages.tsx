@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { InboxNotes } from "@/components/InboxNotes";
 import { ConversationBackground, ConversationTools } from "@/components/ConversationTools";
 import { MessagesPanel } from "@/components/wontchange-v6-social";
 import { getGroupPictures } from "@/lib/group-pictures.functions";
@@ -44,6 +45,7 @@ function Messages() {
   });
   return (
     <main className="mx-auto max-w-5xl px-2 py-5 sm:px-6">
+      {!chat && !view && <InboxNotes userId={userId} />}
       <MessagesPanel
         key={chat ?? view ?? "inbox"}
         client={supabase}

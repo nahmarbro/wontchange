@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { InboxNotes } from "@/components/InboxNotes";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CHAT_BACKGROUND_ACCEPT,
@@ -38,9 +37,9 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
   );
 }
 
-/** Compact, collapsible Notes and background settings for an open conversation. */
+/** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
 export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
-  const [panel, setPanel] = useState<"notes" | "background" | "group" | null>(null);
+  const [panel, setPanel] = useState<"background" | "group" | null>(null);
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
@@ -64,20 +63,14 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
     onSuccess: () => { setStatus("Background removed."); void refresh(); },
   });
   const busy = choose.isPending || reset.isPending;
-  const toggle = (next: "notes" | "background" | "group") => setPanel((current) => (current === next ? null : next));
+  const toggle = (next: "background" | "group") => setPanel((current) => (current === next ? null : next));
   const pill = "rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2";
   return (
     <section aria-label="Conversation tools" className="border-b border-border bg-background/85 px-2 py-1.5 backdrop-blur">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={pill} aria-expanded={panel === "notes"} aria-controls="conversation-notes" onClick={() => toggle("notes")}>Notes</button>
         <button type="button" className={pill} aria-expanded={panel === "background"} aria-controls="conversation-background" onClick={() => toggle("background")}>Background</button>
         {kind === "group" && <button type="button" className={pill} aria-expanded={panel === "group"} aria-controls="conversation-group" onClick={() => toggle("group")}>Group</button>}
       </div>
-      {panel === "notes" && (
-        <div id="conversation-notes" className="mt-1 max-h-[45dvh] overflow-y-auto">
-          <InboxNotes userId={userId} />
-        </div>
-      )}
       {panel === "background" && (
         <div id="conversation-background" className="mt-2 grid gap-2 pb-1 text-xs">
           <p className="text-muted-foreground">Only you see this. JPG, PNG or GIF, under 2 MB (GIFs: up to 512 px and 16 frames). Pictures are safety-checked before they are used.</p>

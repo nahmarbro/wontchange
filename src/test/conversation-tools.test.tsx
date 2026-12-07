@@ -69,16 +69,11 @@ it("renders nothing when there is no background or it cannot be loaded", async (
   expect(failed.queryByTestId("chat-background")).toBeNull();
 });
 
-it("keeps Notes collapsed until opened and collapses them again", () => {
+it("does not show Notes inside a conversation", () => {
   wrap(<ConversationTools chatId={chatId} userId="user-1" />);
-  const notes = screen.getByRole("button", { name: "Notes" });
-  expect(notes).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("button", { name: "Notes" })).toBeNull();
   expect(screen.queryByText("Notes for user-1")).toBeNull();
-  fireEvent.click(notes);
-  expect(notes).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByText("Notes for user-1")).toBeVisible();
-  fireEvent.click(notes);
-  expect(screen.queryByText("Notes for user-1")).toBeNull();
+  expect(screen.getByRole("button", { name: "Background" })).toBeInTheDocument();
 });
 
 it("uploads into the user's folder then asks the server to review and save it", async () => {
