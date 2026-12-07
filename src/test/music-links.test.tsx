@@ -24,7 +24,10 @@ it("refuses other sites, look-alike hosts, odd schemes and bare home pages", () 
 
 it("shows the official player right in the post, with no tap needed and no link out", () => {
   const view = render(<MusicLinkChip link={{ provider: "soundcloud", url: "https://soundcloud.com/a/b" }} />);
-  expect(document.querySelector("iframe")?.getAttribute("src")).toContain("w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fa%2Fb");
+  const src = document.querySelector("iframe")?.getAttribute("src") ?? "";
+  expect(src).toContain("w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fa%2Fb");
+  expect(src).toContain("auto_play=true");
+  expect(src).toContain("show_teaser=false");
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   view.rerender(<MusicLinkChip link={{ provider: "spotify", url: "https://open.spotify.com/track/abc" }} />);
@@ -32,6 +35,14 @@ it("shows the official player right in the post, with no tap needed and no link 
   view.rerender(<MusicLinkChip link={{ provider: "spotify", url: "https://evil.example/x" }} />);
   expect(document.querySelector("iframe")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("only one linked song plays at a time; the others wait with a tap-to-play placeholder", () => {
+  render(<><MusicLinkChip link={{ provider: "spotify", url: "https://open.spotify.com/track/one" }} /><MusicLinkChip link={{ provider: "spotify", url: "https://open.spotify.com/track/two" }} /></>);
+  const srcs = () => Array.from(document.querySelectorAll("iframe")).map((f) => f.getAttribute("src"));
+  expect(srcs()).toEqual(["https://open.spotify.com/embed/track/two"]);
+  fireEvent.click(screen.getByRole("button", { name: /spotify/i }));
+  expect(srcs()).toEqual(["https://open.spotify.com/embed/track/one"]);
 });
 
 it("short and artist links that can't play in the app get an open-on-site button", () => {

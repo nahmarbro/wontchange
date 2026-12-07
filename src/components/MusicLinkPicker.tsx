@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { NearViewport } from "@/components/NearViewport";
 import { MUSIC_LINK_LABEL, musicEmbed, parseMusicLink, type MusicLink } from "@/lib/music-links";
 
 /** Paste a SoundCloud or Spotify song link. Anything from another site is refused. */
@@ -34,11 +33,36 @@ export function MusicLinkPicker({ value, onChange, disabled }: { value: string; 
   );
 }
 
-/** The song plays right in the post with the official SoundCloud or Spotify player, loaded when it scrolls near. Links that can't be embedded get an open-on-site button. */
+// Only one linked song plays at a time: the one most recently scrolled into view. The others wait with a tap-to-play placeholder.
+let activePlayer: string | null = null;
+const playerListeners = new Set<() => void>();
+function setActivePlayer(id: string) {
+  if (activePlayer === id) return;
+  activePlayer = id;
+  playerListeners.forEach((fn) => fn());
+}
+
+/** The song plays right in the post with the official SoundCloud or Spotify player, starting when the post scrolls into view. Links that can't be embedded get an open-on-site button. */
 export function MusicLinkChip({ link }: { link: MusicLink }) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [, rerender] = useState(0);
   const safe = parseMusicLink(link.url);
+  const embed = safe ? musicEmbed(safe, true) : null;
+  useEffect(() => {
+    const fn = () => rerender((n) => n + 1);
+    playerListeners.add(fn);
+    return () => { playerListeners.delete(fn); if (activePlayer === id) activePlayer = null; };
+  }, [id]);
+  useEffect(() => {
+    const node = box.current;
+    if (!embed || !node) return;
+    if (typeof IntersectionObserver === "undefined") { setActivePlayer(id); return; }
+    const observer = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setActivePlayer(id); }, { threshold: 0.6 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [embed, id]);
   if (!safe) return null;
-  const embed = musicEmbed(safe);
   const name = MUSIC_LINK_LABEL[safe.provider];
   if (!embed) {
     return (
@@ -49,18 +73,21 @@ export function MusicLinkChip({ link }: { link: MusicLink }) {
     );
   }
   return (
-    <div className="mt-3">
-      <NearViewport minHeight={embed.height} margin="400px 0px">
+    <div ref={box} className="mt-3" style={{ minHeight: embed.height }}>
+      {activePlayer === id ? (
         <iframe
           title={`${name} player`}
           src={embed.src}
           height={embed.height}
-          loading="lazy"
           allow="autoplay; encrypted-media; clipboard-write"
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           className="w-full rounded border-0"
         />
-      </NearViewport>
+      ) : (
+        <button type="button" onClick={() => setActivePlayer(id)} style={{ height: embed.height }} className="w-full rounded border border-border text-[11px] font-bold tracking-wider text-muted-foreground">
+          ▶ {name.toUpperCase()}
+        </button>
+      )}
     </div>
   );
 }

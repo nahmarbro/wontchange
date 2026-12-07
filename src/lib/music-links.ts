@@ -36,13 +36,13 @@ export function parseMusicLink(input: string): MusicLink | null {
 export const MUSIC_LINK_LABEL: Record<MusicLink["provider"], string> = { soundcloud: "SoundCloud", spotify: "Spotify" };
 
 /** The official player address for a link, or null when it can't be played inside the app (short links, artist pages). */
-export function musicEmbed(link: MusicLink): { src: string; height: number } | null {
+export function musicEmbed(link: MusicLink, autoplay = false): { src: string; height: number } | null {
   const parsed = parseMusicLink(link.url);
   if (!parsed) return null;
   const url = new URL(parsed.url);
   if (parsed.provider === "soundcloud") {
     if (url.hostname === "on.soundcloud.com") return null;
-    const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(parsed.url)}&auto_play=false&visual=false&show_comments=false`;
+    const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(parsed.url)}&auto_play=${autoplay}&visual=false&show_comments=false&show_teaser=false`;
     return { src, height: 166 };
   }
   if (url.hostname !== "open.spotify.com") return null;
