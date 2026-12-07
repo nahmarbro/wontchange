@@ -45,3 +45,4 @@ it("the picker explains good links, flags bad ones and can be cleared", () => {
   fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
   expect(screen.getByRole("button", { name: "Link a SoundCloud or Spotify song" })).toBeTruthy();
 });
+

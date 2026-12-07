@@ -80,3 +80,19 @@ it("works for stories too, and sends no song when none is chosen", async () => {
   expect(sent.kind).toBe("story");
   expect("trackId" in sent).toBe(false);
 });
+
+it("can post with only a SoundCloud or Spotify link, and refuses a bad one", async () => {
+  wrap(<Composer userId="u1" />);
+  const post = screen.getByRole("button", { name: "POST" }) as HTMLButtonElement;
+  expect(post.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Link a SoundCloud or Spotify song" }));
+  const input = screen.getByLabelText("SoundCloud or Spotify link");
+  fireEvent.change(input, { target: { value: "https://example.com/a/b" } });
+  expect(post.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: "https://on.soundcloud.com/F4jFqlL1aGM89b91PF" } });
+  expect(post.disabled).toBe(false);
+  fireEvent.click(post);
+  await waitFor(() => expect(mocks.createPost).toHaveBeenCalled());
+  expect(mocks.createPost.mock.calls[0][0].data).toMatchObject({ kind: "post", musicLink: "https://on.soundcloud.com/F4jFqlL1aGM89b91PF", musicPath: null });
+  expect("trackId" in mocks.createPost.mock.calls[0][0].data).toBe(false);
+});

@@ -218,7 +218,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
       {!music && <LibrarySongPicker value={track} onChange={setTrack} disabled={submit.isPending} />}
       {!music && !track && <MusicLinkPicker value={musicLink} onChange={setMusicLink} disabled={submit.isPending} />}
 
-      <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim())} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
+      <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim() && !music && !track && !parseMusicLink(musicLink))} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
         {submit.isPending ? "SAFETY CHECK…" : kind === "story" ? "SHARE STORY" : "POST"}
       </button>
       <p className="text-[10px] leading-relaxed text-muted-foreground">Photos and videos can be up to 50 MB each. Music is limited to 20 MB. Every post is safety-checked. Be kind — hate, bullying and adult content are never allowed.</p>
