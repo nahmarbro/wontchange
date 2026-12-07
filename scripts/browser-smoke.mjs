@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import postgres from "postgres";
+import { chromium, webkit } from "playwright";
+
+const { API_URL, DB_URL } = process.env;
+const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
+const serviceKey = process.env.SERVICE_ROLE_KEY ?? process.env.SECRET_KEY;
+const base = "http://127.0.0.1:4173";
+for (const url of [API_URL, DB_URL, base]) {
+  assert.ok(url && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname), "Local test services only");
+}
+assert.ok(publicKey && serviceKey);
+const sql = postgres(DB_URL, { max: 1 });
+const admin = createClient(API_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const email = "browser-" + randomUUID() + "@example.com";
+const password = randomUUID();
+let user;
+try {
+  // Extend only the disposable smoke schema for actual app read paths.
+  await sql.unsafe(`
+    alter table public.profiles add column username text unique, add column display_name text not null default '', add column avatar_url text, add column verified boolean not null default false, add column music_path text, add column music_title text not null default '', add column music_status text not null default 'none', add column created_at timestamptz not null default now();
+    alter table public.posts add column created_at timestamptz not null default now();
+    create table public.user_roles (user_id uuid, role text);
+    alter table public.user_roles enable row level security;
+    alter table public.profiles enable row level security;
+    create policy fixture_profile_read on public.profiles for select to anon, authenticated using (not suspended);
+    grant select on public.profiles to anon, authenticated, service_role;
+    grant select on public.posts, public.user_roles to service_role;
+    notify pgrst, 'reload schema';
+  `);
+  const result = await admin.auth.admin.createUser({email, password, email_confirm:true});
+  if(result.error) throw result.error;
+  user = result.data.user;
+  await sql`insert into public.profiles (id, username, display_name) values (${user.id}, 'browserfixture', 'Browser Fixture')`;
+  await sql`insert into public.posts (user_id,kind,caption,hashtags,status) values (${user.id},'post','Synthetic browser post',array['fixture'],'published')`;
+  await sql`notify pgrst, 'reload schema'`;
+  for (const [engine, name, viewport] of [[chromium,"desktop Chromium",{width:1280,height:800}],[webkit,"mobile WebKit",{width:390,height:844}]]) {
+    const browser = await engine.launch();
+    try {
+      const context = await browser.newContext({viewport});
+      const page = await context.newPage();
+      // Block all remote requests; this test must never access production.
+      await context.route("**/*", route => {
+        const url = new URL(route.request().url());
+        return ["127.0.0.1","localhost","[::1]"].includes(url.hostname) ? route.continue() : route.abort();
+      });
+      const response = await page.goto(base + "/auth");
+      assert.equal(response?.status(), 200);
+      await page.getByRole("heading", {name:"SIGN IN.",exact:true}).waitFor();
+      await page.getByLabel("Email",{exact:true}).fill(email);
+      await page.getByLabel("Password",{exact:true}).fill(password);
+      await page.getByRole("button",{name:"SIGN IN",exact:true}).click();
+      await page.getByRole("button",{name:"SIGN OUT",exact:true}).waitFor({timeout:30000});
+      await page.goto(base + "/");
+      await page.getByRole("heading",{name:"THE FEED.",exact:true}).waitFor();
+      await page.getByText("Synthetic browser post",{exact:true}).first().waitFor();
+      await page.goto(base + "/explore");
+      await page.getByRole("heading",{name:"EXPLORE.",exact:true}).waitFor();
+      await page.getByLabel("Search hashtags or people").fill("@browserfixture");
+      await page.getByRole("link",{name:/Browser Fixture.*@browserfixture/}).first().waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + " Explore horizontal overflow");
+      console.log("PASS " + name + " signed-in UI, feed, Explore and people search");
+    } finally { await browser.close(); }
+  }
+} finally {
+  if (user) {
+    await sql`delete from public.posts where user_id=${user.id}`;
+    await admin.auth.admin.deleteUser(user.id);
+  }
+  await sql.end();
+}
