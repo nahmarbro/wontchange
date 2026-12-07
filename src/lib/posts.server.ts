@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Verdict } from "./moderation";
+import { resolveShortMusicLink } from "./music-links";
 
 export type FeedPost = {
   id: string;
@@ -82,7 +83,17 @@ async function getMusicLinks(rows: Row[]) {
   const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
   const { data } = await db.from("wc65_post_music_links").select("post_id, provider, url").in("post_id", postIds);
   for (const row of data ?? []) {
-    if ((row.provider === "soundcloud" || row.provider === "spotify") && typeof row.url === "string") links.set(row.post_id, { provider: row.provider, url: row.url });
+    if (!((row.provider === "soundcloud" || row.provider === "spotify") && typeof row.url === "string")) continue;
+    let link = { provider: row.provider as "soundcloud" | "spotify", url: row.url as string };
+    // Links saved as short share links are expanded once, here, so they can play inside the post.
+    if (/^https:\/\/(on\.soundcloud\.com|spotify\.link)\//.test(link.url)) {
+      const full = await resolveShortMusicLink(link);
+      if (full.url !== link.url) {
+        link = full;
+        await db.from("wc65_post_music_links").update({ url: full.url }).eq("post_id", row.post_id);
+      }
+    }
+    links.set(row.post_id, link);
   }
   return links;
 }

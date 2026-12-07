@@ -22,24 +22,21 @@ it("refuses other sites, look-alike hosts, odd schemes and bare home pages", () 
   ]) expect(parseMusicLink(bad), bad).toBeNull();
 });
 
-it("plays inside the app only after a tap, using the official player, and still links out", () => {
-  const view = render(<MusicLinkChip link={{ provider: "spotify", url: "https://open.spotify.com/track/abc" }} />);
-  expect(document.querySelector("iframe")).toBeNull();
-  const a = screen.getByRole("link", { name: /open in spotify/i });
-  expect(a.getAttribute("href")).toBe("https://open.spotify.com/track/abc");
-  expect(a.getAttribute("target")).toBe("_blank");
-  expect(a.getAttribute("rel")).toContain("noopener");
-  fireEvent.click(screen.getByRole("button", { name: /play spotify/i }));
+it("shows the official player right in the post, with no tap needed and no link out", () => {
+  const view = render(<MusicLinkChip link={{ provider: "soundcloud", url: "https://soundcloud.com/a/b" }} />);
+  expect(document.querySelector("iframe")?.getAttribute("src")).toContain("w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fa%2Fb");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+  view.rerender(<MusicLinkChip link={{ provider: "spotify", url: "https://open.spotify.com/track/abc" }} />);
   expect(document.querySelector("iframe")?.getAttribute("src")).toBe("https://open.spotify.com/embed/track/abc");
-  fireEvent.click(screen.getByRole("button", { name: /close player/i }));
-  expect(document.querySelector("iframe")).toBeNull();
   view.rerender(<MusicLinkChip link={{ provider: "spotify", url: "https://evil.example/x" }} />);
+  expect(document.querySelector("iframe")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
 });
 
-it("short and artist links get only the open-on-site button", () => {
+it("short and artist links that can't play in the app get an open-on-site button", () => {
   render(<MusicLinkChip link={{ provider: "soundcloud", url: "https://on.soundcloud.com/F4jFqlL1aGM89b91PF" }} />);
-  expect(screen.queryByRole("button", { name: /play/i })).toBeNull();
+  expect(document.querySelector("iframe")).toBeNull();
   expect(screen.getByRole("link", { name: /listen on soundcloud/i })).toBeTruthy();
 });
 
