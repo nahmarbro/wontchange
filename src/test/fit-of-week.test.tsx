@@ -27,7 +27,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: (table: string) => {
       let upsert: { row: Row; options: unknown } | null = null;
       const b: Record<string, unknown> = {};
-      for (const k of ["select", "in", "eq", "order"]) b[k] = () => b;
+      for (const k of ["select", "in", "eq", "order", "is", "gte", "limit"]) b[k] = () => b;
       b.upsert = (row: Row, options: unknown) => ((upsert = { row, options }), state.upserts.push(upsert), state.wins.push({ ...row }), b);
       b.then = (res: (v: unknown) => unknown) => {
         const data = table === "posts" ? state.posts : table === "wc65_fit_wins" ? [...state.wins].sort((x, y) => String(x.week_start).localeCompare(String(y.week_start))) : table === "profiles" ? state.people : [];
@@ -108,12 +108,20 @@ it("returns ranked fits in order, numbered from 1, skipping any that are no long
     { post_id: "p3", author_id: "a3", average: "8.00", total: "3" },
   ];
   state.posts = [{ id: "p3" }, { id: "p1" }];
-  const board = (await (fit.getFitOfWeek as unknown as Handler)()) as { rank: number; average: number; total: number; post: { id: string } }[];
+  const { board, recent } = (await (fit.getFitOfWeek as unknown as Handler)()) as { board: { rank: number; average: number; total: number; post: { id: string } }[]; recent: { id: string }[] };
   expect(board.map((b) => [b.rank, b.post.id, b.average, b.total])).toEqual([[1, "p1", 9.5, 4], [2, "p3", 8, 3]]);
+  // Posts that are already on the board are not repeated in the "new this week" list.
+  expect(recent).toEqual([]);
 });
 
-it("returns an empty board when nothing has enough ratings, and hides database details on failure", async () => {
-  await expect((fit.getFitOfWeek as unknown as Handler)()).resolves.toEqual([]);
+it("still lists this week's new posts when nothing has enough ratings yet, so no post is missing from the page", async () => {
+  state.posts = [{ id: "n1" }, { id: "n2" }];
+  const result = (await (fit.getFitOfWeek as unknown as Handler)()) as { board: unknown[]; recent: { id: string }[] };
+  expect(result.board).toEqual([]);
+  expect(result.recent.map((p) => p.id)).toEqual(["n1", "n2"]);
+});
+
+it("hides database details if loading the Fit of the week fails", async () => {
   state.rpcError = { message: "relation secret does not exist" };
   await expect((fit.getFitOfWeek as unknown as Handler)()).rejects.toThrow("Couldn't load the Fit of the week.");
 });

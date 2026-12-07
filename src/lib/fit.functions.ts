@@ -21,24 +21,27 @@ async function ranking(db: SupabaseClient, window: { from: Date; to: Date }, lim
 export const getFitOfWeek = createServerFn({ method: "GET" }).handler(async () => {
   const db = await admin();
   const { POST_SELECT, toFeedPosts } = await import("./posts.server");
-  const ranked = await ranking(db, fitWindows().board, 10);
-  if (!ranked.length) return [];
-  const rows = await db
-    .from("posts")
-    .select(POST_SELECT)
-    .in("id", ranked.map((r) => r.post_id))
-    .eq("status", "published")
-    .eq("kind", "post")
-    .eq("profiles.suspended", false);
-  if (rows.error) {
-    console.error("[WONTCHANGE] fit posts failed", rows.error.message);
+  const window = fitWindows().board;
+  const ranked = await ranking(db, window, 10);
+  const [rows, newest] = await Promise.all([
+    ranked.length
+      ? db.from("posts").select(POST_SELECT).in("id", ranked.map((r) => r.post_id)).eq("status", "published").eq("kind", "post").eq("profiles.suspended", false)
+      : Promise.resolve({ data: [], error: null }),
+    db.from("posts").select(POST_SELECT).eq("status", "published").eq("kind", "post").is("expires_at", null).eq("profiles.suspended", false).gte("created_at", window.from.toISOString()).order("created_at", { ascending: false }).limit(24),
+  ]);
+  if (rows.error || newest.error) {
+    console.error("[WONTCHANGE] fit posts failed", (rows.error ?? newest.error)?.message);
     throw new Error("Couldn't load the Fit of the week.");
   }
   const posts = new Map((await toFeedPosts(rows.data ?? [])).map((p) => [p.id, p]));
-  return ranked.flatMap((r) => {
+  const board = ranked.flatMap((r) => {
     const post = posts.get(r.post_id);
     return post ? [{ average: Number(r.average), total: Number(r.total), post }] : [];
   }).map((entry, i) => ({ rank: i + 1, ...entry }));
+  // Fits from the last 7 days that are still collecting their first ratings, so new posts are never missing from this page.
+  const onBoard = new Set(board.map((b) => b.post.id));
+  const recent = (await toFeedPosts(newest.data ?? [])).filter((p) => !onBoard.has(p.id)).slice(0, 12);
+  return { board, recent };
 });
 
 const checkedWeeks = new Set<string>();
@@ -53,12 +56,12 @@ export const getFitWins = createServerFn({ method: "GET" }).handler(async (): Pr
   const weeks = recentWeekStarts(new Date(), 8);
   const have = await db.from("wc65_fit_wins").select("week_start").in("week_start", weeks);
   const saved = new Set(((have.data ?? []) as { week_start: string }[]).map((r) => r.week_start));
-  for (const week of weeks) {
-    if (saved.has(week) || checkedWeeks.has(week)) continue;
+  await Promise.all(weeks.map(async (week) => {
+    if (saved.has(week) || checkedWeeks.has(week)) return;
     try {
       const [top] = await ranking(db, weekWindow(week), 1);
       checkedWeeks.add(week);
-      if (!top) continue;
+      if (!top) return;
       const put = await db.from("wc65_fit_wins").upsert(
         { week_start: week, user_id: top.author_id, post_id: top.post_id, average: Number(top.average), total: Number(top.total) },
         { onConflict: "week_start", ignoreDuplicates: true },
@@ -67,7 +70,7 @@ export const getFitWins = createServerFn({ method: "GET" }).handler(async (): Pr
     } catch (e) {
       console.error("[WONTCHANGE] fit win check failed", e instanceof Error ? e.message : e);
     }
-  }
+  }));
   const all = await db.from("wc65_fit_wins").select("week_start,user_id,post_id,average,total").order("week_start", { ascending: true });
   if (all.error) {
     console.error("[WONTCHANGE] fit wins failed", all.error.message);

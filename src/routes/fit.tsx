@@ -39,11 +39,11 @@ function FitOfWeek() {
       )}
       {board.isPending && <p className="mt-6 text-sm text-muted-foreground">Loading…</p>}
       {board.error && <p role="alert" className="mt-6 text-sm">Couldn't load the Fit of the week. Try again in a moment.</p>}
-      {board.data && board.data.length === 0 && (
-        <p className="mt-6 text-sm text-muted-foreground">Nothing has {MIN_FIT_RATINGS} ratings yet this week. Rate some fits in the feed and check back.</p>
+      {board.data && board.data.board.length === 0 && (
+        <p className="mt-6 text-sm text-muted-foreground">Nothing has {MIN_FIT_RATINGS} ratings yet this week. Rate some fits below and check back.</p>
       )}
       <ol className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {board.data?.map((entry) => (
+        {board.data?.board.map((entry) => (
           <li key={entry.post.id} aria-label={`Number ${entry.rank}`}>
             <p className="mb-2 text-sm font-bold">
               #{entry.rank} · {entry.average.toFixed(1)} / 10 <span className="font-normal text-muted-foreground">from {entry.total} ratings</span>
@@ -52,6 +52,19 @@ function FitOfWeek() {
           </li>
         ))}
       </ol>
+      {board.data && board.data.recent.length > 0 && (
+        <section aria-label="Still collecting ratings" className="mt-10">
+          <h2 className="text-lg font-extrabold tracking-tight">New this week</h2>
+          <p className="mt-1 text-sm text-muted-foreground">These fits are still collecting ratings. Rate them to help them reach the board.</p>
+          <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {board.data.recent.map((post) => (
+              <li key={post.id}>
+                <PostCard post={post} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {wins.data && wins.data.length > 0 && (
         <section aria-label="Hall of fame" className="mt-10">
           <h2 className="text-lg font-extrabold tracking-tight">Hall of fame</h2>
