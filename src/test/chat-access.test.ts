@@ -200,6 +200,7 @@ it("replaces a background by deleting the old file, and blocks suspended account
   const other = `${MEMBER}/${"44444444-4444-4444-8444-444444444444"}.gif`;
   await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: pathFor(MEMBER) });
   await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: other });
+  console.log('DEBUG', JSON.stringify(state.removed), JSON.stringify(state.tables.wc_chat_backgrounds));
   expect(state.removed).toEqual([pathFor(MEMBER)]);
   expect(state.tables.wc_chat_backgrounds).toHaveLength(1);
   state.tables.profiles.find((p) => p.id === MEMBER)!.suspended = true;
