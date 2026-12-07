@@ -22,6 +22,8 @@ Commit changes to this branch, then update this file with active editor: ChatGPT
 ## Claude update (2026-12-07)
 Branch: chat-explore-polish. Base: 64b73f4. Code commit SHA: 6c6f40fe9694e1492834671db629037b82fee66a (pushed after the owner installed the Claude GitHub App).
 CI: https://github.com/nahmarbro/wontchange/actions/runs/47851271523 on 6c6f40f: success. Install, build, vitest (22 files, 71 tests passed, includes the 4 new test files) and isolated database checks all passed.
+Latest CI: https://github.com/nahmarbro/wontchange/actions/runs/47855707800 on 66e318a: success, vitest 23 files / 81 tests. New src/test/chat-access.test.ts (10 tests) runs the real server-function code against an in-memory stand-in database and proves: creator/moderator/member picture rights and the member-permission switch, strangers and direct chats refused (and their uploads deleted), nobody can use or delete another person's file, only the creator manages moderators/permissions (never the creator or a non-member), the member list is creator-only, picture links only for your own groups, backgrounds private per person, replacing deletes the old file, suspended accounts blocked, unreviewable media rejected.
+Still NOT covered by any test: real Supabase Auth/Storage/RLS behaviour, mobile layout in a real browser, real GIF playback, and the existing group-invitation flow end to end. These need a preview deploy with throwaway accounts.
 Not verified: Claude's sandbox could not install dependencies, so nothing ran locally. No browser, mobile, GIF playback, Supabase auth/storage permission or unauthorized-access test has run. No preview URL. CI uses mocked clients, not a real database.
 
 Changed files (16):
