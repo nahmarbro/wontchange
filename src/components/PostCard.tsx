@@ -16,6 +16,7 @@ import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrown } from "@/components/FitCrown";
 import { NearViewport } from "@/components/NearViewport";
+import { SaveToBoard } from "@/components/SaveToBoard";
 import {
   OutfitRating,
   PinButton,
@@ -319,6 +320,7 @@ export function PostCard({
         <NearViewport>
         <div className="mt-3 flex flex-wrap gap-3">
           <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
+          {user && post.status === "published" && <SaveToBoard postId={String(post.id)} />}
           <FollowButton
             client={supabase}
             currentUserId={user?.id ?? null}

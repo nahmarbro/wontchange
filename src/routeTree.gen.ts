@@ -14,6 +14,8 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as FitRouteImport } from './routes/fit'
+import { Route as ChallengesRouteImport } from './routes/challenges'
+import { Route as BoardsRouteImport } from './routes/boards'
 import { Route as SafetyRouteImport } from './routes/safety'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -43,6 +45,16 @@ const PeopleRoute = PeopleRouteImport.update({
 const FitRoute = FitRouteImport.update({
   id: '/fit',
   path: '/fit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChallengesRoute = ChallengesRouteImport.update({
+  id: '/challenges',
+  path: '/challenges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoardsRoute = BoardsRouteImport.update({
+  id: '/boards',
+  path: '/boards',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SafetyRoute = SafetyRouteImport.update({
@@ -81,6 +93,8 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/people': typeof PeopleRoute
   '/fit': typeof FitRoute
+  '/challenges': typeof ChallengesRoute
+  '/boards': typeof BoardsRoute
   '/safety': typeof SafetyRoute
   '/shop': typeof ShopRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -93,6 +107,8 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/people': typeof PeopleRoute
   '/fit': typeof FitRoute
+  '/challenges': typeof ChallengesRoute
+  '/boards': typeof BoardsRoute
   '/safety': typeof SafetyRoute
   '/shop': typeof ShopRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -107,6 +123,8 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/people': typeof PeopleRoute
   '/fit': typeof FitRoute
+  '/challenges': typeof ChallengesRoute
+  '/boards': typeof BoardsRoute
   '/safety': typeof SafetyRoute
   '/shop': typeof ShopRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -121,6 +139,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/people'
     | '/fit'
+    | '/challenges'
+    | '/boards'
     | '/safety'
     | '/shop'
     | '/admin'
@@ -133,6 +153,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/people'
     | '/fit'
+    | '/challenges'
+    | '/boards'
     | '/safety'
     | '/shop'
     | '/admin'
@@ -146,6 +168,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/people'
     | '/fit'
+    | '/challenges'
+    | '/boards'
     | '/safety'
     | '/shop'
     | '/_authenticated/admin'
@@ -160,6 +184,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PeopleRoute: typeof PeopleRoute
   FitRoute: typeof FitRoute
+  ChallengesRoute: typeof ChallengesRoute
+  BoardsRoute: typeof BoardsRoute
   SafetyRoute: typeof SafetyRoute
   ShopRoute: typeof ShopRoute
   TagTagRoute: typeof TagTagRoute
@@ -201,6 +227,20 @@ declare module '@tanstack/react-router' {
       path: '/fit'
       fullPath: '/fit'
       preLoaderRoute: typeof FitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/challenges': {
+      id: '/challenges'
+      path: '/challenges'
+      fullPath: '/challenges'
+      preLoaderRoute: typeof ChallengesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/boards': {
+      id: '/boards'
+      path: '/boards'
+      fullPath: '/boards'
+      preLoaderRoute: typeof BoardsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/safety': {
@@ -267,6 +307,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PeopleRoute: PeopleRoute,
   FitRoute: FitRoute,
+  ChallengesRoute: ChallengesRoute,
+  BoardsRoute: BoardsRoute,
   SafetyRoute: SafetyRoute,
   ShopRoute: ShopRoute,
   TagTagRoute: TagTagRoute,

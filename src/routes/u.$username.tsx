@@ -21,7 +21,8 @@ import { reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrownRow } from "@/components/FitCrown";
-import { StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
+import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components/ProfileStyle";
+import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
 import { MusicBar, PostCard } from "@/components/PostCard";
 import { StoriesBar } from "@/components/StoriesBar";
 export const Route = createFileRoute("/u/$username")({
@@ -79,6 +80,7 @@ function ProfilePage() {
   const { data: stories } = useSuspenseQuery(storiesQuery(u));
   const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
   const backgroundUrl = extras?.background_url;
+  const style = useProfileStyle(p.id).data;
   const [wideBackgroundUrl, setWideBackgroundUrl] = useState<string | null>(null);
   const measureBackground = useCallback((image: HTMLImageElement | null) => {
     if (!image?.naturalHeight || !backgroundUrl) return;
@@ -120,6 +122,7 @@ function ProfilePage() {
     "--muted-foreground": `color-mix(in oklab, ${fg} 65%, transparent)`,
     "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
         backgroundColor: bg,
+    ...(style?.accent ? { "--primary": style.accent, "--primary-foreground": readableOn(style.accent) } : {}),
   } as CSSProperties;
   if (extras?.suspended)
     return (
@@ -163,6 +166,8 @@ function ProfilePage() {
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /></div>
             {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
+            <ProfileStatus userId={p.id} />
+            {user?.id === p.id && <ProfileStyleEditor userId={p.id} />}
             <FitCrownRow userId={p.id} />
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
             <div className="mt-4 flex flex-wrap gap-4">
@@ -197,7 +202,7 @@ function ProfilePage() {
           <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />
         ) : (
           <>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={`mt-6 grid gap-4 ${style?.layout === "list" ? "mx-auto max-w-xl" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
               {posts.map((post, i) => (
                 <PostCard key={post.id} post={post} eager={i < 3} showProfileBackdrop={!!backgroundUrl} />
               ))}
