@@ -136,6 +136,13 @@ async function contactIds(db: SupabaseClient, id: string) {
   return ids;
 }
 
+async function noteAvatarUrl(db: SupabaseClient, path: unknown) {
+  if (typeof path !== "string" || !path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  const { data, error } = await db.storage.from("avatars").createSignedUrl(path, 3600);
+  return error ? null : data?.signedUrl ?? null;
+}
+
 export const getContactInboxNotes = createServerFn({method:"GET"})
   .middleware([requireSupabaseAuth])
   .handler(async ({context}) => {
@@ -148,7 +155,7 @@ export const getContactInboxNotes = createServerFn({method:"GET"})
     if (result.error) throw new Error("Could not load shared notes.");
     return Promise.all((result.data ?? []).map(async (row) => {
       const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:typeof profile?.avatar_url === "string" ? profile.avatar_url : null,song_title:attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
+      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:await noteAvatarUrl(db, profile?.avatar_url),song_title:attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
     }));
   });
 
