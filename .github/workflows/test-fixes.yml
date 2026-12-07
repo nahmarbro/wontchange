@@ -32,3 +32,5 @@ jobs:
         run: bun run build
       - name: Run tests
         run: bun run test --passWithNoTests
+      - name: Run isolated database checks
+        run: bun run test:database
