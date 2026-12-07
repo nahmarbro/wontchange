@@ -76,3 +76,9 @@ Tested: scratch Postgres (permissions, limits, recipient filtering, blocked user
 
 ## Claude update: library songs in posts, stories and notes (2026-12-07)
 New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a song from the shared music library (wc3_tracks). Composer (posts and stories): createPost accepts trackId and links it through wc3_post_music after the post exists (a linking failure never loses the post; the message says the song couldn't be attached). Notes: wc_inbox_notes.track_id (migration wc65_notes_library_track applied, src/lib/notes-library-track.sql); a library song replaces the profile song; getInboxNoteSong signs the file from the wc3-music bucket for at most 90 seconds, only for the owner or mutual followers, and returns nothing if the track is gone, the note expired or the owner is paused. Existing posts already had "ADD LIBRARY MUSIC". Tested with mocks in CI (191 tests); not tried on a real device or against real audio playback.
+
+## SoundCloud and Spotify song links (posts and stories)
+- A post or story can carry one SoundCloud or Spotify link ("Link a SoundCloud or Spotify song" under the library picker). It shows as a LISTEN ON SOUNDCLOUD / SPOTIFY button that opens the song on the real site in a new tab. Nothing is downloaded or copied.
+- `src/lib/music-links.ts` is the allowlist (soundcloud.com, on.soundcloud.com, open.spotify.com, spotify.link; https only, no ports or logins; tracking query strings dropped). The same check runs in the composer, in `createPost` and again when the button renders.
+- Table `wc65_post_music_links` (service role only, applied as migration wc65_post_music_links; SQL in `src/lib/music-links.sql`). Read in `posts.server.ts` for published posts. A link cannot be combined with an uploaded song or a library song.
+- Not done: notes, and comments. Not tried on a phone yet.

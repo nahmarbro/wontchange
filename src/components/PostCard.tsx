@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Flag, Heart, Music, Trash2 } from "lucide-react";
+import { MusicLinkChip } from "@/components/MusicLinkPicker";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { FeedPost } from "@/lib/posts.server";
@@ -270,6 +271,11 @@ export function PostCard({
         <div className={transparentPhoto ? "flow-root bg-card px-4" : "px-4"}>
           <MusicBar url={post.music_url} title={post.music_title || "Post music"} />
           {post.library_music && <MusicBar url={post.library_music.url} title={post.library_music.title || "Library music"} />}
+        </div>
+      )}
+      {post.music_link && (
+        <div className={transparentPhoto ? "flow-root bg-card px-4" : "px-4"}>
+          <MusicLinkChip link={post.music_link} />
         </div>
       )}
       <div className={transparentPhoto ? "bg-card p-4" : "p-4"}>

@@ -8,6 +8,8 @@ import { CAROUSEL_PHOTO_LIMIT, createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
 import { musicUploadMime } from "@/lib/upload-media";
 import { LibrarySongPicker, type LibraryTrack } from "@/components/LibrarySongPicker";
+import { MusicLinkPicker } from "@/components/MusicLinkPicker";
+import { parseMusicLink } from "@/lib/music-links";
 
 const field = "w-full border border-border bg-background px-3 py-2 text-sm focus:outline-hidden";
 const MAX_PHOTOS = 10;
@@ -37,6 +39,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const [music, setMusic] = useState<File | null>(null);
   const [musicTitle, setMusicTitle] = useState("");
   const [track, setTrack] = useState<LibraryTrack | null>(null);
+  const [musicLink, setMusicLink] = useState("");
 
   const previews = useMemo(
     () => mediaFiles.map((f) => ({ file: f, url: URL.createObjectURL(f) })),
@@ -80,6 +83,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
 
   const submit = useMutation({
     mutationFn: async () => {
+      if (musicLink.trim() && !music && !track && !parseMusicLink(musicLink)) throw new Error("That isn't a SoundCloud or Spotify song link.");
       if (mediaFiles.length > 1 && mediaFiles.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
         throw new Error("Each carousel photo must be 8 MB or smaller.");
       }
@@ -98,6 +102,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
           extraMediaPaths,
           musicTitle: music ? musicTitle || music.name.replace(/\.[^.]+$/, "") : "",
           ...(track && !music ? { trackId: track.id } : {}),
+          ...(musicLink.trim() && !music && !track ? { musicLink: musicLink.trim() } : {}),
         },
       });
       return res;
@@ -105,7 +110,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.message, { duration: 8000 }); return; }
       toast.success(r.message);
-      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle(""); setTrack(null);
+      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle(""); setTrack(null); setMusicLink("");
       qc.invalidateQueries();
       onDone?.();
     },
@@ -211,6 +216,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
       )}
 
       {!music && <LibrarySongPicker value={track} onChange={setTrack} disabled={submit.isPending} />}
+      {!music && !track && <MusicLinkPicker value={musicLink} onChange={setMusicLink} disabled={submit.isPending} />}
 
       <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim())} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
         {submit.isPending ? "SAFETY CHECK…" : kind === "story" ? "SHARE STORY" : "POST"}

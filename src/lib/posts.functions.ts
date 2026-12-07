@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { extractHashtags } from "./hashtags";
 import { blockedMessage, combine } from "./moderation";
+import { parseMusicLink } from "./music-links";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const ownPath = z.string().max(300).nullable();
@@ -200,6 +201,7 @@ const createInput = z.object({
   musicPath: ownPath,
   musicTitle: z.string().max(100),
   trackId: z.string().uuid().optional(),
+  musicLink: z.string().max(300).optional(),
 });
 
 export const CAROUSEL_PHOTO_LIMIT = 8 * 1024 * 1024;
@@ -337,6 +339,13 @@ export const createPost = createServerFn({ method: "POST" })
       const track = await library.from("wc3_tracks").select("id").eq("id", data.trackId).maybeSingle();
       const linked = track.data ? await library.from("wc3_post_music").upsert({ post_id: postId, track_id: data.trackId }, { onConflict: "post_id" }) : { error: true };
       if (linked.error) songNote = " The song couldn't be attached.";
+    }
+    // A SoundCloud or Spotify link is saved after the post exists; anything else is turned away, and a problem never loses the post.
+    if (data.musicLink?.trim() && !data.musicPath && !data.trackId) {
+      const link = parseMusicLink(data.musicLink);
+      const linkDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+      const saved = link ? await linkDb.from("wc65_post_music_links").upsert({ post_id: postId, provider: link.provider, url: link.url }, { onConflict: "post_id" }) : { error: true };
+      if (saved.error) songNote = " The song link couldn't be attached.";
     }
     if (status === "pending") return { ok: true as const, message: "Thanks! A moderator will check your post before it goes live." + songNote };
     return { ok: true as const, message: (data.kind === "story" ? "Story posted for 24 hours." : "Posted!") + songNote };

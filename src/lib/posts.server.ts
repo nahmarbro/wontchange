@@ -11,6 +11,7 @@ export type FeedPost = {
   music_url: string | null;
   music_title: string;
   library_music?: { url: string; title: string };
+  music_link?: { provider: "soundcloud" | "spotify"; url: string };
   profile_music?: { url: string; title: string };
   status: string;
   created_at: string;
@@ -74,6 +75,18 @@ async function getLibraryMusic(rows: Row[]) {
   return music;
 }
 
+async function getMusicLinks(rows: Row[]) {
+  const postIds = rows.filter((row) => row.kind === "post" && row.status === "published").map((row) => row.id);
+  const links = new Map<string, { provider: "soundcloud" | "spotify"; url: string }>();
+  if (!postIds.length) return links;
+  const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+  const { data } = await db.from("wc65_post_music_links").select("post_id, provider, url").in("post_id", postIds);
+  for (const row of data ?? []) {
+    if ((row.provider === "soundcloud" || row.provider === "spotify") && typeof row.url === "string") links.set(row.post_id, { provider: row.provider, url: row.url });
+  }
+  return links;
+}
+
 function publicAvatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (/^https?:\/\//.test(path)) return path;
@@ -90,9 +103,10 @@ export async function toFeedPosts(rows: unknown[], includeProfileMusic = false):
       ? profile.music_path
       : null;
   });
-  const [mediaUrls, libraryMusic] = await Promise.all([
+  const [mediaUrls, libraryMusic, musicLinks] = await Promise.all([
     signBatch("media", posts.flatMap((post, index) => [post.media_path, post.music_path, profileMusicPaths[index]])),
     getLibraryMusic(posts),
+    getMusicLinks(posts),
   ]);
   return posts.map((r, index) => {
     const musicUrl = mediaUrls.get(r.music_path ?? "") ?? null;
@@ -109,6 +123,7 @@ export async function toFeedPosts(rows: unknown[], includeProfileMusic = false):
       music_url: musicUrl,
       music_title: r.music_title,
       library_music: libraryTrack,
+      music_link: musicLinks.get(r.id),
       profile_music: profileTrack,
       status: r.status,
       created_at: r.created_at,
