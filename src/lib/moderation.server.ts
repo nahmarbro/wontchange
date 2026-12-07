@@ -32,6 +32,27 @@ export function configureWorkersSafetyAI(binding: unknown): void {
   }
 }
 
+/**
+ * The Worker entry may not receive the Cloudflare bindings object, so fall back to the runtime's own
+ * `cloudflare:workers` env at call time. The specifier is computed so bundlers and tests leave it alone.
+ */
+async function resolveWorkersAI(): Promise<WorkersSafetyAI | null> {
+  const configured = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
+  if (configured) return configured;
+  try {
+    const specifier = "cloudflare:" + "workers";
+    const runtime = (await import(/* @vite-ignore */ specifier)) as { env?: Record<string, unknown> };
+    const binding = runtime.env?.AI as WorkersSafetyAI | undefined;
+    if (binding && typeof binding.run === "function") {
+      (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI = binding;
+      return binding;
+    }
+  } catch {
+    // Not running on Cloudflare Workers (tests, local node).
+  }
+  return null;
+}
+
 async function supplementalTextReview(text: string): Promise<Verdict | null> {
   const ai = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
   if (!ai || !text.trim()) return null;
@@ -87,7 +108,7 @@ function workersReply(result: unknown): string {
  * Returns null whenever it cannot reach a clear verdict for EVERY image, so callers keep failing closed.
  */
 async function workersImageReview(images: { kind: "image"; url: string }[]): Promise<{ verdict: Verdict | null; why: string }> {
-  const ai = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
+  const ai = await resolveWorkersAI();
   if (!ai) return { verdict: null, why: "free reviewer not connected (no AI binding)" };
   if (!images.length) return { verdict: null, why: "no image to review" };
   let unclear = "";
