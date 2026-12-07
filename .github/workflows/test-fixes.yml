@@ -9,6 +9,7 @@ on:
       - inbox-polish
       - avatar-transparency-fix
       - notes-save-hotfix
+      - voice-call-preview
   workflow_dispatch:
 
 permissions:
