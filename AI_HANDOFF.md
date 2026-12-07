@@ -1,6 +1,6 @@
 # Wontchange AI handoff
 
-Active editor: ChatGPT once the owner applies Claude's patch (Claude has stopped editing). This is a cooperative protocol, not a technical lock.
+Active editor: ChatGPT (Claude has stopped editing; control returned by the owner). This is a cooperative protocol, not a technical lock.
 
 Repository: nahmarbro/wontchange. Branch: chat-explore-polish. Inspect actual HEAD and main before editing. Last observed code comparison: one commit ahead, zero behind; 13 additions and 2 deletions in src/components/wontchange-v6-social.tsx. No passing CI or production deployment verified.
 
@@ -20,26 +20,22 @@ Commit changes to this branch, then update this file with active editor: ChatGPT
 
 
 ## Claude update (2026-12-07)
-Branch: chat-explore-polish. Base SHA inspected: 64b73f4 (CI run 47816624415 on that SHA: success for build, tests, database checks).
-New code commit SHA: NONE. Claude could not push. `git push` returned 403 ("Claude doesn't have GitHub access to nahmarbro/wontchange"), and the GitHub connector returned 403 "Resource not accessible by integration" when creating a tree. Nothing was committed, so there is no new commit SHA, no CI run and no preview URL. The work is delivered as claude-chat-explore.patch (git apply against 64b73f4).
+Branch: chat-explore-polish. Base: 64b73f4. Code commit SHA: 6c6f40fe9694e1492834671db629037b82fee66a (pushed after the owner installed the Claude GitHub App).
+CI: https://github.com/nahmarbro/wontchange/actions/runs/47851271523 on 6c6f40f: success. Install, build, vitest (22 files, 71 tests passed, includes the 4 new test files) and isolated database checks all passed.
+Not verified: Claude's sandbox could not install dependencies, so nothing ran locally. No browser, mobile, GIF playback, Supabase auth/storage permission or unauthorized-access test has run. No preview URL. CI uses mocked clients, not a real database.
 
-Changed files:
-- src/routes/explore.tsx, src/components/ExploreCollections.tsx: capsule people cards, collections panel, selects, retry and clear buttons; readable white text on the blurred black backdrop; focus outlines.
-- src/components/wontchange-v6-social.tsx: MessagesPanel gets optional threadBackground and threadTools slots plus CSS for a full-thread background with a dark scrim (bubbles keep their own solid colors).
-- src/routes/_authenticated/messages.tsx: Notes removed from the main inbox; Notes and Background now live in each open conversation.
-- NEW src/components/ConversationTools.tsx: compact collapsible Notes (reuses InboxNotes unchanged, so visibility rules are untouched) and Background controls (choose, change, reset).
-- NEW src/lib/chat-backgrounds.ts, chat-backgrounds.functions.ts, chat-background-review.server.ts: owner-only paths, membership check through wc6_inbox, GIF frame review and still-image validation reused from Notes, moderation fails closed, rejected uploads deleted, signed URLs only.
-- NEW src/lib/chat-backgrounds.sql: table and private bucket for Lovable to review and apply. NOT applied anywhere.
-- NEW group profile pictures and moderator roles (src/lib/group-pictures.ts, group-pictures.functions.ts; Group panel in ConversationTools; MessagesPanel props groupAvatars and onGroupIds; messages.tsx loads signed picture URLs). Owner's rules (as the owner asked): the group's creator controls permissions and can make members moderators; creator and moderators can always change the picture; ordinary members can only while the creator leaves "Members can change the group picture" on (default on). Pictures (JPG/PNG/GIF) use the same moderation as backgrounds and show in the inbox list and conversation header.
-- NEW tests: src/test/chat-backgrounds.test.ts, conversation-tools.test.tsx (backgrounds, Notes, group panel), explore-capsule.test.tsx, group-pictures.test.ts.
+Changed files (16):
+- src/routes/explore.tsx, src/components/ExploreCollections.tsx: capsule people cards, collections panel, selects and buttons; readable white text on the blurred black backdrop.
+- src/components/wontchange-v6-social.tsx: MessagesPanel slots threadBackground, threadTools(chatId, kind), props groupAvatars and onGroupIds, thread background CSS with a dark scrim.
+- src/routes/_authenticated/messages.tsx: Notes removed from the main inbox; wires backgrounds, tools and group pictures.
+- NEW src/components/ConversationTools.tsx: collapsible Notes (InboxNotes unchanged, so audience rules are untouched), Background controls, Group panel.
+- NEW src/lib/chat-backgrounds.ts, chat-backgrounds.functions.ts, chat-background-review.server.ts: private per-user backgrounds; membership via wc6_inbox; GIF frame review; fail-closed moderation; rejected uploads deleted; signed URLs.
+- NEW src/lib/group-pictures.ts, group-pictures.functions.ts: group pictures with roles. Creator controls permissions and can make members moderators; creator and moderators can always change the picture; ordinary members only while "Members can change the group picture" is on (default on).
+- NEW src/lib/chat-backgrounds.sql: tables, buckets and policies for Lovable. NOT APPLIED.
+- NEW tests: chat-backgrounds.test.ts, conversation-tools.test.tsx, explore-capsule.test.tsx, group-pictures.test.ts.
 
-Implemented but UNVERIFIED (never executed): everything above. Only check run: native tsc syntax pass over the 14 changed .ts/.tsx files, 0 syntax errors. That is not a type-check, build or test run. Dependencies could not be installed (registry blocked in Claude's sandbox), so install, build, vitest, test:database, auth and storage permission checks, mobile checks, GIF playback checks and unauthorized-access tests were NOT run.
-
-NOT implemented: calling (out of scope by instruction). Moderator roles apply to group pictures only; no other moderation powers were added.
-Group pictures caveat: the group/chat tables are not in this repo (the Supabase project connected to Claude is unrelated), so the owner role cannot be derived automatically. Lovable must backfill an 'owner' row per existing group and make wc61_create_group insert one (see chat-backgrounds.sql). Until then groups have no creator: members can change the picture and nobody can manage moderators.
-
-Migrations required: src/lib/chat-backgrounds.sql, which holds the chat background tables plus wc_group_roles, wc_group_settings, wc_group_pictures and the group-pictures bucket (via Lovable per AGENTS.md; test in an isolated project first). Until it is applied, getChatBackground errors and the UI shows no background (the layer simply does not render); choosing a picture will fail with an error. A foreign key from chat_id to the real chats table should be added by Lovable.
-Known design limits: GIF backgrounds follow the Notes limits (2 MB, 512 px, 16 frames). Membership check calls wc6_inbox once per change.
+Migrations required (blocking for backgrounds and group pictures): apply src/lib/chat-backgrounds.sql through Lovable (AGENTS.md forbids hand-editing drizzle/ and supabase/migrations/), tested in an isolated project first. Lovable must also add an 'owner' row in wc_group_roles for each existing group and have wc61_create_group insert one, and add foreign keys from chat_id to the real chats table. Until then: backgrounds and group pictures fail with an error (no background shows), groups have no creator, members can change the picture and nobody can assign moderators. GIF limits follow Notes (2 MB, 512 px, 16 frames).
+Remaining: apply and test the SQL; run auth, storage and unauthorized-access checks with isolated test accounts; mobile and GIF playback checks on a preview; confirm existing messaging and group invitations still work end to end. Calling is not started (separate update).
 Announcement: not published, no draft saved.
-Ready to merge: NO.
-Next steps: (1) owner grants the Claude GitHub App write access, or applies the patch locally; (2) push and read the Actions run; fix any test failures; (3) Lovable applies the SQL in an isolated project, then run auth, storage and unauthorized-access checks with test accounts; (4) Lovable backfills group owners and applies the group SQL; (5) mobile and GIF playback checks on a preview; (6) then merge decision.
+Ready to merge: NO. CI is green but the new features have not run against a real database, and the SQL is unapplied.
+Next steps for ChatGPT: review against current HEAD, coordinate the Lovable SQL, run the isolated smoke tests, then decide on merge.
