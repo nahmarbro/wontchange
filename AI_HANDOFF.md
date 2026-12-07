@@ -47,3 +47,24 @@ Note: the owner deploys on Cloudflare and does not use Lovable. Claude has not m
 
 ## Merged to main (2026-12-07)
 Owner approved the merge. main was brought to 5818f47 (earlier PR #44 had merged 3401ce3); CI, Cloudflare Workers Build and deploy passed (24 files / 87 tests). Since 3401ce3: Notes restored on the main inbox and removed from conversations (owner request); Pinterest-style masonry home feed; free Cloudflare Workers AI image-review fallback (llama-4-scout, fails closed) for chat backgrounds and group pictures only. Owner reported the live Worker had no AI binding, so the fallback could not run: the binding is now also declared in wrangler.json (name AI). If it still fails, add a Workers AI binding named AI in the Cloudflare dashboard (Worker > Settings > Bindings). No announcement published. Calling not implemented. Not verified by Claude: GIF playback, mobile layout, group invites end to end, Workers AI free-quota behaviour.
+
+## Claude update: feature build-out (2026-12-07, later)
+Active editor: Claude, then back to ChatGPT. main is at 3c09175 (fast-forwarded; CI build-and-test 36 files / 172 tests passed; Cloudflare deploy passed). Owner approved merging and applying migrations. Free plans only; no paid services; calling still NOT implemented; no announcement published; no production smoke test has run, so nothing here is "verified live".
+
+Shipped (each: SQL tested on scratch Postgres 16 first, then applied to production project ozkmtafvxpzgdwrmhyrc via Supabase migration, SQL recorded under src/lib/*.sql, UI + vitest tests, CI, fast-forward to main):
+- Reactions and replies on chat messages (message-reactions.sql; 6 emoji, max 4 per person per message; reply to a message within 2 minutes).
+- Group polls (group-polls.sql, group-polls.functions.ts): 2-6 options, 5 open per chat, close by poll creator, group creator or moderator. Text is safety-checked server-side, fail closed.
+- Fit of the week (fit-ranking.sql, fit-wins.sql, fit.ts, fit.functions.ts, routes/fit.tsx): needs 3+ ratings from others; permanent dated wins with a per-win coloured crown (FitCrown.tsx). Lookups are shared between visitors (memoFor) to save database connections.
+- Staff tags OWNER / CO-OWNER / MODERATOR on profiles only, colour chosen by the staff member (staff-roles.sql, staff-tag-colors.sql, StaffRoleBadge.tsx). Mapping used: mar owner, change co-owner (admin), yutta/mir/ihatepatchy moderators. Owner should confirm the co-owner.
+- Speed: 60s feed cache, lazy video loading, shared 5-minute role cache (role-cache.ts), card footers mount only near the viewport (NearViewport.tsx).
+- Chat settings: one "Chat settings" button with Background / Group / Polls / Events sections (ConversationTools.tsx).
+- Pinned messages, up to 3 per chat (pinned-messages.sql): creator/moderators in groups, either person in direct chats; banner above the thread.
+- Group events with going/maybe/can't RSVPs and a next-event banner (group-events.sql, group-events.functions.ts); 5 upcoming per chat; creator/group creator/moderator can cancel.
+- Challenges (src/lib/challenges.ts, routes/challenges.tsx): a daily and a weekly hashtag prompt worked out from the UTC date; no database. Entries are posts with the hashtag.
+- Boards (boards-and-profile-style.sql, boards.functions.ts, SaveToBoard.tsx, routes/boards.tsx): private named boards, 20 per person, 200 posts each; SAVE button on posts; board names safety-checked.
+- Profile mood, now playing, accent colour and posts layout (same SQL file, profile-style.functions.ts, ProfileStyle.tsx); public read, own-row writes through a checked function; text safety-checked.
+- Sign-in page layout and header sign-out alignment fixes.
+Routes /challenges and /boards were added to src/routeTree.gen.ts by hand (generated file is committed).
+
+Not verified: all of the above ran only against mocks in CI and a scratch database; nothing was exercised in a browser, on a phone, or with real accounts. The Supabase free plan had connection-slot exhaustion (53300) during busy moments; code now makes fewer requests, but if it recurs the options are waiting or a paid plan (owner chose to stay free). Safety and moderation checks were not weakened anywhere.
+Next steps for ChatGPT: review against HEAD, run isolated-account smoke tests (chat reactions/polls/pins/events, boards save, profile style, challenges page), then decide on any announcement. Owner must explicitly resume ChatGPT.
