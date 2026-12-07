@@ -417,10 +417,11 @@ function AnnouncementForm() {
         className="w-full border border-border bg-background p-3 text-sm"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        rows={4}
-        maxLength={1000}
+        rows={12}
+        maxLength={2150}
         disabled={publish.isPending}
       />
+      <p className="text-xs text-muted-foreground">{text.length} / 2150 characters</p>
       <p className="text-sm text-muted-foreground">Your announcement appears across the app for three hours. A reminder stays in Notifications.</p>
       <Button type="submit" disabled={!text.trim() || publish.isPending}>
         {publish.isPending ? "Submitting…" : "Publish announcement"}

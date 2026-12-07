@@ -53,11 +53,13 @@ export const getFeed = createServerFn({ method: "GET" })
   });
 
 export const APP_UPDATE_TAG = "appupdate";
+/** Posts allow 2200 characters in total and the announcement adds "\n\n#appupdate" (12), so keep a little room. */
+export const ANNOUNCEMENT_MAX_CHARS = 2150;
 const ANNOUNCEMENT_LIFETIME_MS = 3 * 60 * 60 * 1000;
 
 export const publishAppAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ text: z.string().trim().min(1).max(1000) }).parse(data))
+  .inputValidator((data) => z.object({ text: z.string().trim().min(1).max(ANNOUNCEMENT_MAX_CHARS) }).parse(data))
   .handler(async ({ data, context }) => {
     const db = await admin();
     const ownerDb = context.supabase as unknown as import("@supabase/supabase-js").SupabaseClient;
