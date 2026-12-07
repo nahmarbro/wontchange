@@ -25,6 +25,16 @@ function attachedSongTitle(ownerId: string, path: string | null, profile: MusicP
     : null;
 }
 
+/** Titles for notes that use a song from the shared music library (looked up separately so a missing track never hides the note). */
+async function libraryTitles(db: SupabaseClient, ids: (string | null | undefined)[]) {
+  const wanted = [...new Set(ids.filter((id): id is string => typeof id === "string"))];
+  const titles = new Map<string, string>();
+  if (!wanted.length) return titles;
+  const found = await db.from("wc3_tracks").select("id,title,artist").in("id", wanted);
+  for (const t of found.data ?? []) titles.set(t.id as string, [t.title, t.artist].filter(Boolean).join(" — "));
+  return titles;
+}
+
 function belongsToNoteOwner(path: string, ownerId: string) {
   return path.startsWith(ownerId + "/") && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|gif)$/.test(path);
 }
@@ -69,8 +79,15 @@ export const publishInboxNote = createServerFn({method:"POST"})
     const db = await admin();
     const profile = await db.from("profiles").select(musicProfileFields).eq("id",context.userId).single();
     if (profile.error || !profile.data || profile.data.suspended) throw new Error("An active profile is required.");
-    const musicPath = data.includeMusic ? profile.data.music_path as string | null : null;
-    if (data.includeMusic && !attachedSongTitle(context.userId, musicPath, profile.data as MusicProfile)) {
+    let trackId: string | null = null;
+    if (data.trackId) {
+      const track = await db.from("wc3_tracks").select("id").eq("id", data.trackId).maybeSingle();
+      if (track.error || !track.data) throw new Error("That song is no longer in the music library.");
+      trackId = data.trackId;
+    }
+    // A library song replaces the profile song; a note carries one song at most.
+    const musicPath = !trackId && data.includeMusic ? profile.data.music_path as string | null : null;
+    if (!trackId && data.includeMusic && !attachedSongTitle(context.userId, musicPath, profile.data as MusicProfile)) {
       throw new Error("Choose an approved profile song before adding it to a note.");
     }
     const previous = await db.from("wc_inbox_notes").select("photo_path,expires_at")
@@ -88,7 +105,7 @@ export const publishInboxNote = createServerFn({method:"POST"})
     const now = Date.now();
     const result = await db.from("wc_inbox_notes").upsert({
       user_id:context.userId, body:data.text, audience:data.audience,
-      created_at:new Date(now).toISOString(), expires_at:noteExpiry(now), music_path:musicPath, photo_path:photoPath,
+      created_at:new Date(now).toISOString(), expires_at:noteExpiry(now), music_path:musicPath, track_id:trackId, photo_path:photoPath,
     });
     if (result.error) throw new Error("Could not save your note.");
     return {ok:true};
@@ -97,17 +114,18 @@ export const getOwnInboxNote = createServerFn({method:"GET"})
   .middleware([requireSupabaseAuth])
   .handler(async ({context}) => {
     const db = await admin();
-    const result = await db.from("wc_inbox_notes").select(`body,audience,expires_at,music_path,photo_path,profiles!inner(${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`body,audience,expires_at,music_path,track_id,photo_path,profiles!inner(${musicProfileFields})`)
       .eq("user_id",context.userId).gt("expires_at",new Date().toISOString()).maybeSingle();
     if (result.error) throw new Error("Could not load your note.");
     if (!result.data) return null;
-    const { body, audience, expires_at, music_path, photo_path, profiles } = result.data;
+    const { body, audience, expires_at, music_path, track_id, photo_path, profiles } = result.data;
     const profile = Array.isArray(profiles) ? profiles[0] : profiles;
+    const library = await libraryTitles(db, [track_id as string | null]);
     return {
       body: body as string,
       audience: audience as string,
       expires_at: expires_at as string,
-      song_title: attachedSongTitle(context.userId, music_path, profile),
+      song_title: (track_id ? library.get(track_id as string) ?? null : null) ?? attachedSongTitle(context.userId, music_path, profile),
       photo_url: await notePhotoUrl(db, context.userId, photo_path, expires_at),
       has_photo: Boolean(photo_path),
     };
@@ -149,13 +167,14 @@ export const getContactInboxNotes = createServerFn({method:"GET"})
     const db = await admin();
     const ids = await contactIds(db, context.userId);
     if (!ids.length) return [];
-    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,photo_path,profiles!inner(username,avatar_url,${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,track_id,photo_path,profiles!inner(username,avatar_url,${musicProfileFields})`)
       .in("user_id",ids).eq("audience","contacts").eq("profiles.suspended",false)
       .gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(100);
     if (result.error) throw new Error("Could not load shared notes.");
+    const library = await libraryTitles(db, (result.data ?? []).map((row) => row.track_id as string | null));
     return Promise.all((result.data ?? []).map(async (row) => {
       const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:await noteAvatarUrl(db, profile?.avatar_url),song_title:attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
+      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:await noteAvatarUrl(db, profile?.avatar_url),song_title:(row.track_id ? library.get(row.track_id as string) ?? null : null) ?? attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
     }));
   });
 
@@ -169,7 +188,7 @@ export const getInboxNoteSong = createServerFn({ method: "GET" })
     if (!own && !(await contactIds(db, context.userId)).includes(ownerId)) return null;
 
     let note = db.from("wc_inbox_notes")
-      .select(`expires_at,music_path,profiles!inner(${musicProfileFields})`)
+      .select(`expires_at,music_path,track_id,profiles!inner(${musicProfileFields})`)
       .eq("user_id", ownerId)
       .gt("expires_at", new Date().toISOString());
     if (!own) note = note.eq("audience", "contacts");
@@ -178,8 +197,15 @@ export const getInboxNoteSong = createServerFn({ method: "GET" })
 
     const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
     const path = row.music_path as string | null;
-    if (!path || !attachedSongTitle(ownerId, path, profile)) return null;
     const ttl = Math.min(90, Math.floor((Date.parse(row.expires_at) - Date.now()) / 1000));
+    if (row.track_id) {
+      if (ttl < 1 || profile?.suspended) return null;
+      const track = await db.from("wc3_tracks").select("storage_path").eq("id", row.track_id).maybeSingle();
+      if (track.error || !track.data?.storage_path) return null;
+      const librarySigned = await db.storage.from("wc3-music").createSignedUrl(track.data.storage_path as string, ttl);
+      return librarySigned.error ? null : librarySigned.data?.signedUrl ?? null;
+    }
+    if (!path || !attachedSongTitle(ownerId, path, profile)) return null;
     if (ttl < 1) return null;
     const signed = await db.storage.from("media").createSignedUrl(path, ttl);
     return signed.error ? null : signed.data?.signedUrl ?? null;

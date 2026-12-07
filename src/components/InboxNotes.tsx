@@ -1,4 +1,5 @@
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
+import { LibrarySongPicker, type LibraryTrack } from "@/components/LibrarySongPicker";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function InboxNotes({ userId }: { userId: string }) {
   const [audience, setAudience] = useState<NoteDraft["audience"]>("self");
   const [editing, setEditing] = useState(false);
   const [includeMusic, setIncludeMusic] = useState(false);
+  const [track, setTrack] = useState<LibraryTrack | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
@@ -42,11 +44,12 @@ export function InboxNotes({ userId }: { userId: string }) {
         const { error } = await supabase.storage.from(NOTE_PHOTO_BUCKET).upload(photoPath, photo, { contentType: photo.type });
         if (error) throw new Error("Could not upload this note photo.");
       }
-      return publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic), photoPath, keepPhoto } });
+      return publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic && !track), trackId: track?.id, photoPath, keepPhoto } });
     },
     onSuccess: () => {
       setDraft("");
       setPhoto(null);
+      setTrack(null);
       setEditing(false);
       setSaveMessage("Note saved.");
       void qc.invalidateQueries({ queryKey: key });
@@ -190,6 +193,7 @@ export function InboxNotes({ userId }: { userId: string }) {
               Add profile song · {profile.music_title || "Profile song"}
             </label>
           )}
+          <LibrarySongPicker value={track} onChange={setTrack} disabled={publish.isPending} />
           <Button type="submit" disabled={!draft.trim() || publish.isPending || remove.isPending}>
             {publish.isPending ? "Saving…" : "Save note"}
           </Button>

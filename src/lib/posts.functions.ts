@@ -199,6 +199,7 @@ const createInput = z.object({
   mediaType: z.enum(["image", "video"]).nullable(),
   musicPath: ownPath,
   musicTitle: z.string().max(100),
+  trackId: z.string().uuid().optional(),
 });
 
 export const CAROUSEL_PHOTO_LIMIT = 8 * 1024 * 1024;
@@ -329,8 +330,16 @@ export const createPost = createServerFn({ method: "POST" })
       }
       return { ok: false as const, message: blockedMessage(v) };
     }
-    if (status === "pending") return { ok: true as const, message: "Thanks! A moderator will check your post before it goes live." };
-    return { ok: true as const, message: data.kind === "story" ? "Story posted for 24 hours." : "Posted!" };
+    // A song from the shared library is linked after the post exists; a problem here never loses the post.
+    let songNote = "";
+    if (data.trackId && !data.musicPath) {
+      const library = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+      const track = await library.from("wc3_tracks").select("id").eq("id", data.trackId).maybeSingle();
+      const linked = track.data ? await library.from("wc3_post_music").upsert({ post_id: postId, track_id: data.trackId }, { onConflict: "post_id" }) : { error: true };
+      if (linked.error) songNote = " The song couldn't be attached.";
+    }
+    if (status === "pending") return { ok: true as const, message: "Thanks! A moderator will check your post before it goes live." + songNote };
+    return { ok: true as const, message: (data.kind === "story" ? "Story posted for 24 hours." : "Posted!") + songNote };
   });
 
 export const deletePost = createServerFn({ method: "POST" })

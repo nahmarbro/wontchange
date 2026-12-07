@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CAROUSEL_PHOTO_LIMIT, createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
 import { musicUploadMime } from "@/lib/upload-media";
+import { LibrarySongPicker, type LibraryTrack } from "@/components/LibrarySongPicker";
 
 const field = "w-full border border-border bg-background px-3 py-2 text-sm focus:outline-hidden";
 const MAX_PHOTOS = 10;
@@ -35,6 +36,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [music, setMusic] = useState<File | null>(null);
   const [musicTitle, setMusicTitle] = useState("");
+  const [track, setTrack] = useState<LibraryTrack | null>(null);
 
   const previews = useMemo(
     () => mediaFiles.map((f) => ({ file: f, url: URL.createObjectURL(f) })),
@@ -95,6 +97,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
           musicPath,
           extraMediaPaths,
           musicTitle: music ? musicTitle || music.name.replace(/\.[^.]+$/, "") : "",
+          ...(track && !music ? { trackId: track.id } : {}),
         },
       });
       return res;
@@ -102,7 +105,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.message, { duration: 8000 }); return; }
       toast.success(r.message);
-      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle("");
+      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle(""); setTrack(null);
       qc.invalidateQueries();
       onDone?.();
     },
@@ -206,6 +209,8 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
           }} />
         </label>
       )}
+
+      {!music && <LibrarySongPicker value={track} onChange={setTrack} disabled={submit.isPending} />}
 
       <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim())} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
         {submit.isPending ? "SAFETY CHECK…" : kind === "story" ? "SHARE STORY" : "POST"}
