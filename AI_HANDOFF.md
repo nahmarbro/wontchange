@@ -55,7 +55,7 @@ Shipped (each: SQL tested on scratch Postgres 16 first, then applied to producti
 - Reactions and replies on chat messages (message-reactions.sql; 6 emoji, max 4 per person per message; reply to a message within 2 minutes).
 - Group polls (group-polls.sql, group-polls.functions.ts): 2-6 options, 5 open per chat, close by poll creator, group creator or moderator. Text is safety-checked server-side, fail closed.
 - Fit of the week (fit-ranking.sql, fit-wins.sql, fit.ts, fit.functions.ts, routes/fit.tsx): needs 3+ ratings from others; permanent dated wins with a per-win coloured crown (FitCrown.tsx). Lookups are shared between visitors (memoFor) to save database connections.
-- Staff tags OWNER / CO-OWNER / MODERATOR on profiles only, colour chosen by the staff member (staff-roles.sql, staff-tag-colors.sql, StaffRoleBadge.tsx). Mapping used: mar owner, change co-owner (admin), yutta/mir/ihatepatchy moderators. Owner should confirm the co-owner.
+- Staff tags OWNER / CO-OWNER / MODERATOR on profiles only, colour chosen by the staff member (staff-roles.sql, staff-tag-colors.sql, StaffRoleBadge.tsx). Mapping used: mar owner, change co-owner (admin), yutta/mir/ihatepatchy moderators. Owner confirmed change is the co-owner.
 - Speed: 60s feed cache, lazy video loading, shared 5-minute role cache (role-cache.ts), card footers mount only near the viewport (NearViewport.tsx).
 - Chat settings: one "Chat settings" button with Background / Group / Polls / Events sections (ConversationTools.tsx).
 - Pinned messages, up to 3 per chat (pinned-messages.sql): creator/moderators in groups, either person in direct chats; banner above the thread.
