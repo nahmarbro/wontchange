@@ -199,7 +199,9 @@ it("keeps each person's chat background private to them and to members of that c
 
 it("replaces a background by deleting the old file, and blocks suspended accounts", async () => {
   const other = `${MEMBER}/${"44444444-4444-4444-8444-444444444444"}.gif`;
+  console.log('DEBUGA', JSON.stringify(state.tables.wc_chat_backgrounds), JSON.stringify(state.removed));
   await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: pathFor(MEMBER) });
+  console.log('DEBUGB', JSON.stringify(state.tables.wc_chat_backgrounds), JSON.stringify(state.removed));
   await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: other });
   console.log('DEBUG', JSON.stringify(state.removed), JSON.stringify(state.tables.wc_chat_backgrounds));
   expect(state.removed).toEqual([pathFor(MEMBER)]);
