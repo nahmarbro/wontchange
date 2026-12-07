@@ -179,6 +179,7 @@ function GroupPanel({ chatId, userId, pill }: { chatId: string; userId: string; 
               <button type="button" className={pill} disabled={busy} onClick={() => clear.mutate()}>Remove group picture</button>
             </div>
           )}
+          {(data.role === "owner" || data.role === "moderator") && <AddPeople chatId={chatId} pill={pill} />}
           {data.canManageRoles && (
             <>
               <label className="flex items-center gap-2">
@@ -213,6 +214,61 @@ function GroupPanel({ chatId, userId, pill }: { chatId: string; userId: string; 
       )}
       {status && <p role="status">{status}</p>}
       {failure && <p role="alert">{failure.message}</p>}
+    </div>
+  );
+}
+
+/** Creator and moderators invite mutual followers into this existing group; each person still has to accept. */
+function AddPeople({ chatId, pill }: { chatId: string; pill: string }) {
+  const [query, setQuery] = useState("");
+  const [message, setMessage] = useState("");
+  const search = useMutation({
+    mutationFn: async (text: string) => {
+      const found = await supabase.rpc("wc61_search_people", { p_query: text.trim(), p_group: true });
+      if (found.error) throw new Error("Could not search people.");
+      return (found.data ?? []) as { id: string; username: string }[];
+    },
+    onMutate: () => setMessage(""),
+  });
+  const invite = useMutation({
+    mutationFn: async (person: { id: string; username: string }) => {
+      const sent = await supabase.rpc("wc65_invite_to_group", { p_chat: chatId, p_users: [person.id] });
+      if (sent.error) throw new Error(sent.error.message || "Could not send the invitation.");
+      return { person, added: Number(sent.data ?? 0) };
+    },
+    onSuccess: ({ person, added }) =>
+      setMessage(added > 0 ? `Invitation sent to @${person.username}. They join when they accept.` : `@${person.username} is already in this group or already invited.`),
+  });
+  return (
+    <div className="grid gap-1" aria-label="Add people">
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search.mutate(query);
+        }}
+      >
+        <input
+          className="min-w-0 flex-1 rounded-full border border-border bg-background/80 px-3 py-1"
+          aria-label="Search mutual followers to add"
+          placeholder="Add people (mutual followers)"
+          maxLength={24}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <button type="submit" className={pill} disabled={search.isPending}>{search.isPending ? "Searching…" : "Search"}</button>
+      </form>
+      {search.data && search.data.length === 0 && <p>No mutual followers found.</p>}
+      <ul aria-label="People to add" className="grid gap-1">
+        {(search.data ?? []).map((person) => (
+          <li key={person.id} className="flex items-center justify-between gap-2">
+            <span className="truncate">@{person.username}</span>
+            <button type="button" className={pill} disabled={invite.isPending} onClick={() => invite.mutate(person)}>Invite @{person.username}</button>
+          </li>
+        ))}
+      </ul>
+      {message && <p role="status">{message}</p>}
+      {(search.error || invite.error) && <p role="alert">{(search.error ?? invite.error)?.message}</p>}
     </div>
   );
 }

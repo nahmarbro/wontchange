@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   clearGroupPicture: vi.fn(),
   setGroupModerator: vi.fn(),
   setGroupPermissions: vi.fn(),
+  rpc: vi.fn(),
 }));
 vi.mock("@/lib/group-pictures.functions", () => ({
   getGroupAccess: mocks.getGroupAccess,
@@ -28,7 +29,7 @@ vi.mock("@/lib/chat-backgrounds.functions", () => ({
   setChatBackground: mocks.setChatBackground,
   clearChatBackground: mocks.clearChatBackground,
 }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: mocks.from } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: mocks.from }, rpc: mocks.rpc } }));
 vi.mock("@/components/InboxNotes", () => ({ InboxNotes: ({ userId }: { userId: string }) => <p>Notes for {userId}</p> }));
 
 const chatId = "44444444-4444-4444-4444-444444444444";
@@ -165,4 +166,44 @@ it("hides the change controls from people who may not change the background", as
   expect(await screen.findByText(/Only the group's creator and moderators can change it/)).toBeVisible();
   expect(screen.queryByLabelText("Choose chat background")).toBeNull();
   expect(screen.queryByRole("button", { name: "Reset background" })).toBeNull();
+});
+
+const access = (role: "owner" | "moderator" | "member") => ({
+  role, membersCanChangePicture: true, canChangePicture: true, canManageRoles: role === "owner", members: [],
+});
+
+it("lets the creator and moderators search mutual followers and invite them to the existing group", async () => {
+  for (const role of ["owner", "moderator"] as const) {
+    mocks.rpc.mockReset();
+    mocks.getGroupAccess.mockResolvedValue(access(role));
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === "wc61_search_people" ? { data: [{ id: "friend-1", username: "sam" }], error: null } : { data: 1, error: null });
+    const view = wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+    fireEvent.click(view.getByRole("button", { name: "Group" }));
+    fireEvent.change(await view.findByLabelText("Search mutual followers to add"), { target: { value: "sa" } });
+    fireEvent.click(view.getByRole("button", { name: "Search" }));
+    fireEvent.click(await view.findByRole("button", { name: "Invite @sam" }));
+    expect(await view.findByText(/Invitation sent to @sam/)).toBeVisible();
+    expect(mocks.rpc).toHaveBeenCalledWith("wc61_search_people", { p_query: "sa", p_group: true });
+    expect(mocks.rpc).toHaveBeenCalledWith("wc65_invite_to_group", { p_chat: chatId, p_users: ["friend-1"] });
+    view.unmount();
+  }
+});
+
+it("does not offer adding people to ordinary members, and shows the server's refusal", async () => {
+  mocks.getGroupAccess.mockResolvedValue(access("member"));
+  const plain = wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+  fireEvent.click(plain.getByRole("button", { name: "Group" }));
+  await plain.findByText(/Your role: member/);
+  expect(plain.queryByLabelText("Search mutual followers to add")).toBeNull();
+  plain.unmount();
+  mocks.rpc.mockReset();
+  mocks.getGroupAccess.mockResolvedValue(access("owner"));
+  mocks.rpc.mockImplementation(async (name: string) =>
+    name === "wc61_search_people" ? { data: [{ id: "friend-2", username: "kai" }], error: null } : { data: null, error: { message: "Group is full" } });
+  const owner = wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+  fireEvent.click(owner.getByRole("button", { name: "Group" }));
+  fireEvent.click(await owner.findByRole("button", { name: "Search" }));
+  fireEvent.click(await owner.findByRole("button", { name: "Invite @kai" }));
+  expect(await owner.findByRole("alert")).toHaveTextContent("Group is full");
 });
