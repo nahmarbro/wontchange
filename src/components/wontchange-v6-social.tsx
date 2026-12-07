@@ -107,7 +107,7 @@ const CSS = `
 .wc6.wc6-chat .wc6-composer{border-radius:26px;background:var(--wc6-card);margin:8px;flex-shrink:0;border:1px solid var(--wc6-line)}
 .wc6.wc6-chat .wc6-composer input[aria-label=Message]{flex:1;width:0;background:transparent}
 .wc6.wc6-chat .wc6-bubble-body{max-width:100%;overflow-wrap:anywhere}
-.wc6 .wc65-quote{font-size:12px;opacity:.8;border-left:3px solid currentColor;padding:2px 8px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.wc6 .wc65-reactions{display:flex;flex-wrap:wrap;gap:4px}.wc6 .wc65-chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-chip[aria-pressed="true"]{border-color:var(--wc6-accent)}.wc6 .wc65-actions{display:flex;align-items:center;gap:8px}.wc6 .wc65-act{font-size:14px;opacity:.55;padding:0 4px}.wc6 .wc65-act:hover,.wc6 .wc65-act:focus-visible{opacity:1}.wc6 .wc65-picker{display:flex;gap:6px;padding:4px 8px;border:1px solid var(--wc6-line);border-radius:999px;background:var(--wc6-card)}.wc6 .wc65-picker button{font-size:18px}.wc6 .wc65-replying{padding:6px 12px;font-size:12px;border-top:1px solid var(--wc6-line)}
+.wc6 .wc65-quote{font-size:12px;opacity:.8;border-left:3px solid currentColor;padding:2px 8px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.wc6 .wc65-reactions{display:flex;flex-wrap:wrap;gap:4px}.wc6 .wc65-chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-chip[aria-pressed="true"]{border-color:var(--wc6-accent)}.wc6 .wc65-actions{display:flex;align-items:center;gap:8px}.wc6 .wc65-act{font-size:14px;opacity:.55;padding:0 4px}.wc6 .wc65-act:hover,.wc6 .wc65-act:focus-visible{opacity:1}.wc6 .wc65-picker{display:flex;gap:6px;padding:4px 8px;border:1px solid var(--wc6-line);border-radius:999px;background:var(--wc6-card)}.wc6 .wc65-picker button{font-size:18px}.wc6 .wc65-pins{display:grid;gap:4px;padding:6px 12px;border-bottom:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-pin{display:flex;align-items:center;gap:8px;font-size:12px}.wc6 .wc65-pin-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wc6 .wc65-replying{padding:6px 12px;font-size:12px;border-top:1px solid var(--wc6-line)}
 @media(max-width:640px){.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 150px);max-height:none;min-height:0}}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 /* Private per-conversation background: fills the thread, scrim keeps messages readable. */
@@ -1011,7 +1011,9 @@ export function MessagesPanel(
   const [reactions, setReactions] = useState<ReactionRow[]>([]),
     [replies, setReplies] = useState<Record<string, string | null>>({}),
     [replyTo, setReplyTo] = useState<ChatMessage | null>(null),
-    [reacting, setReacting] = useState("");
+    [reacting, setReacting] = useState(""),
+    [pinned, setPinned] = useState<ChatMessage[]>([]),
+    [canPin, setCanPin] = useState(false);
   const [attachment, setAttachment] = useState<File | null>(null);
   const attachmentRef = useRef<HTMLInputElement | null>(null);
   const a = useAction(),
@@ -1035,6 +1037,12 @@ export function MessagesPanel(
           ? [...prev, { message_id: m.id, user_id: p.currentUserId, emoji }]
           : prev.filter((x) => !(x.message_id === m.id && x.user_id === p.currentUserId && x.emoji === emoji)),
       );
+    });
+  const pin = (m: ChatMessage, on: boolean) =>
+    a.run(async () => {
+      const r = await db.rpc("wc65_pin_message", { p_message: m.id, p_on: on });
+      check(r.error);
+      setPinned((prev) => (on ? [m, ...prev.filter((x) => x.id !== m.id)].slice(0, 3) : prev.filter((x) => x.id !== m.id)));
     });
   const loadRooms = async () => {
     const r = await db.rpc("wc6_inbox");
@@ -1070,6 +1078,27 @@ export function MessagesPanel(
     setMessages((prev) => (before ? [...list, ...prev] : list));
     setOlder(list.length === 50);
     if (!before) {
+      // Pins are decoration too: any failure just means no banner.
+      void (async () => {
+        try {
+          const [pin, can] = await Promise.all([
+            db.from("wc65_pinned_messages").select("message_id").eq("chat_id", id).order("created_at", { ascending: false }).limit(3),
+            db.rpc("wc65_can_pin", { p_chat: id }),
+          ]);
+          const ids = pin.error ? [] : ((pin.data ?? []) as { message_id: string }[]).map((x) => x.message_id);
+          let found: ChatMessage[] = [];
+          if (ids.length) {
+            const rows = await db.from("wc3_messages").select("id,sender_id,body,voice_path,attachment_path,attachment_kind,created_at").in("id", ids);
+            found = rows.error ? [] : ids.flatMap((mid) => ((rows.data ?? []) as ChatMessage[]).filter((m) => m.id === mid));
+          }
+          if (activeRef.current === id) {
+            setPinned(found);
+            setCanPin(!can.error && can.data === true);
+          }
+        } catch {
+          if (activeRef.current === id) setPinned([]);
+        }
+      })();
       // Reactions and replies are decoration: a failure here must never hide the messages themselves.
       const ids = list.map((m) => m.id);
       if (ids.length) {
@@ -1142,6 +1171,8 @@ export function MessagesPanel(
     setReplies({});
     setReplyTo(null);
     setReacting("");
+    setPinned([]);
+    setCanPin(false);
     setAttachment(null);
     setDraft("");
     setVoice(null);
@@ -1592,6 +1623,23 @@ export function MessagesPanel(
               )}
             </header>
             <React.Fragment key={`tools-${room.id}`}>{p.threadTools?.(room.id, room.kind)}</React.Fragment>
+            {pinned.length > 0 && (
+              <section className="wc65-pins" aria-label="Pinned messages">
+                {pinned.map((m) => (
+                  <div key={m.id} className="wc65-pin">
+                    <span aria-hidden="true">📌</span>
+                    <span className="wc65-pin-text">
+                      <strong>@{person(m.sender_id).label}</strong> {m.body || (m.voice_path ? "Voice note" : "Photo or video")}
+                    </span>
+                    {canPin && (
+                      <button type="button" className="wc65-act" aria-label="Unpin message" disabled={a.busy} onClick={() => void pin(m, false)}>
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
             <div className="wc6-messages">
               {older && (
                 <Button
@@ -1668,6 +1716,9 @@ export function MessagesPanel(
                     </time>
                     <button type="button" className="wc65-act" aria-label="React to message" onClick={() => setReacting(reacting === m.id ? "" : m.id)}>☺</button>
                     <button type="button" className="wc65-act" aria-label="Reply to message" onClick={() => setReplyTo(m)}>↩</button>
+                    {canPin && !pinned.some((x) => x.id === m.id) && (
+                      <button type="button" className="wc65-act" aria-label="Pin message" disabled={a.busy} onClick={() => void pin(m, true)}>📌</button>
+                    )}
                   </div>
                   {reacting === m.id && (
                     <div className="wc65-picker" role="group" aria-label="Choose a reaction">

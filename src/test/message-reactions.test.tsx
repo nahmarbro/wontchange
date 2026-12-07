@@ -12,25 +12,34 @@ const msgs = [
   { id: "m2", sender_id: ME, body: "hi back", voice_path: null, created_at: "2026-12-07T10:01:00Z" },
 ];
 
-function fake(opts: { reactions?: unknown[]; replies?: unknown[]; reactError?: string; reactionsTableError?: boolean } = {}) {
+function fake(opts: { reactions?: unknown[]; replies?: unknown[]; reactError?: string; reactionsTableError?: boolean; pins?: string[]; canPin?: boolean; pinError?: string } = {}) {
   const rpc = vi.fn(async (name: string, args?: Record<string, unknown>) => {
     if (name === "wc6_inbox")
       return { data: [{ id: CHAT, kind: "direct", title: "", preview: "", last_at: msgs[1].created_at, unread: 0, folder: "primary", pinned: false, member_ids: [ME, OTHER] }], error: null };
     if (name === "wc61_invites") return { data: [], error: null };
     if (name === "wc3_send") return { data: "new-msg", error: null };
+    if (name === "wc65_can_pin") return { data: opts.canPin ?? false, error: null };
+    if (name === "wc65_pin_message" && opts.pinError) return { data: null, error: { message: opts.pinError } };
     if (name === "wc65_react" && opts.reactError) return { data: null, error: { message: opts.reactError } };
     return { data: null, error: null, args };
   });
   const table = (name: string) => {
-    const result =
-      name === "wc3_messages" ? { data: [...msgs].reverse(), error: null }
-      : name === "wc65_message_reactions" ? (opts.reactionsTableError ? { data: null, error: { message: "nope" } } : { data: opts.reactions ?? [], error: null })
-      : name === "wc65_message_replies" ? { data: opts.replies ?? [], error: null }
-      : name === "profiles" ? { data: [{ id: ME, username: "me", avatar_url: null }, { id: OTHER, username: "sam", avatar_url: null }], error: null }
-      : { data: [], error: null };
+    let ids: string[] | null = null;
+    const result = () => {
+      if (name === "wc3_messages") return { data: (ids ? msgs.filter((m) => ids!.includes(m.id)) : [...msgs]).reverse(), error: null };
+      if (name === "wc65_pinned_messages") return { data: (opts.pins ?? []).map((id) => ({ message_id: id })), error: null };
+      if (name === "wc65_message_reactions") return opts.reactionsTableError ? { data: null, error: { message: "nope" } } : { data: opts.reactions ?? [], error: null };
+      if (name === "wc65_message_replies") return { data: opts.replies ?? [], error: null };
+      if (name === "profiles") return { data: [{ id: ME, username: "me", avatar_url: null }, { id: OTHER, username: "sam", avatar_url: null }], error: null };
+      return { data: [], error: null };
+    };
     const b: Record<string, unknown> = {};
-    for (const k of ["select", "eq", "order", "limit", "lt", "in"]) b[k] = () => b;
-    b.then = (res: (v: unknown) => unknown) => Promise.resolve(result).then(res);
+    for (const k of ["select", "eq", "order", "limit", "lt"]) b[k] = () => b;
+    b.in = (col: string, values: string[]) => {
+      if (name === "wc3_messages" && col === "id") ids = values;
+      return b;
+    };
+    b.then = (res: (v: unknown) => unknown) => Promise.resolve(result()).then(res);
     return b;
   };
   const client = { from: table, rpc, storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: null }) }) } } as unknown as Client;
@@ -123,3 +132,48 @@ describe("message reactions and replies", () => {
     expect(f.rpc.mock.calls.some((c) => c[0] === "wc65_set_reply")).toBe(false);
   });
 });
+
+describe("pinned messages", () => {
+  Element.prototype.scrollIntoView = vi.fn();
+
+  it("shows pinned messages in a banner at the top", async () => {
+    await open(fake({ pins: ["m1"] }));
+    const banner = await screen.findByLabelText("Pinned messages");
+    expect(banner).toHaveTextContent("@sam");
+    expect(banner).toHaveTextContent("hello there");
+  });
+
+  it("offers Pin and Unpin only to people who are allowed to pin", async () => {
+    await open(fake({ pins: ["m1"], canPin: false }));
+    await screen.findByLabelText("Pinned messages");
+    expect(screen.queryByLabelText("Pin message")).toBeNull();
+    expect(screen.queryByLabelText("Unpin message")).toBeNull();
+  });
+
+  it("pins a message through the checked function and shows it right away", async () => {
+    const f = fake({ canPin: true });
+    await open(f);
+    await waitFor(() => expect(screen.getAllByLabelText("Pin message").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByLabelText("Pin message")[1]);
+    await waitFor(() => expect(f.rpc).toHaveBeenCalledWith("wc65_pin_message", { p_message: "m2", p_on: true }));
+    expect(await screen.findByLabelText("Pinned messages")).toHaveTextContent("hi back");
+  });
+
+  it("unpins from the banner", async () => {
+    const f = fake({ pins: ["m1"], canPin: true });
+    await open(f);
+    fireEvent.click(await screen.findByLabelText("Unpin message"));
+    await waitFor(() => expect(f.rpc).toHaveBeenCalledWith("wc65_pin_message", { p_message: "m1", p_on: false }));
+    await waitFor(() => expect(screen.queryByLabelText("Pinned messages")).toBeNull());
+  });
+
+  it("shows the server's refusal and does not pin", async () => {
+    const f = fake({ canPin: true, pinError: "You can pin up to 3 messages. Unpin one first." });
+    await open(f);
+    await waitFor(() => expect(screen.getAllByLabelText("Pin message").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByLabelText("Pin message")[0]);
+    expect((await screen.findAllByText(/pin up to 3/)).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Pinned messages")).toBeNull();
+  });
+});
+
