@@ -49,6 +49,7 @@ export function MusicLinkChip({ link }: { link: MusicLink }) {
   const [, rerender] = useState(0);
   const safe = parseMusicLink(link.url);
   const embed = safe ? musicEmbed(safe, true) : null;
+  const canEmbed = !!embed;
   useEffect(() => {
     const fn = () => rerender((n) => n + 1);
     playerListeners.add(fn);
@@ -56,12 +57,12 @@ export function MusicLinkChip({ link }: { link: MusicLink }) {
   }, [id]);
   useEffect(() => {
     const node = box.current;
-    if (!embed || !node) return;
+    if (!canEmbed || !node) return;
     if (typeof IntersectionObserver === "undefined") { setActivePlayer(id); return; }
     const observer = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setActivePlayer(id); }, { threshold: 0.6 });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [embed, id]);
+  }, [canEmbed, id]);
   if (!safe) return null;
   const name = MUSIC_LINK_LABEL[safe.provider];
   if (!embed) {
