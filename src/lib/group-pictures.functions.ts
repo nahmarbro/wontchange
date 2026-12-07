@@ -28,14 +28,17 @@ async function requireGroup(userClient: SupabaseClient, chatId: string) {
 }
 
 async function accessFor(db: SupabaseClient, chatId: string, userId: string) {
-  const [role, settings] = await Promise.all([
+  const [chat, role, settings] = await Promise.all([
+    db.from("wc3_chats").select("creator_id").eq("id", chatId).maybeSingle(),
     db.from("wc_group_roles").select("role").eq("chat_id", chatId).eq("user_id", userId).maybeSingle(),
     db.from("wc_group_settings").select("members_can_change_picture").eq("chat_id", chatId).maybeSingle(),
   ]);
-  if (role.error || settings.error) throw new Error("Could not load group permissions.");
-  const current = (role.data?.role as GroupRole | undefined) ?? "member";
+  if (chat.error || role.error || settings.error || !chat.data) throw new Error("Could not load group permissions.");
+  // The group's creator is recorded on the chat itself; moderators are granted by the creator.
+  const creatorId = chat.data.creator_id as string;
+  const current: GroupRole = creatorId === userId ? "owner" : role.data?.role === "moderator" ? "moderator" : "member";
   const membersCanChangePicture = settings.data ? Boolean(settings.data.members_can_change_picture) : true;
-  return { role: current, membersCanChangePicture, ...groupPermissions(current, membersCanChangePicture) };
+  return { role: current, creatorId, membersCanChangePicture, ...groupPermissions(current, membersCanChangePicture) };
 }
 
 async function removeObject(db: SupabaseClient, path: string | null | undefined) {
@@ -67,7 +70,7 @@ export const getGroupAccess = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const room = await requireGroup(context.supabase as unknown as SupabaseClient, data.chatId);
     const db = await admin();
-    const access = await accessFor(db, data.chatId, context.userId);
+    const { creatorId, ...access } = await accessFor(db, data.chatId, context.userId);
     let members: { id: string; username: string; role: GroupRole }[] = [];
     if (access.canManageRoles) {
       const [profiles, roles] = await Promise.all([
@@ -77,7 +80,9 @@ export const getGroupAccess = createServerFn({ method: "GET" })
       if (profiles.error || roles.error) throw new Error("Could not load group members.");
       const byUser = new Map((roles.data ?? []).map((row: { user_id: string; role: GroupRole }) => [row.user_id, row.role]));
       members = (profiles.data ?? []).map((person: { id: string; username: string }) => ({
-        id: person.id, username: person.username, role: byUser.get(person.id) ?? "member",
+        id: person.id,
+        username: person.username,
+        role: person.id === creatorId ? "owner" : byUser.get(person.id) === "moderator" ? "moderator" : "member",
       }));
     }
     return { ...access, members };
@@ -147,9 +152,7 @@ export const setGroupModerator = createServerFn({ method: "POST" })
     if (!access.canManageRoles) throw new Error("Only the group's creator can manage moderators.");
     if (!room.member_ids.includes(data.userId)) throw new Error("That person is not in this group.");
     if (data.userId === context.userId) throw new Error("You already control this group.");
-    const target = await db.from("wc_group_roles").select("role").eq("chat_id", data.chatId).eq("user_id", data.userId).maybeSingle();
-    if (target.error) throw new Error("Could not update this role.");
-    if (target.data?.role === "owner") throw new Error("The group's creator cannot be changed.");
+    if (data.userId === access.creatorId) throw new Error("The group's creator cannot be changed.");
     const result = data.moderator
       ? await db.from("wc_group_roles").upsert({ chat_id: data.chatId, user_id: data.userId, role: "moderator", granted_by: context.userId }, { onConflict: "chat_id,user_id" })
       : await db.from("wc_group_roles").delete().eq("chat_id", data.chatId).eq("user_id", data.userId).eq("role", "moderator");
