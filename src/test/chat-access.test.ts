@@ -46,6 +46,7 @@ function table(name: string) {
       else rows.push({ ...payload });
       return { data: null, error: null };
     }
+    if (name === 'wc_chat_backgrounds') console.log('DEBUGSEL', JSON.stringify(filters), JSON.stringify(matches()));
     return { data: matches(), error: null };
   };
   const builder: Record<string, unknown> = {
