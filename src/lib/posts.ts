@@ -3,6 +3,17 @@ import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getProfileExtras, getStori
 
 export const feedQuery = (opts: { tag?: string; username?: string } = {}) =>
   queryOptions({ queryKey: ["feed", opts.tag ?? "", opts.username ?? ""], queryFn: () => getFeed({ data: opts }) });
+/** Explore: pages through every published post (optionally one hashtag), newest first. */
+export const exploreFeedQuery = (tag = "") =>
+  infiniteQueryOptions({
+    queryKey: ["feed", "explore", tag],
+    initialPageParam: undefined as { createdAt: string; id: string } | undefined,
+    queryFn: ({ pageParam }) => getFeed({ data: { ...(tag ? { tag } : {}), ...(pageParam ? { before: pageParam } : {}) } }),
+    getNextPageParam: (page) => {
+      const lastPost = page.at(-1);
+      if (page.length === FEED_PAGE_SIZE && lastPost) return { createdAt: lastPost.created_at, id: lastPost.id };
+    },
+  });
 export const pagedFeedQuery = () =>
   infiniteQueryOptions({
     queryKey: ["feed", "paginated"],

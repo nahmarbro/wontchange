@@ -7,10 +7,19 @@ vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   Link: ({ children, to, params: _params, ...rest }: { children?: ReactNode; to: string; params?: unknown } & Record<string, unknown>) => <a href={to} {...rest}>{children}</a>,
 }));
-vi.mock("@/lib/posts", () => ({
-  feedQuery: (filter: { tag?: string }) => ({ queryKey: ["feed", filter.tag ?? ""], queryFn: async () => (filter.tag ? [] : [{ id: "p1", media_type: null, media_url: null, caption: "hello", author: { username: "ann" } }, { id: "p2", media_type: "image", media_url: "https://x.test/a.jpg", caption: "", author: { username: "bo" } }]) }),
-  trendingQuery: () => ({ queryKey: ["trending"], queryFn: async () => [{ tag: "cats", count: 3 }] }),
-}));
+vi.mock("@/lib/posts", () => {
+  const first = [{ id: "p1", media_type: null, media_url: null, caption: "hello", author: { username: "ann" } }, { id: "p2", media_type: "image", media_url: "https://x.test/a.jpg", caption: "", author: { username: "bo" } }];
+  const second = [{ id: "p3", media_type: null, media_url: null, caption: "older", author: { username: "cy" } }];
+  return {
+    exploreFeedQuery: (tag: string) => ({
+      queryKey: ["feed", "explore", tag],
+      initialPageParam: undefined as string | undefined,
+      queryFn: async ({ pageParam }: { pageParam?: string }) => (tag ? [] : pageParam ? second : first),
+      getNextPageParam: (page: { id: string }[]) => (page[0]?.id === "p1" ? "cursor" : undefined),
+    }),
+    trendingQuery: () => ({ queryKey: ["trending"], queryFn: async () => [{ tag: "cats", count: 3 }] }),
+  };
+});
 vi.mock("@/lib/profiles", () => ({
   explorePeopleQuery: (name: string) => ({ queryKey: ["people", name], queryFn: async () => (name ? [{ id: "u1", username: "ann", display_name: "Ann", avatar_url: null }] : []) }),
 }));
@@ -67,4 +76,21 @@ it("keeps hashtag and people search working", async () => {
   const person = await screen.findByRole("link", { name: /Ann/ });
   expect(person).toHaveAttribute("href", "/u/$username");
   expect(person).toHaveClass("rounded-full");
+});
+
+it("keeps loading older posts so every photo can be reached", async () => {
+  show();
+  await screen.findByRole("button", { name: "Open post by @ann" });
+  expect(screen.queryByRole("button", { name: "Open post by @cy" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(await screen.findByRole("button", { name: "Open post by @cy" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /Open post by/ })).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+});
+
+it("falls back to the caption tile when a picture fails to load", async () => {
+  show();
+  const tile = await screen.findByRole("button", { name: "Open post by @bo" });
+  fireEvent.error(tile.querySelector("img")!);
+  expect(tile.querySelector("img")).toBeNull();
 });

@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Play, Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { feedQuery, trendingQuery } from "@/lib/posts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { exploreFeedQuery, trendingQuery } from "@/lib/posts";
 import type { FeedPost } from "@/lib/posts.server";
 import { explorePeopleQuery } from "@/lib/profiles";
 import { ProfileAvatar } from "@/components/ProfileBits";
@@ -20,6 +20,7 @@ type Tile = Pick<FeedPost, "id" | "caption" | "media_url" | "media_type" | "auth
 /** One square-ish picture in the mosaic. Every tenth tile is a big 2x2 feature, like a discovery grid. */
 function PostTile({ post, featured, onOpen }: { post: Tile; featured: boolean; onOpen: () => void }) {
   const name = post.author?.username ?? "member";
+  const [broken, setBroken] = useState(false);
   return (
     <button
       type="button"
@@ -27,13 +28,13 @@ function PostTile({ post, featured, onOpen }: { post: Tile; featured: boolean; o
       onClick={onOpen}
       className={`group relative block overflow-hidden bg-white/10 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${featured ? "col-span-2 row-span-2" : "aspect-[3/4]"}`}
     >
-      {post.media_url && post.media_type === "video" ? (
+      {post.media_url && !broken && post.media_type === "video" ? (
         <>
-          <video src={post.media_url.includes("#") ? post.media_url : `${post.media_url}#t=0.001`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+          <video src={post.media_url.includes("#") ? post.media_url : `${post.media_url}#t=0.001`} muted playsInline preload="metadata" onError={() => setBroken(true)} className="absolute inset-0 h-full w-full object-cover" />
           <Play aria-hidden="true" className="absolute right-2 top-2 h-5 w-5 fill-white text-white drop-shadow" />
         </>
-      ) : post.media_url ? (
-        <img src={post.media_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+      ) : post.media_url && !broken ? (
+        <img src={post.media_url} alt="" loading="lazy" onError={() => setBroken(true)} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
       ) : (
         <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-white/15 to-white/5 p-3 text-center text-sm font-semibold leading-snug">
           <span className="line-clamp-6">{post.caption || "Post"}</span>
@@ -49,7 +50,22 @@ function Explore() {
   useEffect(() => { setCollectionId(""); }, [user?.id]);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
-  const posts = useQuery(feedQuery(tag ? { tag } : {}));
+  const posts = useInfiniteQuery(exploreFeedQuery(tag));
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    return (posts.data?.pages.flat() ?? []).filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
+  }, [posts.data]);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = posts;
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || !hasNextPage || typeof IntersectionObserver === "undefined") return;
+    const watcher = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
+    }, { rootMargin: "800px" });
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
   const trending = useQuery(trendingQuery());
   const peopleMode = search.trim().startsWith("@");
   const term = peopleMode ? search.trim().slice(1).trim().toLowerCase() : "";
@@ -60,7 +76,7 @@ function Explore() {
   }, [term]);
   const people = useQuery(explorePeopleQuery(requestedName));
   const [openId, setOpenId] = useState("");
-  const openPost = (posts.data ?? []).find((post) => post.id === openId);
+  const openPost = items.find((post) => post.id === openId);
   useEffect(() => {
     if (!openId) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpenId(""); };
@@ -105,12 +121,19 @@ function Explore() {
       {tag && <button type="button" className="ml-3 mt-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" onClick={() => {setTag("");setSearch("");}}>CLEAR SEARCH</button>}
       {posts.isPending && <p className="mt-4 px-3 text-sm">Loading posts…</p>}
       {posts.isError && <button className="ml-3 mt-4 rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-sm" onClick={() => void posts.refetch()}>Could not load posts. Try again.</button>}
-      {posts.isSuccess && !posts.data.length && <p className="mt-4 px-3 text-sm text-white/70">No posts found.</p>}
+      {posts.isSuccess && !items.length && <p className="mt-4 px-3 text-sm text-white/70">No posts found.</p>}
       <div className="mt-3 grid grid-cols-3 gap-0.5 [grid-auto-flow:dense]" data-testid="explore-mosaic">
-        {(posts.data ?? []).map((post, index) => (
+        {items.map((post, index) => (
           <PostTile key={post.id} post={post} featured={index % 10 === 0} onOpen={() => setOpenId(post.id)} />
         ))}
       </div>
+      {(posts.hasNextPage || posts.isFetchNextPageError) && (
+        <div ref={sentinel} className="mt-4 text-center">
+          <button type="button" disabled={posts.isFetchingNextPage} onClick={() => void posts.fetchNextPage()} className="rounded-full border border-white/30 bg-white/10 px-5 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50">
+            {posts.isFetchingNextPage ? "Loading…" : posts.isFetchNextPageError ? "Try loading more again" : "Load more"}
+          </button>
+        </div>
+      )}
       {openPost && (
         <div role="dialog" aria-modal="true" aria-label="Post" className="fixed inset-0 z-50 overflow-y-auto bg-black/90 p-3 backdrop-blur-sm" onClick={() => setOpenId("")}>
           <div className="mx-auto max-w-md" onClick={(event) => event.stopPropagation()}>
