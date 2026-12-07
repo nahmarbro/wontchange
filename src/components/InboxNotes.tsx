@@ -25,6 +25,7 @@ export function InboxNotes({ userId }: { userId: string }) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
   const [now, setNow] = useState(Date.now);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const qc = useQueryClient();
@@ -47,6 +48,7 @@ export function InboxNotes({ userId }: { userId: string }) {
       setDraft("");
       setPhoto(null);
       setEditing(false);
+      setSaveMessage("Note saved.");
       void qc.invalidateQueries({ queryKey: key });
     },
   });
@@ -83,6 +85,7 @@ export function InboxNotes({ userId }: { userId: string }) {
 
   function toggleEditor() {
     publish.reset();
+    setSaveMessage("");
     setPhoto(null);
     setPhotoError("");
     if (!editing) {
@@ -103,7 +106,8 @@ export function InboxNotes({ userId }: { userId: string }) {
         </Button>
       </div>
       {note.isPending && <p className="px-2 text-xs">Loading notes…</p>}
-      {note.error && <p role="alert" className="px-2 text-xs">Notes are currently unavailable.</p>}
+      {note.error && <p role="alert" className="px-2 text-xs">Could not load your current note. <button type="button" className="underline" onClick={() => void note.refetch()}>Retry</button></p>}
+      {saveMessage && <p role="status" className="px-2 text-xs">{saveMessage}</p>}
       {shared.error && <p role="alert" className="px-2 text-xs">Shared notes unavailable.</p>}
       <div className="flex items-start gap-3 overflow-x-auto overscroll-x-contain px-2 pb-3 pt-2">
         <article className="flex w-36 shrink-0 flex-col items-center gap-1">
@@ -136,7 +140,8 @@ export function InboxNotes({ userId }: { userId: string }) {
       {editing && (
         <form className="mt-3 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
-          if (!draft.trim() || publish.isPending || remove.isPending || note.isError) return;
+          if (!draft.trim() || publish.isPending || remove.isPending) return;
+          setSaveMessage("");
           publish.mutate();
         }}>
           <label htmlFor="inbox-note-body" className="text-xs">Your note · 24 hours</label>
@@ -185,7 +190,7 @@ export function InboxNotes({ userId }: { userId: string }) {
               Add profile song · {profile.music_title || "Profile song"}
             </label>
           )}
-          <Button type="submit" disabled={!draft.trim() || publish.isPending || remove.isPending || note.isError}>
+          <Button type="submit" disabled={!draft.trim() || publish.isPending || remove.isPending}>
             {publish.isPending ? "Saving…" : "Save note"}
           </Button>
           {publish.error && <p role="alert" className="text-xs">{publish.error.message}</p>}
