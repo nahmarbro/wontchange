@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as PeopleRouteImport } from './routes/people'
+import { Route as FitRouteImport } from './routes/fit'
 import { Route as SafetyRouteImport } from './routes/safety'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -37,6 +38,11 @@ const AuthRoute = AuthRouteImport.update({
 const PeopleRoute = PeopleRouteImport.update({
   id: '/people',
   path: '/people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FitRoute = FitRouteImport.update({
+  id: '/fit',
+  path: '/fit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SafetyRoute = SafetyRouteImport.update({
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/people': typeof PeopleRoute
+  '/fit': typeof FitRoute
   '/safety': typeof SafetyRoute
   '/shop': typeof ShopRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/people': typeof PeopleRoute
+  '/fit': typeof FitRoute
   '/safety': typeof SafetyRoute
   '/shop': typeof ShopRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/people': typeof PeopleRoute
+  '/fit': typeof FitRoute
   '/safety': typeof SafetyRoute
   '/shop': typeof ShopRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/people'
+    | '/fit'
     | '/safety'
     | '/shop'
     | '/admin'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/people'
+    | '/fit'
     | '/safety'
     | '/shop'
     | '/admin'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/people'
+    | '/fit'
     | '/safety'
     | '/shop'
     | '/_authenticated/admin'
@@ -147,6 +159,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   PeopleRoute: typeof PeopleRoute
+  FitRoute: typeof FitRoute
   SafetyRoute: typeof SafetyRoute
   ShopRoute: typeof ShopRoute
   TagTagRoute: typeof TagTagRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/people'
       fullPath: '/people'
       preLoaderRoute: typeof PeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fit': {
+      id: '/fit'
+      path: '/fit'
+      fullPath: '/fit'
+      preLoaderRoute: typeof FitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/safety': {
@@ -246,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   PeopleRoute: PeopleRoute,
+  FitRoute: FitRoute,
   SafetyRoute: SafetyRoute,
   ShopRoute: ShopRoute,
   TagTagRoute: TagTagRoute,

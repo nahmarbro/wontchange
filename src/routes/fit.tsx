@@ -1,0 +1,52 @@
+import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { fitOfWeekQuery, fitWinnerQuery, MIN_FIT_RATINGS } from "@/lib/fit";
+import { PostCard } from "@/components/PostCard";
+
+export const Route = createFileRoute("/fit")({
+  head: () => ({
+    meta: [
+      { title: "Fit of the week — WONTCHANGE" },
+      { name: "description", content: "The top-rated fits of the week on WONTCHANGE." },
+      { property: "og:title", content: "Fit of the week — WONTCHANGE" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: FitOfWeek,
+  errorComponent: ({ error }: ErrorComponentProps) => <main className="p-10 text-sm text-muted-foreground">{error instanceof Error ? error.message : "Something went wrong."}</main>,
+  notFoundComponent: () => <main className="p-10">Not found</main>,
+});
+
+function FitOfWeek() {
+  const board = useQuery(fitOfWeekQuery());
+  const winner = useQuery(fitWinnerQuery());
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-8">
+      <h1 className="text-2xl font-extrabold tracking-tight">Fit of the week</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        The best-rated fits from the last 7 days. A fit needs at least {MIN_FIT_RATINGS} ratings from other people, and your own rating never counts.
+      </p>
+      {winner.data && (
+        <p className="mt-4 rounded-lg border border-border p-3 text-sm">
+          👑 Last week's winner: <Link to="/u/$username" params={{ username: winner.data.username }} className="font-bold underline">@{winner.data.username}</Link> with an average of {winner.data.average.toFixed(1)}.
+        </p>
+      )}
+      {board.isPending && <p className="mt-6 text-sm text-muted-foreground">Loading…</p>}
+      {board.error && <p role="alert" className="mt-6 text-sm">Couldn't load the Fit of the week. Try again in a moment.</p>}
+      {board.data && board.data.length === 0 && (
+        <p className="mt-6 text-sm text-muted-foreground">Nothing has {MIN_FIT_RATINGS} ratings yet this week. Rate some fits in the feed and check back.</p>
+      )}
+      <ol className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {board.data?.map((entry) => (
+          <li key={entry.post.id} aria-label={`Number ${entry.rank}`}>
+            <p className="mb-2 text-sm font-bold">
+              #{entry.rank} · {entry.average.toFixed(1)} / 10 <span className="font-normal text-muted-foreground">from {entry.total} ratings</span>
+            </p>
+            <PostCard post={entry.post} />
+          </li>
+        ))}
+      </ol>
+    </main>
+  );
+}
