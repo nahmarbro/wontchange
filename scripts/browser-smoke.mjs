@@ -8,6 +8,7 @@ const { API_URL, DB_URL } = process.env;
 const publicKey = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
 const serviceKey = process.env.SERVICE_ROLE_KEY ?? process.env.SECRET_KEY;
 const base = "http://127.0.0.1:4173";
+const localHosts = ["127.0.0.1","localhost","[::1]"];
 for (const url of [API_URL, DB_URL, base]) {
   assert.ok(url && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname), "Local test services only");
 }
@@ -41,6 +42,11 @@ try {
     try {
       const context = await browser.newContext({viewport});
       const page = await context.newPage();
+      const diagnostics = [];
+      page.on("pageerror", err => diagnostics.push("pageerror: " + err.message.slice(0,300)));
+      page.on("requestfailed", req => {const u = new URL(req.url()); if(localHosts.includes(u.hostname)) diagnostics.push("request failed: " + u.pathname + " " + req.failure()?.errorText);});
+      page.on("response", res => {const u = new URL(res.url()); if(localHosts.includes(u.hostname) && res.status() >= 400) diagnostics.push("HTTP " + res.status() + " " + u.pathname);});
+      try {
       // Block all remote requests; this test must never access production.
       await context.route("**/*", route => {
         const url = new URL(route.request().url());
@@ -49,9 +55,16 @@ try {
       const response = await page.goto(base + "/auth");
       assert.equal(response?.status(), 200);
       await page.getByRole("heading", {name:"SIGN IN.",exact:true}).waitFor();
+      // Wait for React to hydrate: switch modes using a real React event before filling.
+      await page.getByRole("button",{name:"NEW HERE? CREATE AN ACCOUNT",exact:true}).click();
+      await page.getByRole("heading",{name:"JOIN.",exact:true}).waitFor();
+      await page.getByRole("button",{name:"ALREADY HAVE AN ACCOUNT? SIGN IN",exact:true}).click();
+      await page.getByRole("heading",{name:"SIGN IN.",exact:true}).waitFor();
       await page.getByLabel("Email",{exact:true}).fill(email);
       await page.getByLabel("Password",{exact:true}).fill(password);
+      const tokenResponse = page.waitForResponse(res => new URL(res.url()).pathname.endsWith("/auth/v1/token") && res.request().method() === "POST", {timeout:30000});
       await page.getByRole("button",{name:"SIGN IN",exact:true}).click();
+      assert.equal((await tokenResponse).status(),200,"Browser authentication endpoint must succeed");
       await page.getByRole("button",{name:"SIGN OUT",exact:true}).waitFor({timeout:30000});
       await page.goto(base + "/");
       await page.getByRole("heading",{name:"THE FEED.",exact:true}).waitFor();
@@ -62,6 +75,11 @@ try {
       await page.getByRole("link",{name:/Browser Fixture.*@browserfixture/}).first().waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + " Explore horizontal overflow");
       console.log("PASS " + name + " signed-in UI, feed, Explore and people search");
+      } catch (error) {
+        console.error(name + " failed at " + new URL(page.url()).pathname, diagnostics.slice(-25));
+        console.error("Visible headings:", await page.getByRole("heading").allTextContents());
+        throw error;
+      }
     } finally { await browser.close(); }
   }
 } finally {
