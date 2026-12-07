@@ -66,7 +66,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     from: table,
     storage: {
       from: () => ({
-        remove: async (paths: string[]) => (        createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.test/${path}` }, error: null }),
+        remove: async (paths: string[]) => (state.removed.push(...paths), { error: null }),
+        createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.test/${path}` }, error: null }),
       }),
     },
   },
