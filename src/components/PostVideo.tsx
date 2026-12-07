@@ -7,10 +7,12 @@ export function PostVideo({
   url,
   autoPlayInView = false,
   pauseOutOfView = false,
+  natural = false,
 }: {
   url: string;
   autoPlayInView?: boolean;
   pauseOutOfView?: boolean;
+  natural?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const userPaused = useRef(false);
@@ -57,7 +59,7 @@ export function PostVideo({
         controls
         playsInline
         preload="metadata"
-        className="aspect-[4/5] w-full bg-background object-scale-down"
+        className={`${natural ? "h-auto max-h-[75dvh] object-contain" : "aspect-[4/5] object-scale-down"} w-full bg-background`}
         onPlay={(event) => {
           userPaused.current = false;
           if (autoPlayInView) {

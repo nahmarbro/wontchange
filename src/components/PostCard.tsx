@@ -49,9 +49,9 @@ export function Caption({ text }: { text: string }) {
 }
 
 export function PostMedia({
-  post, eager, autoPlayInView, pauseOutOfView, transparentPhoto,
+  post, eager, autoPlayInView, pauseOutOfView, transparentPhoto, natural = false,
 }: {
-  post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean; transparentPhoto?: boolean;
+  post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean; transparentPhoto?: boolean; natural?: boolean;
 }) {
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
@@ -85,7 +85,7 @@ export function PostMedia({
 
   if (!post.media_url) return null;
   if (post.media_type === "video") {
-    return <PostVideo key={post.media_url} url={post.media_url} autoPlayInView={autoPlayInView} pauseOutOfView={pauseOutOfView} />;
+    return <PostVideo key={post.media_url} url={post.media_url} autoPlayInView={autoPlayInView} pauseOutOfView={pauseOutOfView} natural={natural} />;
   }
 
   const photos = [post.media_url, ...extraUrls];
@@ -98,7 +98,7 @@ export function PostMedia({
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
-        className={`aspect-[4/5] w-full object-scale-down ${transparentPhoto || /\.(?:png|apng|webp|gif)(?:[?#]|$)/i.test(current) ? "bg-transparent" : "bg-background"}`}
+        className={`${natural ? "h-auto max-h-[75dvh] object-contain" : "aspect-[4/5] object-scale-down"} w-full ${transparentPhoto || /\.(?:png|apng|webp|gif)(?:[?#]|$)/i.test(current) ? "bg-transparent" : "bg-background"}`}
       />
       {total > 1 && (
         <>
@@ -210,9 +210,9 @@ export function LikeButton({ postId }: { postId: string }) {
 }
 
 export function PostCard({
-  post, eager, feedSound = false, showProfileBackdrop = false,
+  post, eager, feedSound = false, showProfileBackdrop = false, masonry = false,
 }: {
-  post: FeedPost; eager?: boolean; feedSound?: boolean; showProfileBackdrop?: boolean;
+  post: FeedPost; eager?: boolean; feedSound?: boolean; showProfileBackdrop?: boolean; masonry?: boolean;
 }) {
   const { user } = useUser();
   const qc = useQueryClient();
@@ -249,10 +249,10 @@ export function PostCard({
 
   const transparentPhoto = showProfileBackdrop && !!post.media_url && post.media_type !== "video";
   return (
-    <article className={`border border-border ${transparentPhoto ? "" : "bg-card"}`}>
+    <article className={`border border-border ${transparentPhoto ? "" : "bg-card"} ${masonry ? "mb-4 break-inside-avoid" : ""}`}>
       {feedSound ? (
         <div className="relative">
-          <PostMedia post={post} eager={eager} autoPlayInView pauseOutOfView />
+          <PostMedia post={post} eager={eager} autoPlayInView pauseOutOfView natural={masonry} />
           {track && (
             <div className={post.media_url ? "absolute top-2 left-2" : "px-4 pt-3"}>
               <FeedPostSound key={track.url} url={track.url} title={track.title} />
@@ -260,7 +260,7 @@ export function PostCard({
           )}
         </div>
       ) : (
-        <PostMedia post={post} eager={eager} pauseOutOfView transparentPhoto={transparentPhoto} />
+        <PostMedia post={post} eager={eager} pauseOutOfView transparentPhoto={transparentPhoto} natural={masonry} />
       )}
       {!feedSound && (post.music_url || post.library_music) && (
         <div className={transparentPhoto ? "flow-root bg-card px-4" : "px-4"}>
