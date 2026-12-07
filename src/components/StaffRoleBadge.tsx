@@ -1,4 +1,5 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export type StaffRole = "owner" | "co-owner" | "moderator";
@@ -7,8 +8,17 @@ export const STAFF_ROLE_INFO: Record<StaffRole, { label: string; color: string }
   "co-owner": { label: "Co-owner", color: "#2563EB" },
   moderator: { label: "Moderator", color: "#16A34A" },
 };
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-/** Who is staff is public (it is shown on profiles). The database returns only ids and a role label. */
+type StaffEntry = { role: StaffRole; color: string | null };
+
+/** Text colour that stays readable on whatever tag colour was chosen. */
+export function readableOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#111111" : "#ffffff";
+}
+
+/** Who is staff is public (it is shown on profiles). The database returns only ids, a role label and the tag colour. */
 export const staffRolesQuery = () =>
   queryOptions({
     queryKey: ["staff-roles"],
@@ -16,49 +26,66 @@ export const staffRolesQuery = () =>
     retry: false,
     queryFn: async () => {
       const r = await supabase.rpc("wc65_staff_roles");
-      if (r.error) throw new Error("Could not load staff badges.");
-      return Object.fromEntries(((r.data ?? []) as { user_id: string; role: string }[]).filter((x) => x.role in STAFF_ROLE_INFO).map((x) => [x.user_id, x.role as StaffRole]));
+      if (r.error) throw new Error("Could not load staff tags.");
+      const rows = (r.data ?? []) as { user_id: string; role: string; color: string | null }[];
+      return Object.fromEntries(
+        rows.filter((x) => x.role in STAFF_ROLE_INFO).map((x) => [x.user_id, { role: x.role as StaffRole, color: x.color && HEX_COLOR.test(x.color) ? x.color : null } satisfies StaffEntry]),
+      ) as Record<string, StaffEntry>;
     },
   });
 
-export function useStaffRole(userId: string): StaffRole | null {
+function useStaffEntry(userId: string) {
   const roles = useQuery(staffRolesQuery());
   return roles.data?.[userId] ?? null;
 }
 
-/** A tiny shield, like the verification badge: a star for the owner, a diamond for a co-owner, a check for a moderator. */
-export function StaffRoleIcon({ role, className = "size-4" }: { role: StaffRole; className?: string }) {
-  const { label, color } = STAFF_ROLE_INFO[role];
+/** A simple tag saying what they are, in the colour they picked (or the role's default colour). */
+export function StaffTag({ userId, className = "" }: { userId: string; className?: string }) {
+  const entry = useStaffEntry(userId);
+  if (!entry) return null;
+  const color = entry.color ?? STAFF_ROLE_INFO[entry.role].color;
   return (
-    <svg viewBox="0 0 24 24" className={className} role="img" aria-label={label} focusable="false">
-      <path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5Z" fill={color} stroke="rgba(0,0,0,.3)" strokeWidth="1" strokeLinejoin="round" />
-      {role === "owner" && <path d="m12 6.6 1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5Z" fill="#fff" />}
-      {role === "co-owner" && <path d="M12 7 16.5 12 12 17 7.5 12Z" fill="#fff" />}
-      {role === "moderator" && <path d="m8 12.2 2.8 2.8 5.2-5.6" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />}
-    </svg>
-  );
-}
-
-/** Icon only, for beside a name on a post or at the top of a profile. */
-export function StaffRoleBadge({ userId, className = "size-3.5" }: { userId: string; className?: string }) {
-  const role = useStaffRole(userId);
-  if (!role) return null;
-  return (
-    <span title={STAFF_ROLE_INFO[role].label} className="inline-flex">
-      <StaffRoleIcon role={role} className={className} />
+    <span
+      className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold tracking-[0.15em] ${className}`}
+      style={{ backgroundColor: color, color: readableOn(color) }}
+    >
+      {STAFF_ROLE_INFO[entry.role].label.toUpperCase()}
     </span>
   );
 }
 
-/** Icon plus the role in words, for a profile's bio area. */
-export function StaffRoleLabel({ userId }: { userId: string }) {
-  const role = useStaffRole(userId);
-  if (!role) return null;
-  const { label, color } = STAFF_ROLE_INFO[role];
+/** Shown only to a staff member on their own profile: pick any colour for their tag, or go back to the default. */
+export function StaffTagColorPicker({ userId }: { userId: string }) {
+  const entry = useStaffEntry(userId);
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: async (color: string | null) => {
+      const r = await supabase.rpc("wc65_set_staff_tag_color", { p_color: color });
+      if (r.error) throw new Error(r.error.message);
+    },
+    onSuccess: () => {
+      setDraft(null);
+      void qc.invalidateQueries({ queryKey: ["staff-roles"] });
+    },
+  });
+  if (!entry) return null;
+  const current = draft ?? entry.color ?? STAFF_ROLE_INFO[entry.role].color;
   return (
-    <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em]" style={{ color }}>
-      <StaffRoleIcon role={role} className="size-4" />
-      <span>{label.toUpperCase()}</span>
-    </p>
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <label className="flex items-center gap-2">
+        Tag colour
+        <input type="color" aria-label="Tag colour" value={current} disabled={save.isPending} onChange={(e) => setDraft(e.target.value)} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent" />
+      </label>
+      <button type="button" className="rounded-full border border-border px-3 py-1 font-medium disabled:opacity-50" disabled={save.isPending || draft === null || !HEX_COLOR.test(draft)} onClick={() => draft && save.mutate(draft)}>
+        {save.isPending ? "Saving…" : "Save colour"}
+      </button>
+      {entry.color && (
+        <button type="button" className="rounded-full border border-border px-3 py-1 font-medium disabled:opacity-50" disabled={save.isPending} onClick={() => save.mutate(null)}>
+          Use default
+        </button>
+      )}
+      {save.error && <span role="alert">{save.error.message}</span>}
+    </div>
   );
 }

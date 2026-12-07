@@ -15,7 +15,6 @@ import { PostVideo } from "@/components/PostVideo";
 import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrown } from "@/components/FitCrown";
-import { StaffRoleBadge } from "@/components/StaffRoleBadge";
 import {
   OutfitRating,
   PinButton,
@@ -281,7 +280,6 @@ export function PostCard({
             <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
             <span className="truncate text-xs font-bold">@{post.author.username}</span>
             {post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}
-            <StaffRoleBadge userId={post.author.id} />
             <FitCrown userId={post.author.id} className="text-xs" />
           </Link>
           <div className="flex shrink-0 items-center gap-1">
