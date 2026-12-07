@@ -15,6 +15,7 @@ import { PostVideo } from "@/components/PostVideo";
 import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrown } from "@/components/FitCrown";
+import { NearViewport } from "@/components/NearViewport";
 import {
   OutfitRating,
   PinButton,
@@ -315,6 +316,7 @@ export function PostCard({
             )}
           </div>
         </div>
+        <NearViewport>
         <div className="mt-3 flex flex-wrap gap-3">
           <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
           <FollowButton
@@ -360,6 +362,7 @@ export function PostCard({
             />
           </div>
         )}
+        </NearViewport>
         {reporting && (
           <form
             className="mt-3 space-y-2"
