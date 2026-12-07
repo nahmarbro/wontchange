@@ -3,6 +3,7 @@
  * These controls appear ONLY where you explicitly mount them.
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { cachedRole } from "../lib/role-cache";
 // Uses the official supabase-js v2 API; supplied by YOUR app, not imported here.
 export type Client = any;
 export type Person = { id: string; label: string };
@@ -81,8 +82,8 @@ export function ModerationDelete({
   const { busy, error, run } = useAction();
   useEffect(() => {
     let active = true;
-    client.rpc("wc3_role").then(({ data, error: e }: any) => {
-      if (active && !e) setRole(data ?? "");
+    void cachedRole(client as any, "wc3_role").then((data) => {
+      if (active && data !== null) setRole(data);
     });
     return () => {
       active = false;

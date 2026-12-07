@@ -7,6 +7,7 @@
 // ============================================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StaffIdentity } from "./wontchange-v5-staff";
+import { cachedRole } from "../lib/role-cache";
 import {
   FollowButton as FollowV6,
   FollowStats as StatsV6,
@@ -2074,8 +2075,8 @@ function ModerationDelete_impl({
   const pending = useRef(false);
   useEffect(() => {
     let active = true;
-    supabase.rpc("wc3_my_role").then(({ data, error }: any) => {
-      if (active) setRole(error ? null : data);
+    void cachedRole(supabase as any, "wc3_my_role").then((data) => {
+      if (active) setRole(data);
     });
     return () => {
       active = false;
@@ -2172,8 +2173,8 @@ function OwnerBanControl_impl({
   const pending = useRef(false);
   useEffect(() => {
     let active = true;
-    supabase.rpc("wc3_my_role").then(({ data, error }: any) => {
-      if (active) setRole(error ? null : data);
+    void cachedRole(supabase as any, "wc3_my_role").then((data) => {
+      if (active) setRole(data);
     });
     return () => {
       active = false;
