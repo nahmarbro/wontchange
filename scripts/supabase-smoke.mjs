@@ -22,13 +22,10 @@ function checked(result, step) {
 
 try {
   await sql.unsafe(await readFile(new URL("./supabase-smoke.schema.sql", import.meta.url), "utf8"));
-  const migrations = [
-    "notes-storage.sql", "notes-music.sql", "notes-photo.sql", "photo-collections.sql",
-    "carousel-publication.sql", "profile-pin-privacy.sql",
-  ];
-  for (const migration of migrations) {
-    await sql.unsafe(await readFile(new URL("../src/lib/" + migration, import.meta.url), "utf8"));
-  }
+  await sql.unsafe(await readFile(new URL("../src/lib/notes-storage.sql", import.meta.url), "utf8"));
+  // Rehearse the exact transactional release bundle on the disposable stack.
+  await sql.unsafe(await readFile(new URL("./pr30-release.sql", import.meta.url), "utf8"));
+  console.log("PASS transactional PR 30 migration applied to disposable database");
   // Refresh API metadata immediately after creating the test tables.
   await sql`notify pgrst, 'reload schema'`;
   const admin = createClient(API_URL, serviceKey, options);
