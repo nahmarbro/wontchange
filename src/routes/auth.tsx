@@ -19,7 +19,7 @@ export const Route = createFileRoute("/auth")({
   }),
   component: Auth,
 });
-const field = "w-full border border-border bg-card px-4 py-3 text-sm focus:outline-hidden";
+const field = "w-full rounded-xl border border-border bg-card px-4 py-3 text-base focus-visible:border-foreground focus-visible:outline-hidden sm:text-sm";
 function Auth() {
   const navigate = useNavigate();
   const resetPhone = useServerFn(resetPhonePassword);
@@ -95,17 +95,25 @@ function Auth() {
     }
   };
   return (
-    <main data-auth-ready={interactive ? "true" : "false"} className="mx-auto max-w-sm px-5 py-16">
+    <main data-auth-ready={interactive ? "true" : "false"} className="mx-auto flex min-h-[70vh] w-full max-w-sm flex-col justify-center px-5 py-10">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">{mode === "in" ? "SIGN IN." : "JOIN."}</h1>
-      <form className="mt-8 space-y-3" onSubmit={submit}>
+      <div role="group" aria-label="Sign in or join" className="mt-6 flex gap-1 rounded-full bg-muted p-1 text-xs font-bold tracking-wider">
+        {([["in", "SIGN IN"], ["up", "JOIN"]] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={mode === id} disabled={!interactive} onClick={() => { setMode(id); setMsg(null); }} className={`flex-1 rounded-full py-2 ${mode === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <form className="mt-5 space-y-3" onSubmit={submit}>
         {mode === "up" && (
-          <input required pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers or _" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="USERNAME" aria-label="Username" className={field} />
+          <input required pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers or _" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="USERNAME" aria-label="Username" autoComplete="username" autoCapitalize="none" className={field} />
         )}
-        <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="EMAIL" aria-label="Email" className={field} />
-        <input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" className={field} />
-        <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
+        <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="EMAIL" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" className={field} />
+        <input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} className={field} />
+        <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3.5 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
           {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
         </button>
+        {msg && <p role="alert" className="text-center text-sm text-muted-foreground">{msg}</p>}
       </form>
       {mode === "in" && <><ForgotPasswordPanel client={supabase} />{phoneRecoveryAvailable && <PhoneVerification client={supabase} Button={Button} recover={(data) => resetPhone({data})} />}</>}
       {mode === "in" && (
@@ -142,10 +150,6 @@ function Auth() {
         </div>
       )}
       <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">By joining you agree to be kind and follow our <Link to="/safety" className="underline">safety rules</Link>. Under 13? Ask a parent before joining.</p>
-      {msg && <p className="mt-4 text-sm text-muted-foreground">{msg}</p>}
-      <button type="button" disabled={!interactive} onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-6 text-xs tracking-wider text-muted-foreground underline">
-        {mode === "in" ? "NEW HERE? CREATE AN ACCOUNT" : "ALREADY HAVE AN ACCOUNT? SIGN IN"}
-      </button>
     </main>
   );
 }
