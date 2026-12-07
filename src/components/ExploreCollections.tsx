@@ -48,7 +48,7 @@ export function ExploreCollections({
   }
 
   return (
-    <section aria-labelledby="photo-collections" className="mt-8 space-y-3 border border-border bg-card p-4">
+    <section aria-labelledby="photo-collections" className="mt-8 space-y-3 rounded-3xl border border-white/20 bg-white/5 p-4 text-white backdrop-blur-md">
       <h2 id="photo-collections" className="font-display font-bold">MY PHOTO COLLECTIONS</h2>
       {collections.isError ? <p role="alert" className="text-sm">Collections are unavailable right now.</p> : (
         <>
@@ -59,7 +59,7 @@ export function ExploreCollections({
               maxLength={60}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="min-w-0 flex-1 border border-border bg-background px-3 py-2 text-sm"
+              className="min-w-0 flex-1 rounded-full border border-white/30 bg-black/60 px-4 py-2 text-sm text-white placeholder:text-white/70"
             />
             <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>Create</Button>
           </form>
@@ -69,7 +69,7 @@ export function ExploreCollections({
               <label htmlFor="collection-picker" className="text-sm">Open collection</label>
               <select
                 id="collection-picker"
-                className="max-w-full rounded border border-border bg-background p-2 text-sm"
+                className="max-w-full rounded-full border border-white/30 bg-black/60 px-3 py-2 text-sm text-white"
                 value={selectedId}
                 onChange={(event) => onSelect(event.target.value)}
               >
@@ -88,7 +88,7 @@ export function ExploreCollections({
       )}
       {selectedId && photos.isPending && <p className="text-sm">Loading photos…</p>}
       {photos.isError && <p role="alert" className="text-sm">Could not load this collection.</p>}
-      {photos.data?.length === 0 && <p className="text-sm text-muted-foreground">Save photos here from Explore.</p>}
+      {photos.data?.length === 0 && <p className="text-sm text-white/70">Save photos here from Explore.</p>}
       {removePhoto.isError && <p role="alert" className="text-sm">Could not remove this photo.</p>}
       {!!photos.data?.length && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

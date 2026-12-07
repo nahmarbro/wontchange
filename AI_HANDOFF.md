@@ -1,0 +1,46 @@
+# Wontchange AI handoff
+
+Active editor: ChatGPT (Claude has stopped editing; control returned by the owner). This is a cooperative protocol, not a technical lock.
+
+Repository: nahmarbro/wontchange. Branch: chat-explore-polish. Inspect actual HEAD and main before editing. Last observed code comparison: one commit ahead, zero behind; 13 additions and 2 deletions in src/components/wontchange-v6-social.tsx. No passing CI or production deployment verified.
+
+## Scope
+- Personal photo/GIF chat backgrounds, private to each user.
+- Authorized group profile photos/GIFs.
+- Notes visible only in inbox; preserve existing audience permissions.
+- Capsule Explore with blurred black background.
+- Mobile, storage, authorization and moderation tests.
+- Calling stays separate until this release is verified.
+
+## Release gates
+Preserve production data, privacy, child safety moderation, blocking, existing features and free plans. No secrets in code or handoff. Inspect existing schema and policies; test migrations in isolation. No production merge until relevant tests, CI and migration/deployment checks pass. Verify production smoke tests before one official owner announcement via existing authorized mechanism; if unavailable, save draft and report unpublished. Never bypass authentication or permissions. Coordinate other pending branches before merging.
+
+## Return handshake
+Commit changes to this branch, then update this file with active editor: ChatGPT, exact code commit SHA, changed files, completed and pending features, commands and actual test results, CI links, migration/deployment status, blockers, announcement status, and next steps. Tell owner to return to ChatGPT and request resume. Do not claim untested functionality. Do not edit after returning control. Owner must explicitly resume ChatGPT's scheduled task. No automatic cross-service messaging is configured.
+
+
+## Claude update (2026-12-07)
+Branch: chat-explore-polish. Base: 64b73f4. Code commit SHA: 6c6f40fe9694e1492834671db629037b82fee66a (pushed after the owner installed the Claude GitHub App).
+CI: https://github.com/nahmarbro/wontchange/actions/runs/47851271523 on 6c6f40f: success. Install, build, vitest (22 files, 71 tests passed, includes the 4 new test files) and isolated database checks all passed.
+Latest CI: https://github.com/nahmarbro/wontchange/actions/runs/47855707800 on 66e318a: success, vitest 23 files / 81 tests. New src/test/chat-access.test.ts (10 tests) runs the real server-function code against an in-memory stand-in database and proves: creator/moderator/member picture rights and the member-permission switch, strangers and direct chats refused (and their uploads deleted), nobody can use or delete another person's file, only the creator manages moderators/permissions (never the creator or a non-member), the member list is creator-only, picture links only for your own groups, backgrounds private per person, replacing deletes the old file, suspended accounts blocked, unreviewable media rejected.
+Still NOT covered by any test: real Supabase Auth/Storage/RLS behaviour, mobile layout in a real browser, real GIF playback, and the existing group-invitation flow end to end. These need a preview deploy with throwaway accounts.
+Not verified: Claude's sandbox could not install dependencies, so nothing ran locally. No browser, mobile, GIF playback, Supabase auth/storage permission or unauthorized-access test has run. No preview URL. CI uses mocked clients, not a real database.
+
+Changed files (16):
+- src/routes/explore.tsx, src/components/ExploreCollections.tsx: capsule people cards, collections panel, selects and buttons; readable white text on the blurred black backdrop.
+- src/components/wontchange-v6-social.tsx: MessagesPanel slots threadBackground, threadTools(chatId, kind), props groupAvatars and onGroupIds, thread background CSS with a dark scrim.
+- src/routes/_authenticated/messages.tsx: Notes removed from the main inbox; wires backgrounds, tools and group pictures.
+- NEW src/components/ConversationTools.tsx: collapsible Notes (InboxNotes unchanged, so audience rules are untouched), Background controls, Group panel.
+- NEW src/lib/chat-backgrounds.ts, chat-backgrounds.functions.ts, chat-background-review.server.ts: private per-user backgrounds; membership via wc6_inbox; GIF frame review; fail-closed moderation; rejected uploads deleted; signed URLs.
+- NEW src/lib/group-pictures.ts, group-pictures.functions.ts: group pictures with roles. Creator controls permissions and can make members moderators; creator and moderators can always change the picture; ordinary members only while "Members can change the group picture" is on (default on).
+- NEW src/lib/chat-backgrounds.sql: tables, buckets and policies. APPLIED to production (project ozkmtafvxpzgdwrmhyrc) on 2026-12-07 with the owner's approval, as migration wc_chat_backgrounds_and_group_pictures.
+- NEW tests: chat-backgrounds.test.ts, conversation-tools.test.tsx, explore-capsule.test.tsx, group-pictures.test.ts.
+
+Migrations required (blocking for backgrounds and group pictures): apply src/lib/chat-backgrounds.sql to the owner's Supabase project (ozkmtafvxpzgdwrmhyrc, "wontchange"; the Cloudflare Worker's SUPABASE_URL points there). The owner deploys on Cloudflare and does not use Lovable, so the AGENTS.md Lovable rule does not apply (still do not hand-edit drizzle/ or supabase/migrations/). APPLIED on 2026-12-07 with the owner's explicit approval via Supabase migration wc_chat_backgrounds_and_group_pictures (additive only: 4 new tables, 2 new private buckets, 2 upload policies; no existing table, row or policy changed). Before applying, Claude only read the schema. Production check after applying: all 4 tables have RLS on, 0 grants to anon/authenticated, 0 rows; both buckets private with a 2 MB limit; only the two INSERT upload policies exist. The Supabase security advisor lists the 4 new tables as INFO 'RLS enabled, no policy', which is intentional (service-role-only access through server functions, same as the existing wc3_deletion_jobs). Pre-existing advisor warnings (SECURITY DEFINER functions callable by anon/authenticated, leaked-password protection off) were not touched by Claude. Live-schema findings: wc3_chats.creator_id is the group creator, so the Group panel derives the owner from it and no backfill or owner rows are needed (moderators are in wc_group_roles; "members can change the picture" is in wc_group_settings, default on); wc6_inbox() returns kind and member_ids as the code assumes; none of the new tables existed yet; the existing note-photos bucket and note_photo_upload policy match the pattern used. The tables now exist, but the new code is not deployed to production until this branch is merged and deployed, so no end-to-end test against production has run. GIF limits follow Notes (2 MB, 512 px, 16 frames).
+SQL test (scratch Postgres 16 with stand-in profiles, wc3_chats and storage tables, NOT the real project): applies cleanly; 36 checks passed: authenticated and anon cannot read or write any new table; uploads allowed only into the uploader's own folder with .jpg/.png/.gif names (other folders, .svg, traversal and anonymous uploads refused); no client read access to stored objects; path and owner-folder constraints, unknown-chat foreign key, one-row-per-user-and-chat key, moderator-only role check and member-permission default all behave; deleting a chat cascades to all four tables. Not tested: real Supabase Auth and Storage, server functions against a real database, existing RLS policies on wc3_chats.
+Remaining: apply the SQL to a test copy, then production; run auth, storage and unauthorized-access checks with isolated test accounts; mobile and GIF playback checks on a preview; confirm existing messaging and group invitations still work end to end. Calling is not started (separate update).
+Announcement: not published, no draft saved.
+Ready to merge: NO. CI is green but the new features have not run against a real database, and the SQL is unapplied.
+Next steps for ChatGPT: review against current HEAD, coordinate applying the SQL to the right Supabase project, run the isolated smoke tests, then decide on merge.
+
+Note: the owner deploys on Cloudflare and does not use Lovable. Claude has not merged anything. Do not merge until the SQL is applied and tested and the real-world checks below pass.

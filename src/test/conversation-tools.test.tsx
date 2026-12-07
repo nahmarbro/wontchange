@@ -1,0 +1,164 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { ConversationBackground, ConversationTools } from "@/components/ConversationTools";
+
+const mocks = vi.hoisted(() => ({
+  getChatBackground: vi.fn(),
+  setChatBackground: vi.fn(),
+  clearChatBackground: vi.fn(),
+  upload: vi.fn(),
+  from: vi.fn(),
+  getGroupAccess: vi.fn(),
+  setGroupPicture: vi.fn(),
+  clearGroupPicture: vi.fn(),
+  setGroupModerator: vi.fn(),
+  setGroupPermissions: vi.fn(),
+}));
+vi.mock("@/lib/group-pictures.functions", () => ({
+  getGroupAccess: mocks.getGroupAccess,
+  setGroupPicture: mocks.setGroupPicture,
+  clearGroupPicture: mocks.clearGroupPicture,
+  setGroupModerator: mocks.setGroupModerator,
+  setGroupPermissions: mocks.setGroupPermissions,
+}));
+vi.mock("@/lib/chat-backgrounds.functions", () => ({
+  getChatBackground: mocks.getChatBackground,
+  setChatBackground: mocks.setChatBackground,
+  clearChatBackground: mocks.clearChatBackground,
+}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: mocks.from } } }));
+vi.mock("@/components/InboxNotes", () => ({ InboxNotes: ({ userId }: { userId: string }) => <p>Notes for {userId}</p> }));
+
+const chatId = "44444444-4444-4444-4444-444444444444";
+function wrap(node: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.getChatBackground.mockResolvedValue({ url: null });
+  mocks.upload.mockResolvedValue({ error: null });
+  mocks.from.mockImplementation(() => ({ upload: mocks.upload }));
+  mocks.setGroupPicture.mockResolvedValue({ ok: true });
+  mocks.clearGroupPicture.mockResolvedValue({ ok: true });
+  mocks.setGroupModerator.mockResolvedValue({ ok: true });
+  mocks.setGroupPermissions.mockResolvedValue({ ok: true });
+  mocks.setChatBackground.mockResolvedValue({ ok: true });
+  mocks.clearChatBackground.mockResolvedValue({ ok: true });
+});
+
+it("draws a decorative background only when this user has saved one", async () => {
+  mocks.getChatBackground.mockResolvedValue({ url: "https://example.test/signed.gif" });
+  const { container } = wrap(<ConversationBackground chatId={chatId} />);
+  const layer = await screen.findByTestId("chat-background");
+  expect(layer).toHaveAttribute("aria-hidden", "true");
+  expect(container.querySelector("img")).toHaveAttribute("src", "https://example.test/signed.gif");
+  expect(mocks.getChatBackground).toHaveBeenCalledWith({ data: { chatId } });
+});
+
+it("renders nothing when there is no background or it cannot be loaded", async () => {
+  const none = wrap(<ConversationBackground chatId={chatId} />);
+  await waitFor(() => expect(mocks.getChatBackground).toHaveBeenCalled());
+  expect(none.queryByTestId("chat-background")).toBeNull();
+  none.unmount();
+  mocks.getChatBackground.mockRejectedValue(new Error("table missing"));
+  const failed = wrap(<ConversationBackground chatId={chatId} />);
+  await waitFor(() => expect(mocks.getChatBackground).toHaveBeenCalledTimes(2));
+  expect(failed.queryByTestId("chat-background")).toBeNull();
+});
+
+it("keeps Notes collapsed until opened and collapses them again", () => {
+  wrap(<ConversationTools chatId={chatId} userId="user-1" />);
+  const notes = screen.getByRole("button", { name: "Notes" });
+  expect(notes).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("Notes for user-1")).toBeNull();
+  fireEvent.click(notes);
+  expect(notes).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByText("Notes for user-1")).toBeVisible();
+  fireEvent.click(notes);
+  expect(screen.queryByText("Notes for user-1")).toBeNull();
+});
+
+it("uploads into the user's folder then asks the server to review and save it", async () => {
+  wrap(<ConversationTools chatId={chatId} userId="user-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Background" }));
+  const file = new File([new Uint8Array(12)], "party.gif", { type: "image/gif" });
+  fireEvent.change(screen.getByLabelText("Choose chat background"), { target: { files: [file] } });
+  expect(await screen.findByRole("status")).toHaveTextContent("Only you can see it");
+  const path = mocks.upload.mock.calls[0]![0] as string;
+  expect(path).toMatch(/^user-1\/[0-9a-f-]{36}\.gif$/);
+  expect(mocks.upload.mock.calls[0]![2]).toEqual({ contentType: "image/gif" });
+  expect(mocks.setChatBackground).toHaveBeenCalledWith({ data: { chatId, photoPath: path } });
+});
+
+it("rejects unsupported files before uploading anything", async () => {
+  wrap(<ConversationTools chatId={chatId} userId="user-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Background" }));
+  const file = new File(["<svg/>"], "x.svg", { type: "image/svg+xml" });
+  fireEvent.change(screen.getByLabelText("Choose chat background"), { target: { files: [file] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose a JPG, PNG or GIF.");
+  expect(mocks.upload).not.toHaveBeenCalled();
+  expect(mocks.setChatBackground).not.toHaveBeenCalled();
+});
+
+it("shows the safety-review refusal and offers reset only when a background exists", async () => {
+  mocks.getChatBackground.mockResolvedValue({ url: "https://example.test/signed.png" });
+  mocks.setChatBackground.mockRejectedValue(new Error("Safety review could not be completed."));
+  wrap(<ConversationTools chatId={chatId} userId="user-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Background" }));
+  const reset = await screen.findByRole("button", { name: "Reset background" });
+  fireEvent.change(screen.getByLabelText("Choose chat background"), { target: { files: [new File([new Uint8Array(12)], "a.png", { type: "image/png" })] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Safety review could not be completed.");
+  fireEvent.click(reset);
+  await waitFor(() => expect(mocks.clearChatBackground).toHaveBeenCalledWith({ data: { chatId } }));
+});
+
+const ownerAccess = {
+  role: "owner", membersCanChangePicture: true, canChangePicture: true, canManageRoles: true,
+  members: [{ id: "user-1", username: "me", role: "owner" }, { id: "u2", username: "sam", role: "member" }, { id: "u3", username: "kai", role: "moderator" }],
+};
+
+it("shows group controls only in group chats", () => {
+  const direct = wrap(<ConversationTools chatId={chatId} userId="user-1" kind="direct" />);
+  expect(direct.queryByRole("button", { name: "Group" })).toBeNull();
+  direct.unmount();
+  wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+  expect(screen.getByRole("button", { name: "Group" })).toBeVisible();
+});
+
+it("lets the creator change the picture, set the member permission and manage moderators", async () => {
+  mocks.getGroupAccess.mockResolvedValue(ownerAccess);
+  wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+  fireEvent.click(screen.getByRole("button", { name: "Group" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Make @sam a moderator" }));
+  await waitFor(() => expect(mocks.setGroupModerator).toHaveBeenCalledWith({ data: { chatId, userId: "u2", moderator: true } }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove moderator @kai" }));
+  await waitFor(() => expect(mocks.setGroupModerator).toHaveBeenCalledWith({ data: { chatId, userId: "u3", moderator: false } }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /members can change the group picture/i }));
+  await waitFor(() => expect(mocks.setGroupPermissions).toHaveBeenCalledWith({ data: { chatId, membersCanChangePicture: false } }));
+  fireEvent.change(screen.getByLabelText("Choose group picture"), { target: { files: [new File([new Uint8Array(12)], "g.gif", { type: "image/gif" })] } });
+  await waitFor(() => expect(mocks.setGroupPicture).toHaveBeenCalled());
+  expect(mocks.from).toHaveBeenCalledWith("group-pictures");
+  expect(mocks.setGroupPicture.mock.calls[0]![0].data.photoPath).toMatch(/^user-1\/[0-9a-f-]{36}\.gif$/);
+});
+
+it("hides picture and role controls from members who lack permission", async () => {
+  mocks.getGroupAccess.mockResolvedValue({ role: "member", membersCanChangePicture: false, canChangePicture: false, canManageRoles: false, members: [] });
+  wrap(<ConversationTools chatId={chatId} userId="user-2" kind="group" />);
+  fireEvent.click(screen.getByRole("button", { name: "Group" }));
+  expect(await screen.findByText(/Only the creator and moderators can change/)).toBeVisible();
+  expect(screen.queryByLabelText("Choose group picture")).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("list", { name: "Group members" })).toBeNull();
+});
+
+it("shows the server's refusal when a group picture is rejected", async () => {
+  mocks.getGroupAccess.mockResolvedValue({ ...ownerAccess, role: "moderator", canManageRoles: false, members: [] });
+  mocks.setGroupPicture.mockRejectedValue(new Error("You do not have permission to change this group's picture."));
+  wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+  fireEvent.click(screen.getByRole("button", { name: "Group" }));
+  fireEvent.change(await screen.findByLabelText("Choose group picture"), { target: { files: [new File([new Uint8Array(12)], "g.png", { type: "image/png" })] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("do not have permission");
+});
