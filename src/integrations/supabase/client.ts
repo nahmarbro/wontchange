@@ -48,8 +48,13 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
 
 function createSupabaseClient() {
   // Connection to our own Supabase backend (public values, safe in client code).
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
-  const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  const isIsolatedPreview = import.meta.env.VITE_WONTCHANGE_PREVIEW === 'true';
+  // Preserve the existing production deployment when this branch is eventually merged.
+  // Isolated previews must provide their own backend and never fall back to production.
+  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim()
+    || (!isIsolatedPreview ? "https://ozkmtafvxpzgdwrmhyrc.supabase.co" : undefined);
+  const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+    || (!isIsolatedPreview ? "sb_publishable_kSSeetG5JudZSTma4sbUCg_-bbZClFZ" : undefined);
   if (SUPABASE_PUBLISHABLE_KEY && (SUPABASE_PUBLISHABLE_KEY.startsWith('sb_secret_'))) {
     throw new Error('A secret key must never be used in the browser client.');
   }
