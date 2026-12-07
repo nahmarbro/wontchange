@@ -61,7 +61,7 @@ export const setChatBackground = createServerFn({ method: "POST" })
         { requireMediaReview: true, workersImageReview: true },
       );
       if (verdict.needsReview) {
-        throw new Error("Safety review could not be completed. Your background was not changed. Please try again.");
+        throw new Error(`Safety review could not be completed. Your background was not changed. Please try again. Reason: ${verdict.reason || "unknown"}`);
       }
       if (!verdict.allowed) throw new Error(blockedMessage(verdict));
       const previous = await db.from("wc_chat_backgrounds").select("photo_path")

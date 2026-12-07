@@ -36,6 +36,7 @@ function Messages() {
   const { userId } = Route.useRouteContext();
   const { chat, view } = Route.useSearch();
   const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [activeChat, setActiveChat] = useState(chat ?? "");
   const pictures = useQuery({
     queryKey: ["group-pictures", groupIds.join(",")],
     queryFn: () => getGroupPictures({ data: { chatIds: groupIds } }),
@@ -45,7 +46,7 @@ function Messages() {
   });
   return (
     <main className="mx-auto max-w-5xl px-2 py-5 sm:px-6">
-      {!chat && !view && <InboxNotes userId={userId} />}
+      {!chat && !view && !activeChat && <InboxNotes userId={userId} />}
       <MessagesPanel
         key={chat ?? view ?? "inbox"}
         client={supabase}
@@ -54,6 +55,7 @@ function Messages() {
         embedded
         threadBackground={(chatId) => <ConversationBackground chatId={chatId} />}
         threadTools={(chatId, kind) => <ConversationTools chatId={chatId} userId={userId} kind={kind} />}
+        onActiveChange={setActiveChat}
         groupAvatars={pictures.data?.pictures ?? {}}
         onGroupIds={(ids) => setGroupIds((current) => (current.join(",") === ids.join(",") ? current : ids))}
         initialInvites={view === "invites"}

@@ -86,9 +86,11 @@ function workersReply(result: unknown): string {
  * Reviews still images with Cloudflare Workers AI (free daily allowance) using the same policy as the main reviewer.
  * Returns null whenever it cannot reach a clear verdict for EVERY image, so callers keep failing closed.
  */
-async function workersImageReview(images: { kind: "image"; url: string }[]): Promise<Verdict | null> {
+async function workersImageReview(images: { kind: "image"; url: string }[]): Promise<{ verdict: Verdict | null; why: string }> {
   const ai = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
-  if (!ai || !images.length) return null;
+  if (!ai) return { verdict: null, why: "free reviewer not connected (no AI binding)" };
+  if (!images.length) return { verdict: null, why: "no image to review" };
+  let unclear = "";
   try {
     const verdicts: Verdict[] = [];
     for (let i = 0; i < images.length; i += 4) {
@@ -104,17 +106,20 @@ async function workersImageReview(images: { kind: "image"; url: string }[]): Pro
           max_tokens: 200,
           temperature: 0,
         });
-        return parse(workersReply(result));
+        const reply = workersReply(result);
+        const verdict = parse(reply);
+        if (!verdict) unclear = reply.replace(/\s+/g, " ").slice(0, 60) || "empty reply";
+        return verdict;
       }));
       for (const verdict of batch) {
-        if (!verdict) return null;
+        if (!verdict) return { verdict: null, why: `free reviewer gave an unclear answer: ${unclear}` };
         verdicts.push(verdict);
       }
     }
-    return verdicts.reduce((all, next) => combine(all, next));
+    return { verdict: verdicts.reduce((all, next) => combine(all, next)), why: "" };
   } catch (e) {
     console.error("workers image review failed", e);
-    return null;
+    return { verdict: null, why: `free reviewer error: ${String((e as Error)?.message ?? e).slice(0, 120)}` };
   }
 }
 
@@ -167,12 +172,14 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
     return { ...v, needsReview: false };
   } catch (e) {
     console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
+    let fallbackWhy = "";
     if (options.workersImageReview && media.length && media.every((m) => m.kind === "image")) {
       const fallback = await workersImageReview(media as { kind: "image"; url: string }[]);
-      if (fallback) return { ...combine(local, fallback), needsReview: false };
+      if (fallback.verdict) return { ...combine(local, fallback.verdict), needsReview: false };
+      fallbackWhy = fallback.why;
     }
     if (media.length || options.requireMediaReview) {
-      return { ...local, allowed: false, reason: local.reason || "Could not check the attachment", needsReview: local.allowed };
+      return { ...local, allowed: false, reason: local.reason || `Could not check the attachment${fallbackWhy ? ` (${fallbackWhy})` : ""}`, needsReview: local.allowed };
     }
     // Text-only fallback retains the local safety screen; attachments require review.
     return { ...local, needsReview: false };

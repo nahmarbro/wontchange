@@ -108,7 +108,7 @@ export const setGroupPicture = createServerFn({ method: "POST" })
         media,
         { requireMediaReview: true, workersImageReview: true },
       );
-      if (verdict.needsReview) throw new Error("Safety review could not be completed. The group picture was not changed. Please try again.");
+      if (verdict.needsReview) throw new Error(`Safety review could not be completed. The group picture was not changed. Please try again. Reason: ${verdict.reason || "unknown"}`);
       if (!verdict.allowed) throw new Error(blockedMessage(verdict));
       const previous = await db.from("wc_group_pictures").select("photo_path").eq("chat_id", data.chatId).maybeSingle();
       const saved = await db.from("wc_group_pictures").upsert(

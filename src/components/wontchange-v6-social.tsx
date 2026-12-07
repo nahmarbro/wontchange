@@ -977,6 +977,8 @@ export function MessagesPanel(
     groupAvatars?: Record<string, string>;
     /** Called with the ids of the viewer's group chats whenever the inbox loads. */
     onGroupIds?: (ids: string[]) => void;
+    /** Called with the open conversation's id, or "" when the inbox list is showing. */
+    onActiveChange?: (id: string) => void;
   },
 ) {
   const db = dbFor(p),
@@ -1051,6 +1053,10 @@ export function MessagesPanel(
     check(mark.error);
     await loadRooms();
   };
+  const onActiveChange = p.onActiveChange;
+  useEffect(() => {
+    onActiveChange?.(active);
+  }, [active, onActiveChange]);
   useEffect(() => {
     void a.run(async () => {
       await loadRooms();

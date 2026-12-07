@@ -103,6 +103,13 @@ describe("free Workers AI image review fallback", () => {
     configureWorkersSafetyAI({ run: vi.fn(async (model: string) => (model.includes("llama-4-scout") ? frames.shift() : {})) });
     expect(await moderate("x", [attachment, attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
   });
+  it("says why the free reviewer could not decide, so a failed upload can be diagnosed", async () => {
+    expect((await moderate("x", [attachment], opts)).reason).toMatch(/no AI binding/);
+    configureWorkersSafetyAI({ run: vi.fn().mockRejectedValue(new Error("3036 daily limit")) });
+    expect((await moderate("x", [attachment], opts)).reason).toMatch(/3036 daily limit/);
+    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: "I cannot tell" }) });
+    expect((await moderate("x", [attachment], opts)).reason).toMatch(/unclear answer: I cannot tell/);
+  });
   it("is never used unless a feature opts in, and never for video or audio", async () => {
     const run = vi.fn().mockResolvedValue({ response: ok });
     configureWorkersSafetyAI({ run });
