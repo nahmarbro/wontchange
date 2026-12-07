@@ -84,12 +84,10 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
     return { ...v, needsReview: false };
   } catch (e) {
     console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
-    if (options.requireMediaReview && media.length) {
-      return { ...local, allowed: false, reason: local.reason || "Could not check the attachment", needsReview: true };
+    if (media.length || options.requireMediaReview) {
+      return { ...local, allowed: false, reason: local.reason || "Could not check the attachment", needsReview: local.allowed };
     }
-    // Light mode: the AI safety service is unavailable (off-Lovable). Fall back to the
-    // local word screen only — allow anything it didn't flag, text and media alike.
-    // (Add an AI key later to restore full image/context screening.)
+    // Text-only fallback retains the local safety screen; attachments require review.
     return { ...local, needsReview: false };
   }
 }
