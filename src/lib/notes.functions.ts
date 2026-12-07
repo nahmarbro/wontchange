@@ -142,13 +142,13 @@ export const getContactInboxNotes = createServerFn({method:"GET"})
     const db = await admin();
     const ids = await contactIds(db, context.userId);
     if (!ids.length) return [];
-    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,photo_path,profiles!inner(username,${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,photo_path,profiles!inner(username,avatar_url,${musicProfileFields})`)
       .in("user_id",ids).eq("audience","contacts").eq("profiles.suspended",false)
       .gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(100);
     if (result.error) throw new Error("Could not load shared notes.");
     return Promise.all((result.data ?? []).map(async (row) => {
       const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),song_title:attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
+      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:typeof profile?.avatar_url === "string" ? profile.avatar_url : null,song_title:attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
     }));
   });
 
