@@ -160,3 +160,12 @@
     color: var(--color-foreground);
   }
 }
+
+/* Brief, low-frequency announcement outline; never flash the content itself. */
+@keyframes wc-announcement-outline {
+  0%, 100% { outline: 2px solid transparent; outline-offset: 3px; }
+  50% { outline: 2px solid var(--verified); outline-offset: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wc-announcement-pulse { animation: wc-announcement-outline 1.5s ease-in-out 2; }
+}
