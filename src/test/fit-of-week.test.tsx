@@ -161,6 +161,7 @@ it("still returns saved wins when checking a week fails, and hides database deta
   state.wins = [{ week_start: weeks[5], user_id: "w1", post_id: null, average: 9, total: 4 }];
   await expect((fit.getFitWins as unknown as Handler)()).resolves.toHaveLength(1);
   state.winsReadError = true;
+  fit.resetFitCaches();
   await expect((fit.getFitWins as unknown as Handler)()).rejects.toThrow("Couldn't load the Fit of the week wins.");
 });
 
