@@ -17,6 +17,42 @@ For audio/music, judge lyrics and sounds. For video, judge every scene.
 SWEARING EXCEPTION: in parts labeled [USERNAME], [DISPLAY NAME], [SONG TITLE], and in uploaded songs/audio, ordinary swearing and cuss words (for example f*ck, sh*t, damn, b*tch used as slang, explicit-language lyrics) are ALLOWED and must not be flagged on their own. Slurs, hate, sexual content involving minors, grooming, threats, targeted bullying and graphic sexual content are still blocked there. In [SONG TITLE] and in uploaded songs/audio ONLY, lyrics may also mention nudity, sex or women's bodies (adult themes in music); do not flag that on its own. The n-word and its variants (for example in hip-hop/rap lyrics) are ALLOWED in [SONG TITLE] and in songs/audio as artistic language; still block it when the song or title is clearly hateful or racist toward Black people (e.g. white-supremacist content). All other slurs stay blocked. Anything sexual involving or aimed at minors is still "critical" child_safety, and sexual images/video are still blocked. Everywhere else the normal rules apply.
 Reply ONLY with JSON: {"allowed": boolean, "severity": "none"|"low"|"high"|"critical", "categories": string[], "reason": string}`;
 
+
+// Server-only optional Workers AI safety layer. An approval here is never a
+// substitute for reviewing an attachment with the multimedia provider.
+type WorkersSafetyAI = { run(model: string, input: unknown): Promise<unknown> };
+export function configureWorkersSafetyAI(binding: unknown): void {
+  const runtime = globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI };
+  if (binding && typeof (binding as WorkersSafetyAI).run === "function") {
+    runtime.__wcSafetyAI = binding as WorkersSafetyAI;
+  } else {
+    delete runtime.__wcSafetyAI;
+  }
+}
+
+async function supplementalTextReview(text: string): Promise<Verdict | null> {
+  const ai = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
+  if (!ai || !text.trim()) return null;
+  try {
+    const result = await ai.run("@cf/meta/llama-guard-3-8b", {
+      messages: [{ role: "user", content: text.slice(0, 4000) }],
+      max_tokens: 64,
+      temperature: 0,
+      response_format: { type: "json_object" },
+    }) as { response?: unknown };
+    const response = result?.response;
+    if (!response || typeof response !== "object") return null;
+    const verdict = response as { safe?: unknown; categories?: unknown };
+    if (verdict.safe !== false || !Array.isArray(verdict.categories)) return null;
+    // Any negative safety finding requires review; do not infer a precise
+    // category from unknown provider codes or expose model output to users.
+    return { allowed: false, severity: "high", categories: [], reason: "Additional safety review required" };
+  } catch {
+    // This layer is supplementary. Keep existing local and multimedia checks.
+    return null;
+  }
+}
+
 const CATS: Category[] = ["child_safety", "sexual", "hate", "harassment", "self_harm", "violence", "spam"];
 const SEVS: Severity[] = ["none", "low", "high", "critical"];
 
@@ -54,6 +90,9 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
     songLocal.categories.length ? songLocal : { allowed: true, severity: "none", categories: [], reason: "" },
   );
   if (local.severity === "critical") return { ...local, needsReview: false };
+
+  const supplemental = await supplementalTextReview(text);
+  if (supplemental) return { ...combine(local, supplemental), needsReview: local.allowed };
 
   const content: Array<
     | { type: "text"; text: string }
