@@ -1,4 +1,7 @@
 {
   "name": "wontchange",
-  "previews": {}
+  "previews": {},
+  "ai": {
+    "binding": "AI"
+  }
 }

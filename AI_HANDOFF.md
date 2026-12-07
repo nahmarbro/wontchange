@@ -44,3 +44,6 @@ Ready to merge: NO. CI is green but the new features have not run against a real
 Next steps for ChatGPT: review against current HEAD, coordinate applying the SQL to the right Supabase project, run the isolated smoke tests, then decide on merge.
 
 Note: the owner deploys on Cloudflare and does not use Lovable. Claude has not merged anything. Do not merge until the SQL is applied and tested and the real-world checks below pass.
+
+## Merged to main (2026-12-07)
+Owner approved the merge. main was brought to 5818f47 (earlier PR #44 had merged 3401ce3); CI, Cloudflare Workers Build and deploy passed (24 files / 87 tests). Since 3401ce3: Notes restored on the main inbox and removed from conversations (owner request); Pinterest-style masonry home feed; free Cloudflare Workers AI image-review fallback (llama-4-scout, fails closed) for chat backgrounds and group pictures only. Owner reported the live Worker had no AI binding, so the fallback could not run: the binding is now also declared in wrangler.json (name AI). If it still fails, add a Workers AI binding named AI in the Cloudflare dashboard (Worker > Settings > Bindings). No announcement published. Calling not implemented. Not verified by Claude: GIF playback, mobile layout, group invites end to end, Workers AI free-quota behaviour.
