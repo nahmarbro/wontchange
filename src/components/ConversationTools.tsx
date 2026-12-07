@@ -10,6 +10,7 @@ import {
 } from "@/lib/chat-backgrounds";
 import { clearChatBackground, getChatBackground, setChatBackground } from "@/lib/chat-backgrounds.functions";
 import { createPoll } from "@/lib/group-polls.functions";
+import { createEvent } from "@/lib/group-events.functions";
 import { GROUP_PICTURE_BUCKET } from "@/lib/group-pictures";
 import {
   clearGroupPicture,
@@ -42,7 +43,7 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
 export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<"background" | "group" | "polls">("background");
+  const [panel, setPanel] = useState<"background" | "group" | "polls" | "events">("background");
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
@@ -68,7 +69,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
   });
   const busy = choose.isPending || reset.isPending;
   const pill = "rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2";
-  const segment = (id: "background" | "group" | "polls", label: string) => (
+  const segment = (id: "background" | "group" | "polls" | "events", label: string) => (
     <button
       key={id}
       type="button"
@@ -92,12 +93,14 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
         <Settings className="size-3.5" aria-hidden="true" />
         Chat settings
       </button>
+      {kind === "group" && <NextEventBanner chatId={chatId} />}
       {open && (
         <div id="conversation-settings" className="mt-2 grid gap-3 rounded-xl border border-border bg-card/90 p-3">
           <div className="flex gap-1 rounded-full bg-muted p-1" role="group" aria-label="Settings sections">
             {segment("background", "Background")}
             {kind === "group" && segment("group", "Group")}
             {kind === "group" && segment("polls", "Polls")}
+            {kind === "group" && segment("events", "Events")}
           </div>
       {panel === "background" && (
         <div id="conversation-background" className="grid gap-2 text-xs">
@@ -132,6 +135,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
       )}
           {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}
           {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
+          {panel === "events" && kind === "group" && <EventsPanel chatId={chatId} userId={userId} pill={pill} />}
         </div>
       )}
     </section>
@@ -397,6 +401,123 @@ export function PollsPanel({ chatId, userId, pill }: { chatId: string; userId: s
             <div className="flex items-center justify-between text-muted-foreground">
               <span>{total} {total === 1 ? "voter" : "voters"}{poll.multi ? " · several answers allowed" : ""}</span>
               {!closed && <button type="button" className="underline" disabled={busy} onClick={() => close.mutate(poll.id)}>Close poll</button>}
+            </div>
+          </article>
+        );
+      })}
+      {failure && <p role="alert">{failure.message}</p>}
+    </div>
+  );
+}
+
+type EventRow = { id: string; creator_id: string | null; title: string; place: string | null; starts_at: string; cancelled_at: string | null };
+type RsvpRow = { event_id: string; user_id: string; status: "going" | "maybe" | "no" };
+
+const eventsKey = (chatId: string) => ["group-events", chatId];
+
+/** Upcoming (not cancelled) events and everyone's answers, read through member-only policies. */
+function useEvents(chatId: string, refetchInterval?: number) {
+  return useQuery({
+    queryKey: eventsKey(chatId),
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval,
+    queryFn: async () => {
+      const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      const e = await supabase.from("wc65_events").select("id,creator_id,title,place,starts_at,cancelled_at").eq("chat_id", chatId).gte("starts_at", since).order("starts_at").limit(10);
+      if (e.error) throw new Error("Could not load events.");
+      const rows = ((e.data ?? []) as EventRow[]).filter((x) => !x.cancelled_at);
+      if (!rows.length) return { rows, rsvps: [] as RsvpRow[] };
+      const r = await supabase.from("wc65_event_rsvps").select("event_id,user_id,status").in("event_id", rows.map((x) => x.id));
+      if (r.error) throw new Error("Could not load events.");
+      return { rows, rsvps: (r.data ?? []) as RsvpRow[] };
+    },
+  });
+}
+
+export const formatEventTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** A one-line reminder of the next event, shown above the thread without opening settings. */
+export function NextEventBanner({ chatId }: { chatId: string }) {
+  const events = useEvents(chatId);
+  const next = events.data?.rows.find((e) => new Date(e.starts_at).getTime() >= Date.now() - 3_600_000);
+  if (!next) return null;
+  const going = events.data?.rsvps.filter((r) => r.event_id === next.id && r.status === "going").length ?? 0;
+  return (
+    <p aria-label="Next event" className="mt-2 truncate rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs">
+      <span aria-hidden="true">📅 </span>
+      <strong>{next.title}</strong> · {formatEventTime(next.starts_at)}{next.place ? ` · ${next.place}` : ""} · {going} going
+    </p>
+  );
+}
+
+/** Group events: pick a time and place, then everyone answers going / maybe / can't. */
+export function EventsPanel({ chatId, userId, pill }: { chatId: string; userId: string; pill: string }) {
+  const qc = useQueryClient();
+  const events = useEvents(chatId, 20_000);
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [place, setPlace] = useState("");
+  const [when, setWhen] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: eventsKey(chatId) });
+  const create = useMutation({
+    mutationFn: () => {
+      const date = new Date(when);
+      if (!when || Number.isNaN(date.getTime())) throw new Error("Pick a date and time.");
+      return createEvent({ data: { chatId, title, place: place.trim() || undefined, startsAt: date.toISOString() } });
+    },
+    onSuccess: () => { setAdding(false); setTitle(""); setPlace(""); setWhen(""); void refresh(); },
+  });
+  const answer = useMutation({
+    mutationFn: async (v: { event: string; status: "going" | "maybe" | "no" | null }) => {
+      const r = await supabase.rpc("wc65_rsvp", { p_event: v.event, p_status: v.status });
+      if (r.error) throw new Error(r.error.message);
+    },
+    onSuccess: () => void refresh(),
+  });
+  const cancel = useMutation({
+    mutationFn: async (event: string) => {
+      const r = await supabase.rpc("wc65_cancel_event", { p_event: event });
+      if (r.error) throw new Error(r.error.message);
+    },
+    onSuccess: () => void refresh(),
+  });
+  const busy = create.isPending || answer.isPending || cancel.isPending;
+  const failure = create.error ?? answer.error ?? cancel.error;
+  return (
+    <div id="conversation-events" className="grid gap-2 text-xs">
+      {!adding && <button type="button" className={`${pill} justify-self-start`} onClick={() => setAdding(true)}>New event</button>}
+      {adding && (
+        <form className="grid gap-2 rounded-lg border border-border p-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+          <input aria-label="Event title" className="rounded border border-border bg-background px-2 py-1" maxLength={80} placeholder="What's happening?" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input aria-label="Event place" className="rounded border border-border bg-background px-2 py-1" maxLength={80} placeholder="Where? (optional)" value={place} onChange={(e) => setPlace(e.target.value)} />
+          <input aria-label="Event date and time" type="datetime-local" className="rounded border border-border bg-background px-2 py-1" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <div className="flex gap-2">
+            <button type="submit" className={pill} disabled={busy || !title.trim() || !when}>{create.isPending ? "Checking…" : "Post event"}</button>
+            <button type="button" className={pill} disabled={busy} onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {events.error && <p role="alert">Could not load events.</p>}
+      {events.data && events.data.rows.length === 0 && !adding && <p className="text-muted-foreground">No upcoming events.</p>}
+      {events.data?.rows.map((ev) => {
+        const mine = events.data.rsvps.find((r) => r.event_id === ev.id && r.user_id === userId)?.status ?? null;
+        const count = (s: string) => events.data.rsvps.filter((r) => r.event_id === ev.id && r.status === s).length;
+        return (
+          <article key={ev.id} aria-label={`Event: ${ev.title}`} className="grid gap-1 rounded-lg border border-border p-2">
+            <p className="font-semibold">{ev.title}</p>
+            <p className="text-muted-foreground">{formatEventTime(ev.starts_at)}{ev.place ? ` · ${ev.place}` : ""}</p>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Your answer">
+              {(["going", "maybe", "no"] as const).map((s) => (
+                <button key={s} type="button" aria-pressed={mine === s} disabled={busy} className={`${pill} ${mine === s ? "bg-primary text-primary-foreground" : ""}`} onClick={() => answer.mutate({ event: ev.id, status: mine === s ? null : s })}>
+                  {s === "going" ? "Going" : s === "maybe" ? "Maybe" : "Can't go"}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>{count("going")} going · {count("maybe")} maybe · {count("no")} can't</span>
+              <button type="button" className="underline" disabled={busy} onClick={() => cancel.mutate(ev.id)}>Cancel event</button>
             </div>
           </article>
         );
