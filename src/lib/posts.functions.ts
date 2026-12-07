@@ -414,7 +414,7 @@ export const saveProfile = createServerFn({ method: "POST" })
       await recordFlag(userId, "profile", v, text);
       return { ok: false as const, message: blockedMessage(v) };
     }
-    if (!v.allowed && v.needsReview && !data.musicPath) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
+    if (!v.allowed && v.needsReview && (!data.musicPath || data.avatarPath || data.backgroundPath)) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
 
     const { error } = await db
       .from("profiles")
