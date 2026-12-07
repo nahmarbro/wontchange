@@ -1,3 +1,4 @@
+import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -196,9 +197,11 @@ export function InboxNotes({ userId }: { userId: string }) {
 
 function NoteAvatar({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
-  return <div className="grid size-[76px] shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-muted">
-    {src && !failed ? <img src={src} alt={`${name} profile picture`} loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" /> : <span aria-hidden="true" className="text-lg font-semibold uppercase">{name.slice(0, 1)}</span>}
+  const [transparentSrc, setTransparentSrc] = useState<string | null>(null);
+  useEffect(() => { setFailed(false); let active = true; if (src) void detectAvatarCutout(src).then(ok => { if (active) setTransparentSrc(ok ? src : null); }); return () => { active = false; }; }, [src]);
+  const cutout = !!src && transparentSrc === src && !failed;
+  return <div className={`grid size-[76px] shrink-0 place-items-center ${cutout ? "bg-transparent" : "overflow-hidden rounded-full border border-border bg-muted"}`}>
+    {src && !failed ? <img src={src} alt={`${name} profile picture`} loading="lazy" onError={() => setFailed(true)} className={`size-full ${cutout ? "object-contain" : "object-cover"}`} /> : <span aria-hidden="true" className="text-lg font-semibold uppercase">{name.slice(0, 1)}</span>}
   </div>;
 }
 

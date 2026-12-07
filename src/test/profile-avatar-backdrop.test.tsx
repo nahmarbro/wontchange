@@ -1,24 +1,24 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ProfileAvatar } from "@/components/ProfileBits";
-
+const { detect } = vi.hoisted(() => ({ detect: vi.fn() }));
+vi.mock("@/lib/avatar-transparency", () => ({ detectAvatarCutout: detect }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/components/wontchange-v63-badges", () => ({ CustomVerificationBadge: () => null }));
-
-it("shows the entire PNG over the profile background without an opaque circle", () => {
-  const src = "https://example.com/avatars/cutout.PNG?token=123";
-  const { rerender } = render(<ProfileAvatar src={src} name="Member" blendWithBackdrop />);
+it.each(["cutout.png","cutout.apng","cutout.webp","cutout.gif","blob:preview"])("preserves verified transparent %s", async src => {
+  detect.mockResolvedValue(true);
+  render(<ProfileAvatar src={src} name="Member" blendWithBackdrop />);
   const image = screen.getByAltText("Member's profile picture");
-  expect(image).toHaveClass("object-contain");
+  await waitFor(() => expect(image).toHaveClass("object-contain"));
   expect(image.parentElement).toHaveClass("bg-transparent");
   expect(image.parentElement).not.toHaveClass("rounded-full");
-
-  rerender(<ProfileAvatar src={src} name="Member" />);
-  expect(image).toHaveClass("object-cover");
-  expect(image.parentElement).toHaveClass("rounded-full", "bg-card");
+  expect(image).toHaveAttribute("src",src);
 });
-
- it.each(["cutout.apng", "cutout.webp", "cutout.gif", "blob:preview"])("keeps %s transparent over a backdrop", (src) => {
+it.each(["opaque.png","opaque.gif","photo.jpg"])("clips opaque %s even over a backdrop", async src => {
+  detect.mockResolvedValue(false);
   render(<ProfileAvatar src={src} name="Member" blendWithBackdrop />);
-  expect(screen.getByAltText("Member\x27s profile picture").parentElement).toHaveClass("bg-transparent");
+  const image = screen.getByAltText("Member's profile picture");
+  await waitFor(() => expect(detect).toHaveBeenCalledWith(src));
+  expect(image).toHaveClass("object-cover");
+  expect(image.parentElement).toHaveClass("rounded-full","bg-card");
 });

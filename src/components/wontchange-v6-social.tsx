@@ -1,3 +1,4 @@
+import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
@@ -99,8 +100,15 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
-  return src ? (
-    <img className="wc6-avatar" src={src} alt={`${label}'s profile picture`} />
+  const [cutoutSrc, setCutoutSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (src) void detectAvatarCutout(src).then(ok => { if (active) setCutoutSrc(ok ? src : null); });
+    return () => { active = false; };
+  }, [src]);
+  return src && failedSrc !== src ? (
+    <img className="wc6-avatar" src={src} alt={`${label}'s profile picture`} onError={() => setFailedSrc(src)} style={cutoutSrc === src ? { borderRadius: 0, objectFit: "contain", background: "transparent" } : undefined} />
   ) : (
     <span className="wc6-avatar" aria-label={`${label}'s profile picture`}>
       {label.replace(/^@/, "").slice(0, 1).toUpperCase()}

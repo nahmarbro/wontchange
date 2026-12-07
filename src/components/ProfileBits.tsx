@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { supabase } from "@/integrations/supabase/client";
 import { CustomVerificationBadge } from "./wontchange-v63-badges";
 import { cn } from "@/lib/utils";
@@ -26,15 +28,27 @@ export function ProfileAvatar({
   className?: string;
   blendWithBackdrop?: boolean;
 }) {
-  const showCutout = blendWithBackdrop && !!src && /\.(?:png|apng|webp|gif)(?:[?#]|$)|^blob:|^data:image\/(?:png|apng|webp|gif)[;,]/i.test(src);
+  const [transparentSrc, setTransparentSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (src) void detectAvatarCutout(src).then(transparent => {
+      if (active) setTransparentSrc(transparent ? src : null);
+    });
+    return () => { active = false; };
+  }, [src]);
+  const showCutout = !!src && transparentSrc === src && failedSrc !== src;
+  // Keep the legacy prop accepted; transparency determines shape consistently.
+  void blendWithBackdrop;
   return (
     <div className={cn(
       "flex size-10 shrink-0 items-center justify-center",
       showCutout ? "bg-transparent" : "overflow-hidden rounded-full border border-border bg-card",
       className,
+      showCutout ? "rounded-none border-0 bg-transparent" : "rounded-full overflow-hidden",
     )}>
-      {src ? (
-        <img src={src} alt={`${name}'s profile picture`} className={cn("size-full", showCutout ? "object-contain" : "object-cover")} />
+      {src && failedSrc !== src ? (
+        <img onError={() => setFailedSrc(src)} src={src} alt={`${name}'s profile picture`} className={cn("size-full", showCutout ? "object-contain" : "object-cover")} />
       ) : (
         <span className="font-display text-sm font-bold uppercase text-muted-foreground">{name.slice(0, 1)}</span>
       )}

@@ -7,6 +7,7 @@ on:
       - wontchange-full-upgrade
       - wontchange-next-features
       - inbox-polish
+      - avatar-transparency-fix
   workflow_dispatch:
 
 permissions:
