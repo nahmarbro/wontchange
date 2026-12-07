@@ -107,6 +107,7 @@ const CSS = `
 .wc6.wc6-chat .wc6-composer{border-radius:26px;background:var(--wc6-card);margin:8px;flex-shrink:0;border:1px solid var(--wc6-line)}
 .wc6.wc6-chat .wc6-composer input[aria-label=Message]{flex:1;width:0;background:transparent}
 .wc6.wc6-chat .wc6-bubble-body{max-width:100%;overflow-wrap:anywhere}
+.wc6 .wc65-quote{font-size:12px;opacity:.8;border-left:3px solid currentColor;padding:2px 8px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.wc6 .wc65-reactions{display:flex;flex-wrap:wrap;gap:4px}.wc6 .wc65-chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-chip[aria-pressed="true"]{border-color:var(--wc6-accent)}.wc6 .wc65-actions{display:flex;align-items:center;gap:8px}.wc6 .wc65-act{font-size:14px;opacity:.55;padding:0 4px}.wc6 .wc65-act:hover,.wc6 .wc65-act:focus-visible{opacity:1}.wc6 .wc65-picker{display:flex;gap:6px;padding:4px 8px;border:1px solid var(--wc6-line);border-radius:999px;background:var(--wc6-card)}.wc6 .wc65-picker button{font-size:18px}.wc6 .wc65-replying{padding:6px 12px;font-size:12px;border-top:1px solid var(--wc6-line)}
 @media(max-width:640px){.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 150px);max-height:none;min-height:0}}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 /* Private per-conversation background: fills the thread, scrim keeps messages readable. */
@@ -951,6 +952,9 @@ type Room = {
   pinned: boolean;
   member_ids: string[];
 };
+export const REACTION_EMOJI = ["❤️", "😂", "👍", "🔥", "😮", "😢"] as const;
+type ReactionRow = { message_id: string; user_id: string; emoji: string };
+type ReplyRow = { message_id: string; reply_to: string | null };
 type ChatMessage = {
   id: string;
   sender_id: string | null;
@@ -1004,6 +1008,10 @@ export function MessagesPanel(
     [emoji, setEmoji] = useState(false),
     [recording, setRecording] = useState(false),
     [voice, setVoice] = useState<{ blob: Blob; seconds: number } | null>(null);
+  const [reactions, setReactions] = useState<ReactionRow[]>([]),
+    [replies, setReplies] = useState<Record<string, string | null>>({}),
+    [replyTo, setReplyTo] = useState<ChatMessage | null>(null),
+    [reacting, setReacting] = useState("");
   const [attachment, setAttachment] = useState<File | null>(null);
   const attachmentRef = useRef<HTMLInputElement | null>(null);
   const a = useAction(),
@@ -1016,6 +1024,18 @@ export function MessagesPanel(
   const person = (id: string | null) =>
     people.find((x) => x.id === id) ?? { id: id ?? "", label: "member" };
   const room = rooms.find((x) => x.id === active);
+  const react = (m: ChatMessage, emoji: string) =>
+    a.run(async () => {
+      const on = !reactions.some((x) => x.message_id === m.id && x.user_id === p.currentUserId && x.emoji === emoji);
+      const r = await db.rpc("wc65_react", { p_message: m.id, p_emoji: emoji, p_on: on });
+      check(r.error);
+      setReacting("");
+      setReactions((prev) =>
+        on
+          ? [...prev, { message_id: m.id, user_id: p.currentUserId, emoji }]
+          : prev.filter((x) => !(x.message_id === m.id && x.user_id === p.currentUserId && x.emoji === emoji)),
+      );
+    });
   const loadRooms = async () => {
     const r = await db.rpc("wc6_inbox");
     check(r.error);
@@ -1049,6 +1069,27 @@ export function MessagesPanel(
     const list: ChatMessage[] = [...(r.data ?? [])].reverse();
     setMessages((prev) => (before ? [...list, ...prev] : list));
     setOlder(list.length === 50);
+    if (!before) {
+      // Reactions and replies are decoration: a failure here must never hide the messages themselves.
+      const ids = list.map((m) => m.id);
+      if (ids.length) {
+        const [rx, rp] = await Promise.all([
+          db.from("wc65_message_reactions").select("message_id,user_id,emoji").in("message_id", ids),
+          db.from("wc65_message_replies").select("message_id,reply_to").in("message_id", ids),
+        ]);
+        if (activeRef.current === id) {
+          setReactions(rx.error ? [] : ((rx.data ?? []) as ReactionRow[]));
+          setReplies(
+            rp.error
+              ? {}
+              : Object.fromEntries(((rp.data ?? []) as ReplyRow[]).map((x) => [x.message_id, x.reply_to])),
+          );
+        }
+      } else {
+        setReactions([]);
+        setReplies({});
+      }
+    }
     const mark = await db.rpc("wc3_mark_read", { p_chat: id });
     check(mark.error);
     await loadRooms();
@@ -1097,6 +1138,10 @@ export function MessagesPanel(
   }, [db, p.currentUserId]);
   useEffect(() => {
     setMessages([]);
+    setReactions([]);
+    setReplies({});
+    setReplyTo(null);
+    setReacting("");
     setAttachment(null);
     setDraft("");
     setVoice(null);
@@ -1575,18 +1620,62 @@ export function MessagesPanel(
                     </div>
                   )}
                   <div className="wc6-bubble-body">
+                    {replies[m.id] && (() => {
+                      const quoted = messages.find((x) => x.id === replies[m.id]);
+                      return (
+                        <div className="wc65-quote" aria-label="Replying to">
+                          <strong>@{quoted ? person(quoted.sender_id).label : "member"}</strong>{" "}
+                          {quoted ? quoted.body || (quoted.voice_path ? "Voice note" : "Photo or video") : "Earlier message"}
+                        </div>
+                      );
+                    })()}
                     {m.body}
                     {m.attachment_path && <ChatMedia client={db} path={m.attachment_path} kind={m.attachment_kind ?? "image"} />}
                     {m.voice_path && (
                       <LibraryAudio client={db} bucket="wc3-voice" path={m.voice_path} />
                     )}
                   </div>
-                  <time className="wc6-muted" dateTime={m.created_at}>
-                    {new Date(m.created_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </time>
+                  {(() => {
+                    const counts = REACTION_EMOJI.map((e) => ({
+                      e,
+                      n: reactions.filter((x) => x.message_id === m.id && x.emoji === e).length,
+                      mine: reactions.some((x) => x.message_id === m.id && x.emoji === e && x.user_id === p.currentUserId),
+                    })).filter((x) => x.n > 0);
+                    return counts.length ? (
+                      <div className="wc65-reactions">
+                        {counts.map((x) => (
+                          <button
+                            key={x.e}
+                            type="button"
+                            className="wc65-chip"
+                            aria-pressed={x.mine}
+                            aria-label={`${x.e} ${x.n}`}
+                            disabled={a.busy}
+                            onClick={() => void react(m, x.e)}
+                          >
+                            {x.e} {x.n}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
+                  <div className="wc65-actions">
+                    <time className="wc6-muted" dateTime={m.created_at}>
+                      {new Date(m.created_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                    <button type="button" className="wc65-act" aria-label="React to message" onClick={() => setReacting(reacting === m.id ? "" : m.id)}>☺</button>
+                    <button type="button" className="wc65-act" aria-label="Reply to message" onClick={() => setReplyTo(m)}>↩</button>
+                  </div>
+                  {reacting === m.id && (
+                    <div className="wc65-picker" role="group" aria-label="Choose a reaction">
+                      {REACTION_EMOJI.map((e) => (
+                        <button key={e} type="button" aria-label={`React ${e}`} disabled={a.busy} onClick={() => void react(m, e)}>{e}</button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
               <div ref={bottom} />
@@ -1598,6 +1687,14 @@ export function MessagesPanel(
                     {x}
                   </Button>
                 ))}
+              </div>
+            )}
+            {replyTo && (
+              <div className="wc6-row wc65-replying">
+                <span className="wc6-grow">
+                  Replying to @{person(replyTo.sender_id).label}: {replyTo.body.slice(0, 60) || (replyTo.voice_path ? "Voice note" : "Photo or video")}
+                </span>
+                <Button type="button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>×</Button>
               </div>
             )}
             {attachment && <>
@@ -1619,6 +1716,7 @@ export function MessagesPanel(
                   if (!draft.trim() && !voice && !attachment) return;
                   if (attachment) {
                     const sendingTo = active;
+                    setReplyTo(null);
                     await sendChatMedia(db, sendingTo, p.currentUserId, attachment, draft);
                     if (activeRef.current === sendingTo) {
                       setAttachment(null); setDraft("");
@@ -1643,6 +1741,11 @@ export function MessagesPanel(
                       p_seconds: voice?.seconds ?? null,
                     });
                     check(r.error);
+                    if (replyTo && typeof r.data === "string") {
+                      const link = await db.rpc("wc65_set_reply", { p_message: r.data, p_reply_to: replyTo.id });
+                      setReplyTo(null);
+                      check(link.error);
+                    }
                   } catch (e) {
                     if (path) await db.storage.from("wc3-voice").remove([path]);
                     throw e;
