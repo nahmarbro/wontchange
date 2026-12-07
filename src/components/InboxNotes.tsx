@@ -80,50 +80,58 @@ export function InboxNotes({ userId }: { userId: string }) {
     });
   }
 
+  function toggleEditor() {
+    publish.reset();
+    setPhoto(null);
+    setPhotoError("");
+    if (!editing) {
+      setDraft(currentNote?.body ?? "");
+      setIncludeMusic(Boolean(currentNote?.song_title));
+      setKeepPhoto(Boolean(currentNote?.has_photo));
+      setAudience(currentNote?.audience === "contacts" ? "contacts" : "self");
+    }
+    setEditing(!editing);
+  }
+
   return (
-    <section aria-label="Inbox notes" className="mb-4 rounded-lg border border-border bg-card p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">NOTES</h2>
-        <Button type="button" variant="outline" onClick={() => {
-          publish.reset();
-          setPhoto(null);
-          setPhotoError("");
-          if (!editing) {
-            setDraft(currentNote?.body ?? "");
-            setIncludeMusic(Boolean(currentNote?.song_title));
-            setKeepPhoto(Boolean(currentNote?.has_photo));
-            setAudience(currentNote?.audience === "contacts" ? "contacts" : "self");
-          }
-          setEditing(!editing);
-        }}>
+    <section aria-label="Inbox notes" className="mb-3 min-w-0 py-2">
+      <div className="flex items-center justify-between px-2">
+        <h2 className="text-sm font-semibold">Notes</h2>
+        <Button type="button" variant="ghost" size="sm" onClick={toggleEditor}>
           {editing ? "Cancel" : currentNote ? "Edit note" : "+ Your note"}
         </Button>
       </div>
-      {note.isPending ? <p className="text-xs">Loading notes…</p> : note.error ? (
-        <p role="alert" className="text-xs">Notes are currently unavailable.</p>
-      ) : currentNote ? (
-        <div className="mt-2">
-          <p className="whitespace-pre-wrap break-words text-sm">{currentNote.body}</p>
-          {currentNote.photo_url && <img src={currentNote.photo_url} className="mt-2 max-h-40 w-full object-contain" alt="Photo attached to your note" />}
-          {currentNote.song_title && <NoteSong key={currentNote.expires_at} ownerId={userId} title={currentNote.song_title} />}
-          <p className="text-xs text-muted-foreground">{currentNote.audience === "contacts" ? "Mutual followers" : "Only you"}</p>
-        </div>
-      ) : <p className="mt-2 text-xs text-muted-foreground">No active note.</p>}
-      {currentNote && <Button type="button" variant="outline" disabled={remove.isPending || publish.isPending} onClick={() => remove.mutate()}>
-        {remove.isPending ? "Removing…" : "Remove note"}
-      </Button>}
-      {remove.error && <p role="alert" className="text-xs">{remove.error.message}</p>}
-      {shared.error && <p role="alert" className="text-xs">Shared notes unavailable.</p>}
-      <div className="mt-3 flex gap-3 overflow-x-auto">
+      {note.isPending && <p className="px-2 text-xs">Loading notes…</p>}
+      {note.error && <p role="alert" className="px-2 text-xs">Notes are currently unavailable.</p>}
+      {shared.error && <p role="alert" className="px-2 text-xs">Shared notes unavailable.</p>}
+      <div className="flex items-start gap-3 overflow-x-auto overscroll-x-contain px-2 pb-3 pt-2">
+        <article className="flex w-36 shrink-0 flex-col items-center gap-1">
+          <button type="button" aria-label={currentNote ? "Edit your note" : "Create your note"} onClick={toggleEditor} className="flex w-full flex-col items-center gap-1 rounded-xl focus-visible:outline focus-visible:outline-2">
+            <div className="relative z-10 w-full rounded-2xl border border-border bg-card px-3 py-2 text-center text-xs shadow-sm">
+              <span className="block whitespace-pre-wrap break-words">{currentNote?.body || "Note…"}</span>
+              {currentNote?.photo_url && <img src={currentNote.photo_url} className="mt-2 max-h-28 w-full rounded-lg object-contain" alt="Photo attached to your note" />}
+              <span aria-hidden="true" className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-b border-r border-border bg-card" />
+            </div>
+            <NoteAvatar src={profile?.avatar_url ?? null} name="You" />
+            <span className="text-xs font-medium">Your note</span>
+          </button>
+          {currentNote?.song_title && <NoteSong key={currentNote.expires_at} ownerId={userId} title={currentNote.song_title} />}
+          {currentNote && <><span className="text-center text-[11px] text-muted-foreground">{currentNote.audience === "contacts" ? "Mutual followers" : "Only you"}</span><button type="button" className="rounded-lg px-2 py-1 text-xs text-muted-foreground underline" disabled={remove.isPending || publish.isPending} onClick={() => remove.mutate()}>{remove.isPending ? "Removing…" : "Remove note"}</button></>}
+        </article>
         {shared.data?.filter((item) => isNoteActive(item.expires_at, Math.max(now, Date.now()))).map((item) => (
-          <article key={item.user_id} className="min-w-32 max-w-48 shrink-0 rounded-lg border p-2">
-            <p className="text-xs font-semibold">@{item.username}</p>
-            <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
-            {item.photo_url && <img src={item.photo_url} className="mt-2 max-h-32 w-full object-contain" alt={`Photo attached to @${item.username}’s note`} />}
+          <article key={item.user_id} className="flex w-36 shrink-0 flex-col items-center gap-1">
+            <div className="relative z-10 w-full rounded-2xl border border-border bg-card px-3 py-2 text-center text-xs shadow-sm">
+              <p className="whitespace-pre-wrap break-words">{item.body}</p>
+              {item.photo_url && <img src={item.photo_url} className="mt-2 max-h-28 w-full rounded-lg object-contain" alt={`Photo attached to @${item.username}’s note`} />}
+              <span aria-hidden="true" className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-b border-r border-border bg-card" />
+            </div>
+            <NoteAvatar src={item.avatar_url ?? null} name={item.username} />
+            <p className="w-full truncate text-center text-xs font-medium">@{item.username}</p>
             {item.song_title && <NoteSong key={item.expires_at} ownerId={item.user_id} title={item.song_title} />}
           </article>
         ))}
       </div>
+      {remove.error && <p role="alert" className="text-xs">{remove.error.message}</p>}
       {editing && (
         <form className="mt-3 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
@@ -184,6 +192,14 @@ export function InboxNotes({ userId }: { userId: string }) {
       )}
     </section>
   );
+}
+
+function NoteAvatar({ src, name }: { src: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return <div className="grid size-[76px] shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-muted">
+    {src && !failed ? <img src={src} alt={`${name} profile picture`} loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" /> : <span aria-hidden="true" className="text-lg font-semibold uppercase">{name.slice(0, 1)}</span>}
+  </div>;
 }
 
 function NoteSong({ ownerId, title }: { ownerId: string; title: string }) {
