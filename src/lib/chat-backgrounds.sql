@@ -7,7 +7,9 @@
 -- so no owner rows or backfill are needed. Membership is checked in the server functions via wc6_inbox().
 -- Review and test in an isolated project before applying to production.
 
--- ===== Personal chat backgrounds: one private row per (user, conversation) =====
+-- ===== Chat backgrounds: ONE shared row per conversation (user_id = member who set it) =====
+-- Production note: originally created with primary key (user_id, chat_id); migrated on 2026-12-07
+-- (wc_chat_backgrounds_shared_per_chat) to primary key (chat_id) so everyone in a chat sees the same background.
 create table public.wc_chat_backgrounds (
   user_id uuid not null references public.profiles(id) on delete cascade,
   chat_id uuid not null references public.wc3_chats(id) on delete cascade,
@@ -15,7 +17,7 @@ create table public.wc_chat_backgrounds (
     check (photo_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|gif)$'
            and split_part(photo_path, '/', 1) = user_id::text),
   updated_at timestamptz not null default now(),
-  primary key (user_id, chat_id)
+  primary key (chat_id)
 );
 alter table public.wc_chat_backgrounds enable row level security;
 revoke all on public.wc_chat_backgrounds from public, anon, authenticated;

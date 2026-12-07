@@ -81,7 +81,7 @@ it("uploads into the user's folder then asks the server to review and save it", 
   fireEvent.click(screen.getByRole("button", { name: "Background" }));
   const file = new File([new Uint8Array(12)], "party.gif", { type: "image/gif" });
   fireEvent.change(screen.getByLabelText("Choose chat background"), { target: { files: [file] } });
-  expect(await screen.findByRole("status")).toHaveTextContent("Only you can see it");
+  expect(await screen.findByRole("status")).toHaveTextContent("Everyone in this chat can see it");
   const path = mocks.upload.mock.calls[0]![0] as string;
   expect(path).toMatch(/^user-1\/[0-9a-f-]{36}\.gif$/);
   expect(mocks.upload.mock.calls[0]![2]).toEqual({ contentType: "image/gif" });
@@ -156,4 +156,13 @@ it("shows the server's refusal when a group picture is rejected", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Group" }));
   fireEvent.change(await screen.findByLabelText("Choose group picture"), { target: { files: [new File([new Uint8Array(12)], "g.png", { type: "image/png" })] } });
   expect(await screen.findByRole("alert")).toHaveTextContent("do not have permission");
+});
+
+it("hides the change controls from people who may not change the background", async () => {
+  mocks.getChatBackground.mockResolvedValue({ url: "https://signed.test/bg.gif", canChange: false });
+  wrap(<ConversationTools chatId={chatId} userId="user-1" kind="group" />);
+  fireEvent.click(screen.getByRole("button", { name: "Background" }));
+  expect(await screen.findByText(/Only the group's creator and moderators can change it/)).toBeVisible();
+  expect(screen.queryByLabelText("Choose chat background")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reset background" })).toBeNull();
 });

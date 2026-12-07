@@ -19,7 +19,7 @@ import {
 
 const backgroundKey = (chatId: string) => ["chat-background", chatId];
 
-/** The viewer's private background, drawn behind one conversation. Nobody else sees it. */
+/** The conversation's shared background, drawn behind it for everyone in the chat. */
 export function ConversationBackground({ chatId }: { chatId: string }) {
   const background = useQuery({
     queryKey: backgroundKey(chatId),
@@ -44,6 +44,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
   const hasBackground = Boolean(background.data?.url);
+  const canChange = background.data?.canChange ?? true;
   const refresh = () => qc.invalidateQueries({ queryKey: backgroundKey(chatId) });
   const choose = useMutation({
     mutationFn: async (file: File) => {
@@ -55,7 +56,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
       return setChatBackground({ data: { chatId, photoPath } });
     },
     onMutate: () => setStatus(""),
-    onSuccess: () => { setStatus("Background saved. Only you can see it."); void refresh(); },
+    onSuccess: () => { setStatus("Background saved. Everyone in this chat can see it."); void refresh(); },
   });
   const reset = useMutation({
     mutationFn: () => clearChatBackground({ data: { chatId } }),
@@ -73,9 +74,9 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
       </div>
       {panel === "background" && (
         <div id="conversation-background" className="mt-2 grid gap-2 pb-1 text-xs">
-          <p className="text-muted-foreground">Only you see this. JPG, PNG or GIF, under 2 MB (GIFs: up to 512 px and 16 frames). Pictures are safety-checked before they are used.</p>
+          <p className="text-muted-foreground">Everyone in this chat sees this background. {canChange ? "" : "Only the group's creator and moderators can change it. "}JPG, PNG or GIF, under 2 MB (GIFs: up to 512 px and 16 frames). Pictures are safety-checked before they are used.</p>
           <div className="flex flex-wrap items-center gap-2">
-            <label className={`${pill} cursor-pointer ${busy ? "opacity-50" : ""}`}>
+            {canChange && <label className={`${pill} cursor-pointer ${busy ? "opacity-50" : ""}`}>
               {choose.isPending ? "Checking…" : hasBackground ? "Change picture" : "Choose picture"}
               <input
                 type="file"
@@ -89,8 +90,8 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
                   if (file) choose.mutate(file);
                 }}
               />
-            </label>
-            {hasBackground && (
+            </label>}
+            {canChange && hasBackground && (
               <button type="button" className={pill} disabled={busy} onClick={() => reset.mutate()}>
                 {reset.isPending ? "Removing…" : "Reset background"}
               </button>
@@ -99,7 +100,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
           {status && <p role="status">{status}</p>}
           {choose.error && <p role="alert">{choose.error.message}</p>}
           {reset.error && <p role="alert">{reset.error.message}</p>}
-          {background.error && <p role="alert">Could not load your background.</p>}
+          {background.error && <p role="alert">Could not load the background.</p>}
         </div>
       )}
       {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}

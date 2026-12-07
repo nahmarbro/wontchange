@@ -40,7 +40,7 @@ function table(name: string) {
     if (action === "upsert" && payload) {
       state.writes++;
       const rows = (state.tables[name] ??= []);
-      const key = ["user_id", "chat_id"].filter((k) => k in payload!);
+      const key = name === "wc_chat_backgrounds" ? ["chat_id"] : ["user_id", "chat_id"].filter((k) => k in payload!);
       const hit = rows.find((row) => key.every((k) => row[k] === payload![k]));
       if (hit) Object.assign(hit, payload);
       else rows.push({ ...payload });
@@ -181,27 +181,53 @@ it("only returns picture links for groups the person belongs to", async () => {
   expect(await call(groups.getGroupPictures, STRANGER, { chatIds: [GROUP] })).toEqual({ pictures: {} });
 });
 
-it("keeps each person's chat background private to them and to members of that chat", async () => {
-  const set = (user: string, chatId = GROUP) => call(backgrounds.setChatBackground, user, { chatId, photoPath: pathFor(user) });
-  await expect(set(MEMBER)).resolves.toEqual({ ok: true });
-  await expect(set(STRANGER)).rejects.toThrow(/not available/);
+const setBg = (user: string, chatId = GROUP, photoPath = pathFor(user)) => call(backgrounds.setChatBackground, user, { chatId, photoPath });
+const getBg = (user: string, chatId = GROUP) => call(backgrounds.getChatBackground, user, { chatId }) as Promise<{ url: string | null; canChange: boolean }>;
+
+it("shares one background with everyone in the chat and keeps outsiders out", async () => {
+  await expect(setBg(OWNER)).resolves.toEqual({ ok: true });
+  for (const user of [OWNER, MOD, MEMBER]) expect((await getBg(user)).url).toContain(pathFor(OWNER));
+  await expect(getBg(STRANGER)).rejects.toThrow(/not available/);
+  await expect(setBg(STRANGER)).rejects.toThrow(/not available/);
+  await expect(call(backgrounds.clearChatBackground, STRANGER, { chatId: GROUP })).rejects.toThrow(/not available/);
   expect(state.removed).toEqual([pathFor(STRANGER)]);
-  await expect(call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: pathFor(OWNER) })).rejects.toThrow(/does not belong/);
-  expect(await call(backgrounds.getChatBackground, OWNER, { chatId: GROUP })).toEqual({ url: null });
-  expect(await call(backgrounds.getChatBackground, STRANGER, { chatId: GROUP })).toEqual({ url: null });
-  expect(((await call(backgrounds.getChatBackground, MEMBER, { chatId: GROUP })) as { url: string }).url).toContain(pathFor(MEMBER));
-  await call(backgrounds.clearChatBackground, OWNER, { chatId: GROUP });
+  await expect(setBg(MEMBER, GROUP, pathFor(OWNER))).rejects.toThrow(/does not belong/);
+  // Another member replaces it: still one row, and the previous person's file is deleted.
+  await setBg(MEMBER);
   expect(state.tables.wc_chat_backgrounds).toHaveLength(1);
-  await call(backgrounds.clearChatBackground, MEMBER, { chatId: GROUP });
+  expect(state.tables.wc_chat_backgrounds[0]?.user_id).toBe(MEMBER);
+  expect(state.removed).toEqual([pathFor(STRANGER), pathFor(OWNER)]);
+  await call(backgrounds.clearChatBackground, MOD, { chatId: GROUP });
   expect(state.tables.wc_chat_backgrounds).toHaveLength(0);
+  expect(state.removed).toContain(pathFor(MEMBER));
 });
 
-it("replaces a background by deleting the old file, and blocks suspended accounts", async () => {
-  const other = `${MEMBER}/${"44444444-4444-4444-8444-444444444444"}.gif`;
-  await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: pathFor(MEMBER) });
-  await call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: other });
-  expect(state.removed).toEqual([pathFor(MEMBER)]);
+it("lets both people in a direct chat change its background", async () => {
+  await setBg(OWNER, DIRECT);
+  expect((await getBg(MEMBER, DIRECT)).url).toContain(pathFor(OWNER));
+  expect((await getBg(MEMBER, DIRECT)).canChange).toBe(true);
+  await setBg(MEMBER, DIRECT);
   expect(state.tables.wc_chat_backgrounds).toHaveLength(1);
+  await expect(setBg(MOD, DIRECT)).rejects.toThrow(/not available/);
+});
+
+it("applies the group permission rules to the shared background", async () => {
+  await call(groups.setGroupPermissions, OWNER, { chatId: GROUP, membersCanChangePicture: false });
+  expect((await getBg(MEMBER)).canChange).toBe(false);
+  await expect(setBg(MEMBER)).rejects.toThrow(/permission/);
+  await expect(call(backgrounds.clearChatBackground, MEMBER, { chatId: GROUP })).rejects.toThrow(/permission/);
+  expect(state.removed).toEqual([pathFor(MEMBER)]);
+  for (const user of [OWNER, MOD]) {
+    expect((await getBg(user)).canChange).toBe(true);
+    await expect(setBg(user)).resolves.toEqual({ ok: true });
+  }
+});
+
+it("blocks suspended accounts and unreviewable pictures from setting a background", async () => {
+  state.verdict = { allowed: false, needsReview: true, reason: "x" };
+  await expect(setBg(MEMBER)).rejects.toThrow(/Safety review/);
+  expect(state.tables.wc_chat_backgrounds).toHaveLength(0);
+  state.verdict = { allowed: true, needsReview: false };
   state.tables.profiles.find((p) => p.id === MEMBER)!.suspended = true;
-  await expect(call(backgrounds.setChatBackground, MEMBER, { chatId: GROUP, photoPath: pathFor(MEMBER) })).rejects.toThrow(/active profile/);
+  await expect(setBg(MEMBER)).rejects.toThrow(/active profile/);
 });
