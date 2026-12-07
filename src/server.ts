@@ -83,6 +83,9 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       populateServerEnvironment(env);
+      const bindings = env && typeof env === "object" ? env as Record<string, unknown> : {};
+      const { configureWorkersSafetyAI } = await import("./lib/moderation.server");
+      configureWorkersSafetyAI(bindings.AI);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
