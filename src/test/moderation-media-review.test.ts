@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@lovable.dev/ai-gateway", () => ({
   streamChatCompletion: vi.fn(),
   GatewayError: class GatewayError extends Error {},
 }));
 import { streamChatCompletion } from "@lovable.dev/ai-gateway";
-import { moderate, type MediaInput } from "../lib/moderation.server";
+import { configureWorkersSafetyAI, moderate, type MediaInput } from "../lib/moderation.server";
 
 const attachment: MediaInput = { kind: "image", url: "data:image/png;base64,AA==" };
 const review = vi.mocked(streamChatCompletion);
@@ -26,5 +26,38 @@ describe("attachment safety review", () => {
       yield { choices: [{ delta: { content: JSON.stringify({allowed:true,severity:"none",categories:[],reason:""}) } }] };
     })() as Awaited<ReturnType<typeof streamChatCompletion>>);
     expect(await moderate("Hello", [attachment])).toMatchObject({ allowed: true, needsReview: false });
+  });
+});
+
+describe("supplemental Workers AI review", () => {
+  beforeEach(() => { review.mockReset(); });
+  afterEach(() => { configureWorkersSafetyAI(undefined); });
+  it("never treats a text approval as an attachment approval", async () => {
+    const run = vi.fn().mockResolvedValue({ response: { safe: true, categories: [] } });
+    configureWorkersSafetyAI({ run });
+    review.mockRejectedValue(new Error("Media reviewer unavailable"));
+    expect(await moderate("Hello", [attachment])).toMatchObject({ allowed: false, needsReview: true });
+    expect(run).toHaveBeenCalledOnce();
+    expect(review).toHaveBeenCalledOnce();
+  });
+  it("preserves full media review if supplemental AI is unavailable", async () => {
+    configureWorkersSafetyAI({ run: vi.fn().mockRejectedValue(new Error("Unavailable")) });
+    review.mockResolvedValue((async function* () {
+      yield { choices: [{ delta: { content: JSON.stringify({allowed:true,severity:"none",categories:[],reason:""}) } }] };
+    })() as Awaited<ReturnType<typeof streamChatCompletion>>);
+    expect(await moderate("Hello", [attachment])).toMatchObject({ allowed: true, needsReview: false });
+    expect(review).toHaveBeenCalledOnce();
+  });
+  it("holds content flagged by supplemental safety review", async () => {
+    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: { safe: false, categories: ["S1"] } }) });
+    expect(await moderate("Example", [attachment])).toMatchObject({ allowed: false, needsReview: true });
+    expect(review).not.toHaveBeenCalled();
+  });
+  it("holds audio and video if multimedia review is unavailable", async () => {
+    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: { safe: true, categories: [] } }) });
+    review.mockRejectedValue(new Error("Unavailable"));
+    for (const kind of ["audio", "video"] as const) {
+      expect(await moderate("Example", [{ kind, dataUrl: "data:application/octet-stream;base64,AA==", filename: "fixture" }])).toMatchObject({ allowed: false, needsReview: true });
+    }
   });
 });
