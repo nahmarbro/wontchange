@@ -20,7 +20,7 @@ import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
 import { reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
-import { FitCrown } from "@/components/FitCrown";
+import { FitCrownRow } from "@/components/FitCrown";
 import { MusicBar, PostCard } from "@/components/PostCard";
 import { StoriesBar } from "@/components/StoriesBar";
 export const Route = createFileRoute("/u/$username")({
@@ -155,12 +155,12 @@ function ProfilePage() {
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <span className="truncate">{name}</span>
               {p.verified && <VerifiedBadge userId={p.id} className="size-7 sm:size-8" />}
-              <FitCrown userId={p.id} className="text-2xl" />
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             {p.verified && (
               <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>
             )}
+            <FitCrownRow userId={p.id} />
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
             <div className="mt-4 flex flex-wrap gap-4">
               <FollowStats client={supabase} profileUserId={p.id} />

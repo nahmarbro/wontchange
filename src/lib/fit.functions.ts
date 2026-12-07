@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fitWindows } from "./fit";
+import { fitWindows, recentWeekStarts, weekWindow, type FitWin } from "./fit";
 
 type Ranked = { post_id: string; author_id: string; average: number | string; total: number | string };
 
@@ -41,12 +41,51 @@ export const getFitOfWeek = createServerFn({ method: "GET" }).handler(async () =
   }).map((entry, i) => ({ rank: i + 1, ...entry }));
 });
 
-/** Last week's winner: shown as a crown next to their name. Failing to load it must never break a page. */
-export const getFitWinner = createServerFn({ method: "GET" }).handler(async () => {
+const checkedWeeks = new Set<string>();
+
+/**
+ * Every Fit of the week win ever recorded. A finished week's winner is saved the first time anyone asks after the
+ * week ends, and is never overwritten afterwards, so crowns are permanent even if ratings change later.
+ * Failing to record or load must never break a page.
+ */
+export const getFitWins = createServerFn({ method: "GET" }).handler(async (): Promise<FitWin[]> => {
   const db = await admin();
-  const [top] = await ranking(db, fitWindows().lastWeek, 1);
-  if (!top) return null;
-  const author = await db.from("profiles").select("id,username,suspended").eq("id", top.author_id).maybeSingle();
-  if (author.error || !author.data || author.data.suspended) return null;
-  return { userId: top.author_id, username: author.data.username as string, postId: top.post_id, average: Number(top.average) };
+  const weeks = recentWeekStarts(new Date(), 8);
+  const have = await db.from("wc65_fit_wins").select("week_start").in("week_start", weeks);
+  const saved = new Set(((have.data ?? []) as { week_start: string }[]).map((r) => r.week_start));
+  for (const week of weeks) {
+    if (saved.has(week) || checkedWeeks.has(week)) continue;
+    try {
+      const [top] = await ranking(db, weekWindow(week), 1);
+      checkedWeeks.add(week);
+      if (!top) continue;
+      const put = await db.from("wc65_fit_wins").upsert(
+        { week_start: week, user_id: top.author_id, post_id: top.post_id, average: Number(top.average), total: Number(top.total) },
+        { onConflict: "week_start", ignoreDuplicates: true },
+      );
+      if (put.error) console.error("[WONTCHANGE] fit win not saved", put.error.message);
+    } catch (e) {
+      console.error("[WONTCHANGE] fit win check failed", e instanceof Error ? e.message : e);
+    }
+  }
+  const all = await db.from("wc65_fit_wins").select("week_start,user_id,post_id,average,total").order("week_start", { ascending: true });
+  if (all.error) {
+    console.error("[WONTCHANGE] fit wins failed", all.error.message);
+    throw new Error("Couldn't load the Fit of the week wins.");
+  }
+  const rows = (all.data ?? []) as { week_start: string; user_id: string; post_id: string | null; average: number | string; total: number }[];
+  if (!rows.length) return [];
+  const people = await db.from("profiles").select("id,username,suspended").in("id", [...new Set(rows.map((r) => r.user_id))]);
+  if (people.error) throw new Error("Couldn't load the Fit of the week wins.");
+  const names = new Map(((people.data ?? []) as { id: string; username: string; suspended: boolean }[]).filter((p) => !p.suspended).map((p) => [p.id, p.username]));
+  const counts = new Map<string, number>();
+  return rows
+    .flatMap((r) => {
+      const username = names.get(r.user_id);
+      if (!username) return [];
+      const number = (counts.get(r.user_id) ?? 0) + 1;
+      counts.set(r.user_id, number);
+      return [{ weekStart: r.week_start, userId: r.user_id, username, postId: r.post_id, average: Number(r.average), total: r.total, number }];
+    })
+    .reverse();
 });
