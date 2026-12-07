@@ -58,7 +58,7 @@ export const setChatBackground = createServerFn({ method: "POST" })
       const verdict = await moderate(
         media.length > 1 ? "Chat background animation. Review every frame." : "Chat background picture.",
         media,
-        { requireMediaReview: true },
+        { requireMediaReview: true, workersImageReview: true },
       );
       if (verdict.needsReview) {
         throw new Error("Safety review could not be completed. Your background was not changed. Please try again.");

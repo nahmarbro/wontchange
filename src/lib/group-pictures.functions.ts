@@ -106,7 +106,7 @@ export const setGroupPicture = createServerFn({ method: "POST" })
       const verdict = await moderate(
         media.length > 1 ? "Group profile animation. Review every frame." : "Group profile picture.",
         media,
-        { requireMediaReview: true },
+        { requireMediaReview: true, workersImageReview: true },
       );
       if (verdict.needsReview) throw new Error("Safety review could not be completed. The group picture was not changed. Please try again.");
       if (!verdict.allowed) throw new Error(blockedMessage(verdict));

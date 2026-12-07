@@ -2,6 +2,8 @@ import { streamChatCompletion, GatewayError } from "@lovable.dev/ai-gateway";
 import { screenText, combine, type Verdict, type Category, type Severity } from "./moderation";
 
 const MODEL = "google/gemini-3.8-flash"; // reads text, images, video and audio
+// Free fallback for still images only (chat backgrounds, group pictures), used when the main reviewer is unreachable.
+const WORKERS_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 const POLICY = `You are the safety moderator for WONTCHANGE, a kid-friendly social app used by children and teens.
 Protect users from abuse and exploitation while allowing broad creative expression. Judge context and actual harm rather than merely the presence of a sensitive subject. Block anything that is:
@@ -74,11 +76,53 @@ function parse(raw: string): Verdict | null {
   }
 }
 
+function workersReply(result: unknown): string {
+  const r = result as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
+  const raw = r?.response ?? r?.choices?.[0]?.message?.content;
+  return typeof raw === "string" ? raw : raw && typeof raw === "object" ? JSON.stringify(raw) : "";
+}
+
+/**
+ * Reviews still images with Cloudflare Workers AI (free daily allowance) using the same policy as the main reviewer.
+ * Returns null whenever it cannot reach a clear verdict for EVERY image, so callers keep failing closed.
+ */
+async function workersImageReview(images: { kind: "image"; url: string }[]): Promise<Verdict | null> {
+  const ai = (globalThis as typeof globalThis & { __wcSafetyAI?: WorkersSafetyAI }).__wcSafetyAI;
+  if (!ai || !images.length) return null;
+  try {
+    const verdicts: Verdict[] = [];
+    for (let i = 0; i < images.length; i += 4) {
+      const batch = await Promise.all(images.slice(i, i + 4).map(async (image) => {
+        const result = await ai.run(WORKERS_VISION_MODEL, {
+          messages: [
+            { role: "system", content: POLICY },
+            { role: "user", content: [
+              { type: "text", text: "Review this image. Reply ONLY with the JSON object." },
+              { type: "image_url", image_url: { url: image.url } },
+            ] },
+          ],
+          max_tokens: 200,
+          temperature: 0,
+        });
+        return parse(workersReply(result));
+      }));
+      for (const verdict of batch) {
+        if (!verdict) return null;
+        verdicts.push(verdict);
+      }
+    }
+    return verdicts.reduce((all, next) => combine(all, next));
+  } catch (e) {
+    console.error("workers image review failed", e);
+    return null;
+  }
+}
+
 /**
  * Local word screen + AI review of text and media. Fails closed: if the AI can't decide,
  * the content is held for a moderator instead of being published.
  */
-export async function moderate(text: string, media: MediaInput[] = [], options: { requireMediaReview?: boolean } = {}): Promise<Verdict & { needsReview: boolean }> {
+export async function moderate(text: string, media: MediaInput[] = [], options: { requireMediaReview?: boolean; workersImageReview?: boolean } = {}): Promise<Verdict & { needsReview: boolean }> {
   // Song titles may mention adult themes, so the local "sexual" word rule is skipped on those lines only.
   const lines = text.split("\n");
   const songLines = lines.filter((l) => l.startsWith("[SONG TITLE]"));
@@ -123,6 +167,10 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
     return { ...v, needsReview: false };
   } catch (e) {
     console.error("moderation call failed", e instanceof GatewayError ? e.code : e);
+    if (options.workersImageReview && media.length && media.every((m) => m.kind === "image")) {
+      const fallback = await workersImageReview(media as { kind: "image"; url: string }[]);
+      if (fallback) return { ...combine(local, fallback), needsReview: false };
+    }
     if (media.length || options.requireMediaReview) {
       return { ...local, allowed: false, reason: local.reason || "Could not check the attachment", needsReview: local.allowed };
     }

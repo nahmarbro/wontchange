@@ -74,3 +74,39 @@ describe("text-only note review", () => {
     expect(await moderate("new features", [attachment], { requireMediaReview: true })).toMatchObject({ allowed: false, needsReview: true });
   });
 });
+
+describe("free Workers AI image review fallback", () => {
+  const ok = JSON.stringify({ allowed: true, severity: "none", categories: [], reason: "" });
+  const bad = JSON.stringify({ allowed: false, severity: "high", categories: ["sexual"], reason: "x" });
+  beforeEach(() => { review.mockReset(); review.mockRejectedValue(new Error("no key")); });
+  afterEach(() => { configureWorkersSafetyAI(undefined); });
+  const opts = { requireMediaReview: true, workersImageReview: true };
+  it("approves a benign still image when the main reviewer is unreachable", async () => {
+    const run = vi.fn().mockResolvedValue({ response: ok });
+    configureWorkersSafetyAI({ run });
+    expect(await moderate("Group profile picture.", [attachment], opts)).toMatchObject({ allowed: true, needsReview: false });
+  });
+  it("blocks when any frame is unsafe", async () => {
+    const run = vi.fn().mockResolvedValueOnce({ response: ok }).mockResolvedValueOnce({ response: bad });
+    configureWorkersSafetyAI({ run });
+    const verdict = await moderate("x", [attachment, attachment], opts);
+    expect(verdict.allowed).toBe(false);
+    expect(verdict.needsReview).toBe(false);
+  });
+  it("still holds the image when the free reviewer errors, is unparseable, or one frame fails", async () => {
+    configureWorkersSafetyAI({ run: vi.fn().mockRejectedValue(new Error("3036 daily limit")) });
+    expect(await moderate("x", [attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
+    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: "I cannot tell" }) });
+    expect(await moderate("x", [attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
+    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValueOnce({ response: ok }).mockResolvedValueOnce({}) });
+    expect(await moderate("x", [attachment, attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
+  });
+  it("is never used unless a feature opts in, and never for video or audio", async () => {
+    const run = vi.fn().mockResolvedValue({ response: ok });
+    configureWorkersSafetyAI({ run });
+    expect(await moderate("x", [attachment], { requireMediaReview: true })).toMatchObject({ allowed: false, needsReview: true });
+    const video: MediaInput = { kind: "video", dataUrl: "data:video/mp4;base64,AA==", filename: "a.mp4" };
+    expect(await moderate("x", [video], opts)).toMatchObject({ allowed: false, needsReview: true });
+    expect(run).not.toHaveBeenCalled();
+  });
+});
