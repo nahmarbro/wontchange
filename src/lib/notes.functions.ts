@@ -82,8 +82,8 @@ export const publishInboxNote = createServerFn({method:"POST"})
     const media = data.photoPath ? await readPhotoForReview(db, data.photoPath) : [];
     const { moderate } = await import("./moderation.server");
     const reviewText = media.length > 1 ? `${data.text}\nReview every animation frame below.` : data.text;
-    const verdict = await moderate(reviewText, media, { requireMediaReview: true });
-    if (media.length && verdict.needsReview) throw new Error("Photo review is unavailable. Try again or post a text note.");
+    const verdict = await moderate(reviewText, media, { requireMediaReview: Boolean(photoPath) });
+    if (verdict.needsReview) throw new Error("Safety review could not be completed. Your note was not published. Please try again.");
     if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
     const now = Date.now();
     const result = await db.from("wc_inbox_notes").upsert({
