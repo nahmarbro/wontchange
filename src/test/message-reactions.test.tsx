@@ -1,3 +1,4 @@
+import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MessagesPanel } from "@/components/wontchange-v6-social";
@@ -36,8 +37,14 @@ function fake(opts: { reactions?: unknown[]; replies?: unknown[]; reactError?: s
   return { client, rpc };
 }
 
+class Boundary extends React.Component<{ children: React.ReactNode }, { err: string }> {
+  state = { err: "" };
+  static getDerivedStateFromError(e: Error) { return { err: `${e.message}\n${(e.stack ?? "").split("\n").slice(0, 4).join("\n")}` }; }
+  render() { return this.state.err ? <pre>RENDER CRASH: {this.state.err}</pre> : this.props.children; }
+}
+
 const open = async (f: ReturnType<typeof fake>) => {
-  render(<MessagesPanel client={f.client} currentUserId={ME} initialChatId={CHAT} />);
+  render(<Boundary><MessagesPanel client={f.client} currentUserId={ME} initialChatId={CHAT} /></Boundary>);
   await screen.findByText("hello there");
   await act(async () => {});
 };
