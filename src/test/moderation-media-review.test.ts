@@ -61,3 +61,16 @@ describe("supplemental Workers AI review", () => {
     }
   });
 });
+
+
+describe("text-only note review", () => {
+  beforeEach(() => { review.mockReset(); configureWorkersSafetyAI(undefined); });
+  it("does not require multimedia review for harmless text-only notes", async () => {
+    review.mockRejectedValue(new Error("Temporary multimedia service outage"));
+    expect(await moderate("new features", [], { requireMediaReview: false })).toMatchObject({ allowed: true, needsReview: false });
+  });
+  it("does not approve a photo when its reviewer is unavailable", async () => {
+    review.mockRejectedValue(new Error("Temporary multimedia service outage"));
+    expect(await moderate("new features", [attachment], { requireMediaReview: true })).toMatchObject({ allowed: false, needsReview: true });
+  });
+});
