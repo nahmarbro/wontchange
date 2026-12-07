@@ -13,6 +13,8 @@ import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
 import { MusicSelection } from "@/components/social-kit";
 import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
+import { NotificationSettings } from "@/components/NotificationSettings";
+import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   loader: ({ context }) => context.queryClient.ensureQueryData(profileByIdQuery(context.userId)),
@@ -71,6 +73,8 @@ function usePicturePreview(file: File | null) {
   return url;
 }
 
+type Section = "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
+
 function Settings() {
   const { userId } = Route.useRouteContext();
   const qc = useQueryClient();
@@ -80,6 +84,8 @@ function Settings() {
   const loadMine = useServerFn(myPosts);
   const mine = useQuery({ queryKey: ["my-posts", userId], queryFn: () => loadMine() });
   const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
+  const [section, setSection] = useState<Section | null>(null);
+  const [query, setQuery] = useState("");
 
   const [f, setF] = useState({ username: "", display_name: "", bio: "", theme_bg: "#111111", theme_fg: "#f5f5f5", theme_accent: "#4da3ff", theme_card: "#1c1c1c", music_title: "" });
   const [avatar, setAvatar] = useState<File | null>(null);
@@ -134,14 +140,84 @@ function Settings() {
 
   if (!p) return <main className="p-10 text-sm text-muted-foreground">Your profile is still being set up. Refresh in a moment.</main>;
 
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-14">
-      <h1 className="flex items-center gap-2 font-display text-3xl font-extrabold sm:text-5xl">YOUR PROFILE. {p.verified && <VerifiedBadge className="size-7" />}</h1>
-      <Link to="/u/$username" params={{ username: p.username }} className="mt-2 inline-block text-xs tracking-wider text-muted-foreground underline">VIEW PUBLIC PROFILE</Link>
-      {p.suspended && <p className="mt-4 border border-destructive p-3 text-sm">Your account is paused while our safety team reviews it.</p>}
+  const rows: { id: Section | "boards" | "challenges" | "fit"; group: string; label: string; hint: string; icon: ReactNode; to?: "/boards" | "/challenges" | "/fit" }[] = [
+    { id: "profile", group: "Your account", label: "Edit profile", hint: "Picture, name, bio and profile song", icon: <User className="size-6" aria-hidden="true" /> },
+    { id: "appearance", group: "Your account", label: "Colors & background", hint: "Themes, colors and a background picture", icon: <Palette className="size-6" aria-hidden="true" /> },
+    { id: "account", group: "Your account", label: "Account, messaging & support", hint: "Password, privacy, blocking, deleting", icon: <ShieldCheck className="size-6" aria-hidden="true" /> },
+    { id: "boards", group: "How you use WONTCHANGE", label: "Saved boards", hint: "Posts you saved", icon: <Bookmark className="size-6" aria-hidden="true" />, to: "/boards" },
+    { id: "posts", group: "How you use WONTCHANGE", label: "Your posts & stories", hint: "See and delete your posts", icon: <LayoutGrid className="size-6" aria-hidden="true" /> },
+    { id: "notifications", group: "How you use WONTCHANGE", label: "Notifications", hint: "Push alerts for messages and new posts", icon: <Bell className="size-6" aria-hidden="true" /> },
+    { id: "music", group: "How you use WONTCHANGE", label: "Shared music library", hint: "Add music everyone can use", icon: <Music className="size-6" aria-hidden="true" /> },
+    { id: "challenges", group: "Explore", label: "Challenges", hint: "Today's and this week's prompts", icon: <Flame className="size-6" aria-hidden="true" />, to: "/challenges" },
+    { id: "fit", group: "Explore", label: "Fit of the week", hint: "The leaderboard and your crowns", icon: <Trophy className="size-6" aria-hidden="true" />, to: "/fit" },
+  ];
+  const needle = query.trim().toLowerCase();
+  const shown = rows.filter((r) => !needle || `${r.label} ${r.hint}`.toLowerCase().includes(needle));
+  const groups = [...new Set(shown.map((r) => r.group))];
+  const titles: Record<Section, string> = { profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
+  const rowClass = "flex w-full items-center gap-4 px-1 py-4 text-left focus-visible:outline focus-visible:outline-2";
+  const saveButton = (
+    <Button disabled={submit.isPending} className="h-auto w-full rounded-full py-3 text-xs font-bold tracking-wider">
+      {submit.isPending ? "SAFETY CHECK…" : "SAVE"}
+    </Button>
+  );
 
-      <form className="mt-8 grid gap-10 lg:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit.mutate(); }}>
-        <fieldset disabled={submit.isPending} className="contents">
+  return (
+    <main className="mx-auto max-w-2xl px-5 py-8">
+      {section === null ? (
+        <>
+          <h1 className="text-center font-display text-xl font-extrabold tracking-wide">Settings</h1>
+          <div className="mt-5 flex items-center gap-4">
+            <ProfileAvatar src={p.avatar_url} name={p.display_name || p.username} className="size-14" />
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 truncate font-bold">{p.display_name || p.username} {p.verified && <VerifiedBadge className="size-4" />}</p>
+              <Link to="/u/$username" params={{ username: p.username }} className="text-xs text-muted-foreground underline">View public profile</Link>
+            </div>
+          </div>
+          {p.suspended && <p className="mt-4 border border-destructive p-3 text-sm">Your account is paused while our safety team reviews it.</p>}
+          <label className="mt-5 flex items-center gap-3 rounded-full bg-muted px-4 py-3">
+            <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search settings" aria-label="Search settings" className="w-full bg-transparent text-base focus:outline-hidden" />
+          </label>
+          {shown.length === 0 && <p className="mt-8 text-sm text-muted-foreground">No settings match that.</p>}
+          {groups.map((group) => (
+            <section key={group} aria-label={group} className="mt-6 border-t border-border pt-4">
+              <h2 className="text-sm font-semibold text-muted-foreground">{group}</h2>
+              <ul>
+                {shown.filter((r) => r.group === group).map((r) => (
+                  <li key={r.id}>
+                    {r.to ? (
+                      <Link to={r.to} className={rowClass}>
+                        {r.icon}
+                        <span className="min-w-0 flex-1"><span className="block text-base">{r.label}</span><span className="block truncate text-xs text-muted-foreground">{r.hint}</span></span>
+                        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <button type="button" onClick={() => setSection(r.id as Section)} className={rowClass}>
+                        {r.icon}
+                        <span className="min-w-0 flex-1"><span className="block text-base">{r.label}</span><span className="block truncate text-xs text-muted-foreground">{r.hint}</span></span>
+                        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            <button type="button" aria-label="Back to settings" onClick={() => setSection(null)} className="grid size-10 place-items-center rounded-full border border-border focus-visible:outline focus-visible:outline-2">
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </button>
+            <h1 className="font-display text-xl font-extrabold tracking-wide">{titles[section]}</h1>
+          </div>
+          <div className="mt-6">
+            {(section === "profile" || section === "appearance") && (
+              <form className="grid gap-6" onSubmit={(e) => { e.preventDefault(); submit.mutate(); }}>
+                <fieldset disabled={submit.isPending} className="contents">
+                {section === "profile" && (
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             <ProfileAvatar src={avatarPreview ?? p.avatar_url} name={f.display_name || f.username} className="size-20" />
@@ -160,8 +236,9 @@ function Settings() {
           <label className={label}>SONG NAME<input value={f.music_title} maxLength={100} onChange={(e) => set("music_title")(e.target.value)} className={`${field} mt-1`} /></label>
         </div>
 
+                )}
+                {section === "appearance" && (
         <div className="space-y-4">
-          <h2 className="font-display text-lg font-bold tracking-wider">COLORS & BACKGROUND</h2>
           <div className="flex flex-wrap gap-2">
             {PRESETS.map((t) => (
               <button type="button" key={t.name} onClick={() => setF((s) => ({ ...s, theme_bg: t.bg, theme_fg: t.fg, theme_accent: t.accent, theme_card: t.card }))}
@@ -187,30 +264,42 @@ function Settings() {
           </div>
         </div>
 
-        <Button disabled={submit.isPending} className="h-auto w-full rounded-full py-3 text-xs font-bold tracking-wider lg:col-span-2">
-          {submit.isPending ? "SAFETY CHECK…" : "SAVE PROFILE"}
-        </Button>
-        </fieldset>
-      </form>
-
-      <h2 className="mt-16 font-display text-lg font-bold tracking-wider">YOUR POSTS & STORIES</h2>
+                )}
+                {saveButton}
+                </fieldset>
+              </form>
+            )}
+            {section === "posts" && (
+              <>
       <p className="mt-1 text-xs text-muted-foreground">Tap the trash icon to delete one.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {(mine.data ?? []).map((post) => <PostCard key={post.id} post={post} />)}
       </div>
       {mine.data?.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nothing yet — share your first post from the feed.</p>}
 
-      <h2 className="mt-16 font-display text-lg font-bold tracking-wider">SHARED MUSIC LIBRARY</h2>
+              </>
+            )}
+            {section === "music" && (
+              <>
       <p className="mt-1 text-xs text-muted-foreground">Upload music you have the rights to share. It becomes available to everyone to add to their posts.</p>
       <div className="mt-6">
         <MusicSelection client={supabase} currentUserId={userId} />
       </div>
 
-      <h2 className="mt-16 font-display text-lg font-bold tracking-wider">ACCOUNT, MESSAGING & SUPPORT</h2>
+              </>
+            )}
+            {section === "notifications" && <NotificationSettings userId={userId} />}
+            {section === "account" && (
+              <>
       <div className="mt-6">
         <AccountSettingsPanel supabase={supabase} currentUserId={userId} onAccountDeleted={() => { window.location.href = "/"; }} />
       </div>
       {phoneRecoveryAvailable && <PhoneVerification client={supabase} Button={Button} />}
+              </>
+            )}
+          </div>
+        </>
+      )}
     </main>
   );
 }
