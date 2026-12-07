@@ -414,13 +414,14 @@ function AnnouncementForm() {
       <label className="block text-sm" htmlFor="app-announcement">What changed?</label>
       <textarea
         id="app-announcement"
-        className="w-full border border-border bg-background p-3 text-sm"
+        className="min-h-64 w-full resize-y border border-border bg-background p-3 text-sm"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        rows={4}
-        maxLength={1000}
+        rows={14}
+        maxLength={10000}
         disabled={publish.isPending}
       />
+      <p className="text-xs text-muted-foreground">{text.length.toLocaleString()} / 10,000 characters</p>
       <p className="text-sm text-muted-foreground">Your announcement appears across the app for three hours. A reminder stays in Notifications.</p>
       <Button type="submit" disabled={!text.trim() || publish.isPending}>
         {publish.isPending ? "Submitting…" : "Publish announcement"}
