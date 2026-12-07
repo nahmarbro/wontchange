@@ -97,6 +97,17 @@ const CSS = `
 .wc6.wc6-chat .wc6-composer .wc6-icon{width:30px;height:36px;border:0;box-shadow:none;border-radius:50%;background:transparent;color:var(--wc6-fg)}
 .wc6.wc6-chat .wc6-composer input[aria-label=Message]{background:var(--wc6-card);border:0}
 @media(max-width:640px){.wc6.wc6-chat{border-radius:0}.wc6.wc6-chat.wc61-embedded[data-thread=false]{height:auto;max-height:none;min-height:0}.wc6.wc6-chat .wc6-inbox{padding:8px 6px}.wc6.wc6-chat.wc61-embedded[data-thread=false] .wc6-inbox{overflow:visible}}
+/* Dedicated inbox and conversation layouts. */
+.wc6.wc6-chat{grid-template-columns:minmax(0,1fr)}
+.wc6.wc6-chat[data-thread=true]>.wc6-inbox{display:none}
+.wc6.wc6-chat[data-thread=false]>.wc6-thread{display:none}
+.wc6.wc6-chat .wc6-back{display:grid}
+.wc6.wc6-chat .wc6-chat-head{position:sticky;top:0;z-index:2;background:var(--wc6-bg);flex-wrap:wrap}
+.wc6.wc6-chat .wc6-chat-head h2{font-size:16px;overflow-wrap:anywhere}
+.wc6.wc6-chat .wc6-composer{border-radius:26px;background:var(--wc6-card);margin:8px;flex-shrink:0;border:1px solid var(--wc6-line)}
+.wc6.wc6-chat .wc6-composer input[aria-label=Message]{flex:1;width:0;background:transparent}
+.wc6.wc6-chat .wc6-bubble-body{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:640px){.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 150px);max-height:none;min-height:0}}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
@@ -1167,7 +1178,7 @@ export function MessagesPanel(
       data-thread={Boolean(active || creating)}
     >
       <style>{CSS}</style>
-      <aside className="wc6-inbox">
+      <aside className="wc6-inbox" hidden={Boolean(active || creating)}>
         <div className="wc6-row">
           <h2 className="wc6-grow">MESSAGES</h2>
           <Button
@@ -1291,7 +1302,7 @@ export function MessagesPanel(
         {!visible.length && <p className="wc6-muted">No conversations here.</p>}
         <ErrorLine text={a.error} />
       </aside>
-      <main className="wc6-thread">
+      <main className="wc6-thread" hidden={!active && !creating}>
         {creating ? (
           <div className="wc6-new">
             <div className="wc6-row">
