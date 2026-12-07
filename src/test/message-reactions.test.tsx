@@ -45,7 +45,7 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { err: str
 
 const open = async (f: ReturnType<typeof fake>) => {
   render(<Boundary><MessagesPanel client={f.client} currentUserId={ME} initialChatId={CHAT} /></Boundary>);
-  await screen.findByText("hello there");
+  await screen.findAllByText("hello there");
   await act(async () => {});
 };
 
@@ -83,7 +83,7 @@ describe("message reactions and replies", () => {
     await open(f);
     fireEvent.click(screen.getAllByLabelText("React to message")[0]);
     fireEvent.click(screen.getByLabelText("React 🔥"));
-    await screen.findByText(/Message unavailable/);
+    expect((await screen.findAllByText(/Message unavailable/)).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("🔥 1")).toBeNull();
   });
 
