@@ -66,13 +66,18 @@ try {
       await page.getByRole("button",{name:"SIGN IN",exact:true}).click();
       assert.equal((await tokenResponse).status(),200,"Browser authentication endpoint must succeed");
       await page.getByRole("button",{name:"SIGN OUT",exact:true}).waitFor({timeout:30000});
-      await page.goto(base + "/");
+      await page.getByRole("navigation").getByRole("link",{name:"FEED",exact:true}).click();
+      await page.waitForURL(base + "/");
       await page.getByRole("heading",{name:"THE FEED.",exact:true}).waitFor();
       await page.getByText("Synthetic browser post",{exact:true}).first().waitFor();
-      await page.goto(base + "/explore");
+      console.log("PASS " + name + " browser sign-in and feed");
+      // Navigate within the already hydrated app instead of restarting hydration.
+      await page.getByRole("navigation").getByRole("link",{name:"EXPLORE",exact:true}).click();
+      await page.waitForURL("**/explore");
       await page.getByRole("heading",{name:"EXPLORE.",exact:true}).waitFor();
       await page.getByLabel("Search hashtags or people").fill("@browserfixture");
-      await page.getByRole("link",{name:/Browser Fixture.*@browserfixture/}).first().waitFor();
+      await page.getByRole("heading",{name:"PEOPLE",exact:true}).waitFor();
+      await page.locator('a[href="/u/browserfixture"]').filter({hasText:"@browserfixture"}).first().waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + " Explore horizontal overflow");
       console.log("PASS " + name + " signed-in UI, feed, Explore and people search");
       } catch (error) {
