@@ -1,8 +1,9 @@
--- NOT APPLIED by this branch. AGENTS.md: database changes go through Lovable.
+-- NOT APPLIED by this branch. The owner applies it to the Supabase project behind the Cloudflare Worker
+-- (the repo's AGENTS.md Lovable rule does not apply: the owner does not use Lovable).
 -- Review and test in an isolated Supabase project before applying.
 -- Personal chat backgrounds: one private row per (user, conversation).
 -- chat_id has no foreign key because the conversations table is not defined in
--- this repository; ask Lovable to add one to the real chats table with ON DELETE CASCADE.
+-- this repository; add one to the real chats table with ON DELETE CASCADE.
 -- Membership is enforced by src/lib/chat-backgrounds.functions.ts (via wc6_inbox).
 create table public.wc_chat_backgrounds (
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -32,9 +33,9 @@ with check (
 );
 
 -- ===== Group profile pictures and moderator roles (NOT APPLIED) =====
--- Same rules: Lovable reviews, tests in an isolated project, then applies.
--- chat_id again has no foreign key; ask Lovable to reference the real chats table with ON DELETE CASCADE.
--- REQUIRED BY LOVABLE: (1) backfill one 'owner' row per existing group from the chat's creator,
+-- Same rules: review, test in an isolated project or Supabase branch, then apply.
+-- chat_id again has no foreign key; reference the real chats table with ON DELETE CASCADE.
+-- REQUIRED BEFORE USE: (1) backfill one 'owner' row per existing group from the chat's creator,
 -- (2) make wc61_create_group insert the creator's 'owner' row. Until then groups have no owner:
 -- members can change the picture (default setting) and nobody can manage moderators.
 create table public.wc_group_roles (
