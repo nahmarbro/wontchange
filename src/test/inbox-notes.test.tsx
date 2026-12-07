@@ -22,11 +22,14 @@ it("edits the existing audience, inserts an emoji, and clears an expired shared 
     ? { data: { music_status: "approved", music_path: "owner/song.m4a", music_title: "Late Night" } }
     : queryKey[0] === "inbox-note"
     ? { data: { body: "My existing note", audience: "contacts", expires_at: new Date(Date.now() + 60_000).toISOString() } }
-    : { data: [{ user_id: "friend", username: "friend", body: "Shared note", expires_at: new Date(start + 1000).toISOString() }] });
+    : { data: [{ user_id: "friend", username: "friend", avatar_url: "https://example.test/friend.png", body: "Shared note", expires_at: new Date(start + 1000).toISOString() }] });
   const start = Date.now();
   try {
     render(<InboxNotes userId="owner" />);
     expect(screen.getByText("Shared note")).toBeVisible();
+    expect(screen.getByRole("img", { name: "friend profile picture" })).toHaveAttribute("src", "https://example.test/friend.png");
+    fireEvent.error(screen.getByRole("img", { name: "friend profile picture" }));
+    expect(screen.queryByRole("img", { name: "friend profile picture" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit note" }));
     expect(screen.getByRole("combobox", { name: "Audience" })).toHaveValue("contacts");
     expect(screen.getByRole("checkbox", { name: /add profile song/i })).not.toBeChecked();
