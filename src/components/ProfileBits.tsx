@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CustomVerificationBadge } from "./wontchange-v63-badges";
 import { cn } from "@/lib/utils";
 
-export function VerifiedBadge({ className, userId }: { className?: string; userId?: string }) {
+export function VerifiedBadge({ className, userId, initialUrl }: { className?: string; userId?: string; initialUrl?: string }) {
   const fallback = (
     <svg viewBox="0 0 24 24" role="img" aria-label="Verified" className={cn("inline-block size-4 shrink-0 text-verified", className)}>
       <path
@@ -14,7 +14,7 @@ export function VerifiedBadge({ className, userId }: { className?: string; userI
       <path fill="none" stroke="var(--background)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M7.5 12.3l3 3 6-6.3" />
     </svg>
   );
-  return userId ? <span className={cn("inline-flex size-4 shrink-0", className)}><CustomVerificationBadge client={supabase} userId={userId} fallback={fallback} /></span> : fallback;
+  return userId ? <span className={cn("inline-flex size-4 shrink-0", className)}><CustomVerificationBadge client={supabase} userId={userId} fallback={fallback} initialUrl={initialUrl} /></span> : fallback;
 }
 
 export function ProfileAvatar({

@@ -17,7 +17,7 @@ import {
 import { wc3Moderate } from "@/lib/moderation-kit.functions";
 import { profileQuery, membersQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
-import { reportContent } from "@/lib/posts.functions";
+import { getProfileVerificationLogo, reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrownRow } from "@/components/FitCrown";
@@ -32,7 +32,10 @@ export const Route = createFileRoute("/u/$username")({
     const u = params.username.toLowerCase();
     const p = await context.queryClient.ensureQueryData(profileQuery(u));
     if (!p) throw notFound();
-    return { name: p.display_name || p.username, bio: p.bio };
+    const verificationLogo = p.verified && !p.suspended
+      ? await getProfileVerificationLogo({ data: { userId: p.id } }).catch(() => null)
+      : null;
+    return { name: p.display_name || p.username, bio: p.bio, verificationLogo };
   },
   head: ({ loaderData, params }) => {
     const title = loaderData
@@ -68,6 +71,7 @@ export const Route = createFileRoute("/u/$username")({
 });
 function ProfilePage() {
   const { username } = Route.useParams();
+  const { verificationLogo } = Route.useLoaderData();
   const u = username.toLowerCase();
   const [tab, setTab] = useState<"posts" | "pins">("posts");
   const { user } = useUser();
@@ -158,7 +162,7 @@ function ProfilePage() {
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <span className="truncate">{name}</span>
-              {p.verified && <VerifiedBadge userId={p.id} className="size-7 sm:size-8" />}
+              {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             {p.verified && (

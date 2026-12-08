@@ -8,26 +8,27 @@ export async function validateBadgePng(file: File) {
   if (![137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value))
     throw new Error('This file is not a valid PNG image.');
 }
-export function CustomVerificationBadge({ client, userId, fallback }: {
-  client: any; userId: string; fallback?: React.ReactNode;
+export function CustomVerificationBadge({ client, userId, fallback, initialUrl }: {
+  client: any; userId: string; fallback?: React.ReactNode; initialUrl?: string;
 }) {
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(initialUrl ?? '');
   useEffect(() => {
     let active = true;
-    setUrl('');
+    setUrl(initialUrl ?? '');
     const load = async () => {
       try {
         const row = await client.from('wc63_verification_badges').select('storage_path').eq('user_id', userId).maybeSingle();
-        if (row.error || !row.data) { if (active) setUrl(''); return; }
+        if (row.error) return;
+        if (!row.data) { if (active) setUrl(''); return; }
         const signed = await client.storage.from('media').createSignedUrl(row.data.storage_path, 3600);
-        if (active) setUrl(signed.error ? '' : signed.data?.signedUrl ?? '');
-      } catch { if (active) setUrl(''); }
+        if (active && signed.data?.signedUrl) setUrl(signed.data.signedUrl);
+      } catch { /* Keep the most recent successfully loaded logo. */ }
     };
     void load();
     const timer = setInterval(load, 3300000);
     window.addEventListener(EVENT, load);
     return () => { active = false; clearInterval(timer); window.removeEventListener(EVENT, load); };
-  }, [client, userId]);
+  }, [client, userId, initialUrl]);
   return url ? <img src={url} alt="Verified" className="inline-block size-full shrink-0 object-contain" onError={() => setUrl('')} /> : <>{fallback}</>;
 }
 export function BadgeUploadPanel({ client, currentUserId, Button = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} /> }: {
