@@ -67,7 +67,7 @@ function Announcement({ id, text, expiresAt }: { id: string; text: string; expir
       aria-live="polite"
       onFocus={() => setPaused(true)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
-      className="fixed inset-x-3 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto max-w-lg rounded-lg border border-primary bg-card p-4 text-card-foreground shadow-lg"
+      className="wc-announcement-pulse fixed inset-x-3 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto max-w-lg rounded-lg border border-primary bg-card p-4 text-card-foreground shadow-lg"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-display font-bold">APP UPDATE</h2>
@@ -75,7 +75,7 @@ function Announcement({ id, text, expiresAt }: { id: string; text: string; expir
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-      <p className="mt-2 max-h-[45dvh] overflow-y-auto whitespace-pre-wrap break-words text-sm" tabIndex={0}>{text}</p>
+      <p className="mt-2 max-h-[65dvh] overflow-y-auto whitespace-pre-wrap break-words text-sm" tabIndex={0}>{text}</p>
     </aside>
   );
 }

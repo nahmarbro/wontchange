@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { getModQueue, getRoles, modAction, publishAppAnnouncement, setRole } from "@/lib/posts.functions";
+import { ANNOUNCEMENT_MAX_CHARS, getModQueue, getRoles, modAction, publishAppAnnouncement, setRole } from "@/lib/posts.functions";
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Button } from "@/components/ui/button";
@@ -417,11 +417,11 @@ function AnnouncementForm() {
         className="w-full border border-border bg-background p-3 text-sm"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        rows={12}
-        maxLength={2150}
+        rows={14}
+        maxLength={ANNOUNCEMENT_MAX_CHARS}
         disabled={publish.isPending}
       />
-      <p className="text-xs text-muted-foreground">{text.length} / 2150 characters</p>
+      <p className="text-xs text-muted-foreground">{text.length.toLocaleString("en-US")} / {ANNOUNCEMENT_MAX_CHARS.toLocaleString("en-US")} characters</p>
       <p className="text-sm text-muted-foreground">Your announcement appears across the app for three hours. A reminder stays in Notifications.</p>
       <Button type="submit" disabled={!text.trim() || publish.isPending}>
         {publish.isPending ? "Submitting…" : "Publish announcement"}
