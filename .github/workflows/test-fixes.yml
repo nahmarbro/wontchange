@@ -9,6 +9,7 @@ on:
       - inbox-polish
       - chat-explore-polish
       - avatar-transparency-fix
+      - profile-picture-save-fix
       - notes-save-hotfix
   workflow_dispatch:
 
