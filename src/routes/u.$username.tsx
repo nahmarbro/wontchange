@@ -124,7 +124,7 @@ function ProfilePage() {
         backgroundColor: bg,
     ...(style?.accent ? { "--primary": style.accent, "--primary-foreground": readableOn(style.accent) } : {}),
   } as CSSProperties;
-  if (extras?.suspended)
+  if (p.suspended || extras?.suspended)
     return (
       <main className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-muted-foreground">
         This profile is paused while our safety team reviews it.{accountGuards}
