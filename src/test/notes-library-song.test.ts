@@ -59,3 +59,16 @@ it("gives no song when the track was removed, the note expired, or the owner is 
     clock.mockRestore();
   }
 });
+
+it("returns a SoundCloud or Spotify link saved on your note, and drops anything else", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-07T13:00:00Z"));
+  try {
+    const base = { body: "hi", audience: "self", expires_at: "2026-12-07T13:00:30Z", music_path: null, track_id: null, photo_path: null, profiles: profile };
+    setup({ ...base, music_link: "https://soundcloud.com/a/b" });
+    await expect(own({ context: { userId: "owner" } })).resolves.toMatchObject({ music_link: { provider: "soundcloud", url: "https://soundcloud.com/a/b" } });
+    setup({ ...base, music_link: "https://evil.example/a/b" });
+    await expect(own({ context: { userId: "owner" } })).resolves.toMatchObject({ music_link: null });
+  } finally {
+    clock.mockRestore();
+  }
+});

@@ -1,5 +1,7 @@
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { LibrarySongPicker, type LibraryTrack } from "@/components/LibrarySongPicker";
+import { MusicLinkChip, MusicLinkPicker } from "@/components/MusicLinkPicker";
+import { parseMusicLink } from "@/lib/music-links";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ export function InboxNotes({ userId }: { userId: string }) {
   const [editing, setEditing] = useState(false);
   const [includeMusic, setIncludeMusic] = useState(false);
   const [track, setTrack] = useState<LibraryTrack | null>(null);
+  const [musicLink, setMusicLink] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
@@ -38,18 +41,20 @@ export function InboxNotes({ userId }: { userId: string }) {
   const shared = useQuery({ queryKey: ["shared-inbox-notes", userId], queryFn: () => getContactInboxNotes(), refetchInterval: 15_000 });
   const publish = useMutation({
     mutationFn: async () => {
+      if (musicLink.trim() && !track && !includeMusic && !parseMusicLink(musicLink)) throw new Error("That isn't a SoundCloud or Spotify song link.");
       let photoPath: string | undefined;
       if (photo) {
         photoPath = `${userId}/${crypto.randomUUID()}.${photo.type === "image/gif" ? "gif" : photo.type === "image/png" ? "png" : "jpg"}`;
         const { error } = await supabase.storage.from(NOTE_PHOTO_BUCKET).upload(photoPath, photo, { contentType: photo.type });
         if (error) throw new Error("Could not upload this note photo.");
       }
-      return publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic && !track), trackId: track?.id, photoPath, keepPhoto } });
+      return publishInboxNote({ data: { text: draft, audience, includeMusic: Boolean(approvedSong && includeMusic && !track), trackId: track?.id, ...(musicLink.trim() && !track && !includeMusic ? { musicLink: musicLink.trim() } : {}), photoPath, keepPhoto } });
     },
     onSuccess: () => {
       setDraft("");
       setPhoto(null);
       setTrack(null);
+      setMusicLink("");
       setEditing(false);
       setSaveMessage("Note saved.");
       void qc.invalidateQueries({ queryKey: key });
@@ -124,6 +129,7 @@ export function InboxNotes({ userId }: { userId: string }) {
             <span className="text-xs font-medium">Your note</span>
           </button>
           {currentNote?.song_title && <NoteSong key={currentNote.expires_at} ownerId={userId} title={currentNote.song_title} />}
+          {currentNote?.music_link && <MusicLinkChip link={currentNote.music_link} compact />}
           {currentNote && <><span className="text-center text-[11px] text-muted-foreground">{currentNote.audience === "contacts" ? "Mutual followers" : "Only you"}</span><button type="button" className="rounded-lg px-2 py-1 text-xs text-muted-foreground underline" disabled={remove.isPending || publish.isPending} onClick={() => remove.mutate()}>{remove.isPending ? "Removing…" : "Remove note"}</button></>}
         </article>
         {shared.data?.filter((item) => isNoteActive(item.expires_at, Math.max(now, Date.now()))).map((item) => (
@@ -136,6 +142,7 @@ export function InboxNotes({ userId }: { userId: string }) {
             <NoteAvatar src={item.avatar_url ?? null} name={item.username} />
             <p className="w-full truncate text-center text-xs font-medium">@{item.username}</p>
             {item.song_title && <NoteSong key={item.expires_at} ownerId={item.user_id} title={item.song_title} />}
+            {item.music_link && <MusicLinkChip link={item.music_link} compact />}
           </article>
         ))}
       </div>
@@ -194,6 +201,7 @@ export function InboxNotes({ userId }: { userId: string }) {
             </label>
           )}
           <LibrarySongPicker value={track} onChange={setTrack} disabled={publish.isPending} />
+          {!track && !includeMusic && <MusicLinkPicker value={musicLink} onChange={setMusicLink} disabled={publish.isPending} />}
           <Button type="submit" disabled={!draft.trim() || publish.isPending || remove.isPending}>
             {publish.isPending ? "Saving…" : "Save note"}
           </Button>

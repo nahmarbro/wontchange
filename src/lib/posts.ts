@@ -6,12 +6,12 @@ import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getProfileExtras, getStori
 export const feedQuery = (opts: { tag?: string; username?: string } = {}) =>
   queryOptions({ queryKey: ["feed", opts.tag ?? "", opts.username ?? ""], staleTime: FEED_STALE_MS, queryFn: () => getFeed({ data: opts }) });
 /** Explore: pages through every published post (optionally one hashtag), newest first. */
-export const exploreFeedQuery = (tag = "") =>
+export const exploreFeedQuery = (tag = "", words = "") =>
   infiniteQueryOptions({
-    queryKey: ["feed", "explore", tag],
+    queryKey: ["feed", "explore", tag, words],
     staleTime: FEED_STALE_MS,
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
-    queryFn: ({ pageParam }) => getFeed({ data: { ...(tag ? { tag } : {}), ...(pageParam ? { before: pageParam } : {}) } }),
+    queryFn: ({ pageParam }) => getFeed({ data: { ...(tag ? { tag } : {}), ...(words ? { q: words } : {}), ...(pageParam ? { before: pageParam } : {}) } }),
     getNextPageParam: (page) => {
       const lastPost = page.at(-1);
       if (page.length === FEED_PAGE_SIZE && lastPost) return { createdAt: lastPost.created_at, id: lastPost.id };

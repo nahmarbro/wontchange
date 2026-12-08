@@ -43,12 +43,12 @@ function setActivePlayer(id: string) {
 }
 
 /** The song plays right in the post with the official SoundCloud or Spotify player, starting when the post scrolls into view. Links that can't be embedded get an open-on-site button. */
-export function MusicLinkChip({ link }: { link: MusicLink }) {
+export function MusicLinkChip({ link, compact = false }: { link: MusicLink; compact?: boolean }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [, rerender] = useState(0);
   const safe = parseMusicLink(link.url);
-  const embed = safe ? musicEmbed(safe, true) : null;
+  const embed = safe && !compact ? musicEmbed(safe, true) : null;
   const canEmbed = !!embed;
   useEffect(() => {
     const fn = () => rerender((n) => n + 1);
@@ -67,7 +67,7 @@ export function MusicLinkChip({ link }: { link: MusicLink }) {
   const name = MUSIC_LINK_LABEL[safe.provider];
   if (!embed) {
     return (
-      <a href={safe.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] font-bold tracking-wider hover:bg-muted">
+      <a href={safe.url} target="_blank" rel="noopener noreferrer nofollow" className={`${compact ? "mt-1" : "mt-3"} inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] font-bold tracking-wider hover:bg-muted`}>
         ♪ LISTEN ON {name.toUpperCase()}
         <ExternalLink className="size-3" aria-hidden />
       </a>

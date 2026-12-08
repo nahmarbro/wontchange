@@ -54,7 +54,7 @@ async function signBatch(bucket: "media", paths: (string | null | undefined)[]) 
 }
 
 async function getLibraryMusic(rows: Row[]) {
-  const postIds = rows.filter((row) => row.kind === "post" && row.status === "published").map((row) => row.id);
+  const postIds = rows.filter((row) => row.status === "published").map((row) => row.id);
   const music = new Map<string, { url: string; title: string }>();
   if (!postIds.length) return music;
 
@@ -77,7 +77,7 @@ async function getLibraryMusic(rows: Row[]) {
 }
 
 async function getMusicLinks(rows: Row[]) {
-  const postIds = rows.filter((row) => row.kind === "post" && row.status === "published").map((row) => row.id);
+  const postIds = rows.filter((row) => row.status === "published").map((row) => row.id);
   const links = new Map<string, { provider: "soundcloud" | "spotify"; url: string }>();
   if (!postIds.length) return links;
   const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;

@@ -72,6 +72,8 @@ async function notePhotoUrl(db: SupabaseClient, ownerId: string, path: string | 
   return error ? null : data?.signedUrl ?? null;
 }
 
+import { parseMusicLink, resolveShortMusicLink } from "./music-links";
+
 export const publishInboxNote = createServerFn({method:"POST"})
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => noteDraft.parse(input))
@@ -102,10 +104,17 @@ export const publishInboxNote = createServerFn({method:"POST"})
     const verdict = await moderate(reviewText, media, { requireMediaReview: Boolean(photoPath) });
     if (verdict.needsReview) throw new Error("Safety review could not be completed. Your note was not published. Please try again.");
     if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
+    // A SoundCloud or Spotify link stands in for a song; it is only kept when no other song is attached.
+    let musicLink: string | null = null;
+    if (data.musicLink?.trim()) {
+      const parsed = parseMusicLink(data.musicLink);
+      if (!parsed) throw new Error("That isn't a SoundCloud or Spotify song link.");
+      if (!trackId && !musicPath) musicLink = (await resolveShortMusicLink(parsed)).url;
+    }
     const now = Date.now();
     const result = await db.from("wc_inbox_notes").upsert({
       user_id:context.userId, body:data.text, audience:data.audience,
-      created_at:new Date(now).toISOString(), expires_at:noteExpiry(now), music_path:musicPath, track_id:trackId, photo_path:photoPath,
+      created_at:new Date(now).toISOString(), expires_at:noteExpiry(now), music_path:musicPath, track_id:trackId, music_link:musicLink, photo_path:photoPath,
     });
     if (result.error) throw new Error("Could not save your note.");
     return {ok:true};
@@ -114,11 +123,11 @@ export const getOwnInboxNote = createServerFn({method:"GET"})
   .middleware([requireSupabaseAuth])
   .handler(async ({context}) => {
     const db = await admin();
-    const result = await db.from("wc_inbox_notes").select(`body,audience,expires_at,music_path,track_id,photo_path,profiles!inner(${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`body,audience,expires_at,music_path,track_id,music_link,photo_path,profiles!inner(${musicProfileFields})`)
       .eq("user_id",context.userId).gt("expires_at",new Date().toISOString()).maybeSingle();
     if (result.error) throw new Error("Could not load your note.");
     if (!result.data) return null;
-    const { body, audience, expires_at, music_path, track_id, photo_path, profiles } = result.data;
+    const { body, audience, expires_at, music_path, track_id, music_link, photo_path, profiles } = result.data;
     const profile = Array.isArray(profiles) ? profiles[0] : profiles;
     const library = await libraryTitles(db, [track_id as string | null]);
     return {
@@ -128,6 +137,7 @@ export const getOwnInboxNote = createServerFn({method:"GET"})
       song_title: (track_id ? library.get(track_id as string) ?? null : null) ?? attachedSongTitle(context.userId, music_path, profile),
       photo_url: await notePhotoUrl(db, context.userId, photo_path, expires_at),
       has_photo: Boolean(photo_path),
+      music_link: parseMusicLink(String(music_link ?? "")),
     };
   });
 
@@ -167,14 +177,14 @@ export const getContactInboxNotes = createServerFn({method:"GET"})
     const db = await admin();
     const ids = await contactIds(db, context.userId);
     if (!ids.length) return [];
-    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,track_id,photo_path,profiles!inner(username,avatar_url,${musicProfileFields})`)
+    const result = await db.from("wc_inbox_notes").select(`user_id,body,expires_at,music_path,track_id,music_link,photo_path,profiles!inner(username,avatar_url,${musicProfileFields})`)
       .in("user_id",ids).eq("audience","contacts").eq("profiles.suspended",false)
       .gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(100);
     if (result.error) throw new Error("Could not load shared notes.");
     const library = await libraryTitles(db, (result.data ?? []).map((row) => row.track_id as string | null));
     return Promise.all((result.data ?? []).map(async (row) => {
       const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:await noteAvatarUrl(db, profile?.avatar_url),song_title:(row.track_id ? library.get(row.track_id as string) ?? null : null) ?? attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at)};
+      return {user_id:row.user_id as string,body:row.body as string,expires_at:row.expires_at as string,username:String(profile?.username ?? "Member"),avatar_url:await noteAvatarUrl(db, profile?.avatar_url),song_title:(row.track_id ? library.get(row.track_id as string) ?? null : null) ?? attachedSongTitle(row.user_id, row.music_path, profile),photo_url:await notePhotoUrl(db, row.user_id, row.photo_path, row.expires_at),music_link:parseMusicLink(String(row.music_link ?? ""))};
     }));
   });
 

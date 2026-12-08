@@ -8,6 +8,7 @@ export const noteDraft = z.object({
   audience: noteAudience,
   includeMusic: z.boolean().optional(),
   trackId: z.string().uuid().optional(),
+  musicLink: z.string().max(300).optional(),
   photoPath: z.string().max(80).optional(),
   keepPhoto: z.boolean().optional(),
 });

@@ -21,6 +21,7 @@ import { reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrownRow } from "@/components/FitCrown";
+import { MusicLinkChip } from "@/components/MusicLinkPicker";
 import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components/ProfileStyle";
 import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
 import { MusicBar, PostCard } from "@/components/PostCard";
@@ -167,6 +168,7 @@ function ProfilePage() {
             <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /></div>
             {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
             <ProfileStatus userId={p.id} />
+            {extras?.music_link && <MusicLinkChip link={extras.music_link} />}
             {user?.id === p.id && <ProfileStyleEditor userId={p.id} />}
             <FitCrownRow userId={p.id} />
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />

@@ -14,6 +14,7 @@ import { MusicSelection } from "@/components/social-kit";
 import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { NotificationSettings } from "@/components/NotificationSettings";
+import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -234,6 +235,7 @@ function Settings() {
             {p.music_status === "pending" && <span className="text-[11px] text-muted-foreground">Waiting for a moderator</span>}
           </div>
           <label className={label}>SONG NAME<input value={f.music_title} maxLength={100} onChange={(e) => set("music_title")(e.target.value)} className={`${field} mt-1`} /></label>
+          <ProfileMusicLinkEditor username={p.username} />
         </div>
 
                 )}

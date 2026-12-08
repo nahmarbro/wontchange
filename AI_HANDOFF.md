@@ -82,3 +82,9 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 - `src/lib/music-links.ts` is the allowlist (soundcloud.com, on.soundcloud.com, open.spotify.com, spotify.link; https only, no ports or logins; tracking query strings dropped). The same check runs in the composer, in `createPost` and again when the button renders.
 - Table `wc65_post_music_links` (service role only, applied as migration wc65_post_music_links; SQL in `src/lib/music-links.sql`). Read in `posts.server.ts` for published posts. A link cannot be combined with an uploaded song or a library song.
 - Not done: notes, and comments. Not tried on a phone yet.
+
+## Batch 1 (song links everywhere, search)
+- Stories now show library songs and SoundCloud/Spotify links (before this, the story viewer ignored them and the server only looked up songs for kind "post"; both fixed).
+- Notes can carry a SoundCloud/Spotify link (`wc_inbox_notes.music_link`; shown as a small "Listen on" button, no embed because notes are narrow). Profiles can show one (`wc66_profile_music_links`, service-role table; set in Settings → Edit profile; shown with the embedded player). SQL in `src/lib/note-profile-music-links.sql`.
+- Explore search: text that doesn't start with # now searches captions of published posts (`getFeed({q})`, ilike with wildcards stripped); #tag and @people work as before.
+- Push taps already open the right page (`public/sw.js` notificationclick); nothing needed there.

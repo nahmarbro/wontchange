@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import type { FeedPost } from "@/lib/posts.server";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { Caption, MusicBar, PostMedia } from "@/components/PostCard";
+import { MusicLinkChip } from "@/components/MusicLinkPicker";
 
 export function StoriesBar({ stories }: { stories: FeedPost[] }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -31,6 +32,8 @@ export function StoriesBar({ stories }: { stories: FeedPost[] }) {
             <div className="p-3">
               {s.caption && <Caption text={s.caption} />}
               <MusicBar url={s.music_url} title={s.music_title} />
+              {s.library_music && <MusicBar url={s.library_music.url} title={s.library_music.title || "Library music"} />}
+              {s.music_link && <MusicLinkChip link={s.music_link} />}
               <div className="mt-3 flex justify-between text-[11px] tracking-wider">
                 <button disabled={open === 0} onClick={() => setOpen((o) => (o ?? 1) - 1)} className="disabled:opacity-30">‹ PREV</button>
                 <button disabled={open === stories.length - 1} onClick={() => setOpen((o) => (o ?? 0) + 1)} className="disabled:opacity-30">NEXT ›</button>

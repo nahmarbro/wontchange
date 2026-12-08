@@ -50,7 +50,8 @@ function Explore() {
   useEffect(() => { setCollectionId(""); }, [user?.id]);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
-  const posts = useInfiniteQuery(exploreFeedQuery(tag));
+  const [words, setWords] = useState("");
+  const posts = useInfiniteQuery(exploreFeedQuery(tag, words));
   const items = useMemo(() => {
     const seen = new Set<string>();
     return (posts.data?.pages.flat() ?? []).filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
@@ -87,13 +88,13 @@ function Explore() {
     <main className="dark relative isolate mx-auto max-w-4xl pb-24 pt-3 text-white sm:px-6 sm:pt-6" data-testid="explore-capsule-page">
       <div aria-hidden="true" data-testid="explore-blur-backdrop" className="pointer-events-none fixed inset-0 -z-10 bg-black/90 backdrop-blur-xl" />
       <h1 className="sr-only">Explore</h1>
-      <form className="mx-3 flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 focus-within:border-white" onSubmit={(e) => { e.preventDefault(); if (peopleMode) { setRequestedName(term); return; } setTag(search.trim().replace(/^#/, "").toLowerCase().slice(0, 40)); }}>
+      <form className="mx-3 flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 focus-within:border-white" onSubmit={(e) => { e.preventDefault(); if (peopleMode) { setRequestedName(term); return; } const typed = search.trim(); if (typed.startsWith("#")) { setWords(""); setTag(typed.replace(/^#/, "").toLowerCase().slice(0, 40)); } else { setTag(""); setWords(typed.length >= 2 ? typed.slice(0, 40) : ""); } }}>
         <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-white/70" />
-        <input aria-label="Search hashtags or people" placeholder="Search #tags or @people" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={41} className="min-w-0 flex-1 rounded-full bg-transparent py-1 text-base text-white outline-none placeholder:text-white/70" />
+        <input aria-label="Search hashtags or people" placeholder="Search words, #tags or @people" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={41} className="min-w-0 flex-1 rounded-full bg-transparent py-1 text-base text-white outline-none placeholder:text-white/70" />
         <button aria-label="SEARCH" className="rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" type="submit">GO</button>
       </form>
       <div className="mt-3 flex gap-2 overflow-x-auto whitespace-nowrap px-3 pb-1" aria-label="Trending tags">
-        <button type="button" aria-pressed={!tag} onClick={() => { setTag(""); setSearch(""); }} className={`rounded-full border px-4 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${!tag ? "border-white bg-white/20" : "border-white/30 bg-white/5"}`}>For you</button>
+        <button type="button" aria-pressed={!tag && !words} onClick={() => { setTag(""); setWords(""); setSearch(""); }} className={`rounded-full border px-4 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${!tag && !words ? "border-white bg-white/20" : "border-white/30 bg-white/5"}`}>For you</button>
         {(trending.data ?? []).map(t => <Link key={t.tag} to="/tag/$tag" params={{tag:t.tag}} className="rounded-full border border-white/30 bg-white/5 px-4 py-1.5 text-sm text-white">#{t.tag} · {t.count}</Link>)}
       </div>
       {peopleMode && (
@@ -117,8 +118,8 @@ function Explore() {
         </section>
       )}
       {user && <div className="px-3"><ExploreCollections userId={user.id} selectedId={collectionId} onSelect={setCollectionId} /></div>}
-      <h2 className={tag ? "mt-6 px-3 font-display text-lg font-bold" : "sr-only"}>{tag ? "#" + tag : "DISCOVER POSTS"}</h2>
-      {tag && <button type="button" className="ml-3 mt-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" onClick={() => {setTag("");setSearch("");}}>CLEAR SEARCH</button>}
+      <h2 className={tag || words ? "mt-6 px-3 font-display text-lg font-bold" : "sr-only"}>{tag ? "#" + tag : words ? `“${words}”` : "DISCOVER POSTS"}</h2>
+      {(tag || words) && <button type="button" className="ml-3 mt-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" onClick={() => {setTag("");setWords("");setSearch("");}}>CLEAR SEARCH</button>}
       {posts.isPending && <p className="mt-4 px-3 text-sm">Loading posts…</p>}
       {posts.isError && <button className="ml-3 mt-4 rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-sm" onClick={() => void posts.refetch()}>Could not load posts. Try again.</button>}
       {posts.isSuccess && !items.length && <p className="mt-4 px-3 text-sm text-white/70">No posts found.</p>}

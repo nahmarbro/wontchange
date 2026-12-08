@@ -29,6 +29,7 @@ export const FEED_PAGE_SIZE = 60;
 export const getFeed = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({
     tag: z.string().max(40).optional(),
+    q: z.string().trim().min(2).max(40).optional(),
     username: z.string().max(24).optional(),
     before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
   }).parse(d))
@@ -38,6 +39,8 @@ export const getFeed = createServerFn({ method: "GET" })
     let q = db.from("posts").select(POST_SELECT).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
     if (data.tag) q = q.contains("hashtags", [data.tag.toLowerCase()]);
     if (data.username) q = q.eq("profiles.username", data.username.toLowerCase());
+    // Words search the caption of published posts only; wildcard characters are stripped so they match literally.
+    if (data.q) q = q.ilike("caption", `%${data.q.replace(/[%_\\,()]/g, " ").trim()}%`);
     if (data.before) {
       const { createdAt, id } = data.before;
       q = q.or(`created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`);
@@ -50,7 +53,7 @@ export const getFeed = createServerFn({ method: "GET" })
       logReadError("getFeed", error);
       throw new Error("Couldn't load posts. Check the server logs for [WONTCHANGE] getFeed.");
     }
-    return toFeedPosts(rows ?? [], !data.username && !data.tag);
+    return toFeedPosts(rows ?? [], !data.username && !data.tag && !data.q);
   });
 
 export const APP_UPDATE_TAG = "appupdate";
@@ -181,8 +184,12 @@ export const getProfileExtras = createServerFn({ method: "GET" })
           }
         : null;
 
+    const linkDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: linkRow } = await linkDb.from("wc66_profile_music_links").select("provider, url").eq("user_id", p.id).maybeSingle();
+    const { parseMusicLink } = await import("./music-links");
     return {
       suspended: p.suspended,
+      music_link: p.suspended ? null : parseMusicLink(String(linkRow?.url ?? "")),
       background_url: await signPath("avatars", p.background_path),
       music_url: p.music_status === "approved" ? await signPath("media", p.music_path) : null,
       music_title: p.music_title,
