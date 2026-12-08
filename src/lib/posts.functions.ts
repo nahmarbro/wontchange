@@ -147,6 +147,19 @@ export const getTrendingTags = createServerFn({ method: "GET" }).handler(async (
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([tag, count]) => ({ tag, count }));
 });
 
+export const getProfileVerificationLogo = createServerFn({ method: "GET" })
+  .inputValidator((data) => z.object({ userId: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const { data: profile } = await db.from("profiles").select("verified, suspended").eq("id", data.userId).maybeSingle();
+    if (!profile?.verified || profile.suspended) return null;
+    const badgeDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: badge } = await badgeDb.from("wc63_verification_badges").select("storage_path").eq("user_id", data.userId).maybeSingle();
+    if (!badge?.storage_path) return null;
+    const { data: signed } = await db.storage.from("media").createSignedUrl(badge.storage_path, 3600);
+    return signed?.signedUrl ?? null;
+  });
+
 export const getProfileExtras = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ username: z.string().max(24) }).parse(d))
   .handler(async ({ data }) => {
