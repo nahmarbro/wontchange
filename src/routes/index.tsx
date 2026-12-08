@@ -2,7 +2,7 @@ import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react
 import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { posts as brandPosts } from "@/lib/catalog";
-import { pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
+import { friendStoriesQuery, pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
 import { profileByIdQuery } from "@/lib/profiles";
 import { PostCard } from "@/components/PostCard";
@@ -45,7 +45,9 @@ function Feed() {
   const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const feed = useSuspenseInfiniteQuery(pagedFeedQuery());
   const posts = feed.data.pages.flat();
-  const { data: stories } = useSuspenseQuery(storiesQuery());
+  const { data: publicStories } = useSuspenseQuery(storiesQuery());
+  const friendStories = useQuery(friendStoriesQuery(user?.id ?? ""));
+  const stories = [...(friendStories.data ?? []), ...publicStories];
   const { data: trending } = useSuspenseQuery(trendingQuery());
   const [composing, setComposing] = useState(false);
 

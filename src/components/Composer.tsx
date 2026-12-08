@@ -40,6 +40,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const [musicTitle, setMusicTitle] = useState("");
   const [track, setTrack] = useState<LibraryTrack | null>(null);
   const [musicLink, setMusicLink] = useState("");
+  const [audience, setAudience] = useState<"public" | "friends">("public");
 
   const previews = useMemo(
     () => mediaFiles.map((f) => ({ file: f, url: URL.createObjectURL(f) })),
@@ -103,6 +104,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
           musicTitle: music ? musicTitle || music.name.replace(/\.[^.]+$/, "") : "",
           ...(track && !music ? { trackId: track.id } : {}),
           ...(musicLink.trim() && !music && !track ? { musicLink: musicLink.trim() } : {}),
+          ...(kind === "story" && audience === "friends" ? { audience: "friends" as const } : {}),
         },
       });
       return res;
@@ -110,7 +112,7 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.message, { duration: 8000 }); return; }
       toast.success(r.message);
-      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle(""); setTrack(null); setMusicLink("");
+      setCaption(""); setMediaFiles([]); setMusic(null); setMusicTitle(""); setTrack(null); setMusicLink(""); setAudience("public");
       qc.invalidateQueries();
       onDone?.();
     },
@@ -213,6 +215,14 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
             setMusic(file);
           }} />
         </label>
+      )}
+
+      {kind === "story" && (
+        <fieldset className="flex flex-wrap items-center gap-3 text-xs">
+          <legend className="sr-only">Who can see this story</legend>
+          <label className="flex items-center gap-1.5"><input type="radio" name="story-audience" checked={audience === "public"} onChange={() => setAudience("public")} /> Everyone</label>
+          <label className="flex items-center gap-1.5"><input type="radio" name="story-audience" checked={audience === "friends"} onChange={() => setAudience("friends")} /> Close friends only</label>
+        </fieldset>
       )}
 
       {!music && <LibrarySongPicker value={track} onChange={setTrack} disabled={submit.isPending} />}

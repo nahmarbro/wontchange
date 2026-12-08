@@ -15,6 +15,7 @@ import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
+import { CloseFriendsManager } from "@/components/CloseFriendsManager";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -273,6 +274,8 @@ function Settings() {
             )}
             {section === "posts" && (
               <>
+      <CloseFriendsManager userId={userId} />
+      <h2 className="mt-8 font-display text-lg font-bold tracking-wider">YOUR POSTS</h2>
       <p className="mt-1 text-xs text-muted-foreground">Tap the trash icon to delete one.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {(mine.data ?? []).map((post) => <PostCard key={post.id} post={post} />)}

@@ -14,7 +14,7 @@ export function StoriesBar({ stories }: { stories: FeedPost[] }) {
       <div className="flex gap-4 overflow-x-auto pb-2">
         {stories.map((st, i) => (
           <button key={st.id} onClick={() => setOpen(i)} className="flex w-16 shrink-0 flex-col items-center gap-1">
-            <span className="rounded-full p-0.5 ring-2 ring-verified">
+            <span className={`rounded-full p-0.5 ring-2 ${st.status === "friends" ? "ring-green-500" : "ring-verified"}`}>
               <ProfileAvatar src={st.author.avatar_url} name={st.author.display_name || st.author.username} className="size-14" />
             </span>
             <span className="w-full truncate text-[10px]">@{st.author.username}</span>
@@ -25,7 +25,7 @@ export function StoriesBar({ stories }: { stories: FeedPost[] }) {
         <div role="dialog" aria-label={`Story by @${s.author.username}`} className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4" onClick={() => setOpen(null)}>
           <div className="w-full max-w-sm border border-border bg-card" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-3 text-xs font-bold">
-              @{s.author.username}
+              <span>@{s.author.username}{s.status === "friends" && <span className="ml-2 text-[10px] tracking-wider text-green-500">CLOSE FRIENDS</span>}</span>
               <button aria-label="Close story" onClick={() => setOpen(null)}><X className="size-5" /></button>
             </div>
             <PostMedia post={s} eager />

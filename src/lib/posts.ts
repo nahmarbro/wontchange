@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 /** Feeds stay fresh for a minute: going back and forth between pages is instant and the signed media links stay the same, so browsers reuse the images they already have. Posting and deleting invalidate them. */
 export const FEED_STALE_MS = 60_000;
+import { getFriendStories } from "./close-friends.functions";
 import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getProfileExtras, getStories, getTrendingTags } from "./posts.functions";
 
 export const feedQuery = (opts: { tag?: string; username?: string } = {}) =>
@@ -33,6 +34,8 @@ export const pagedFeedQuery = () =>
 
 export const storiesQuery = (username?: string) =>
   queryOptions({ queryKey: ["stories", username ?? ""], queryFn: () => getStories({ data: username ? { username } : {} }) });
+export const friendStoriesQuery = (userId: string) =>
+  queryOptions({ queryKey: ["friend-stories", userId], enabled: !!userId, staleTime: 30_000, queryFn: () => getFriendStories() });
 export const trendingQuery = () => queryOptions({ queryKey: ["trending"], queryFn: () => getTrendingTags() });
 export const profileExtrasQuery = (username: string) =>
   queryOptions({ queryKey: ["profile-extras", username], queryFn: () => getProfileExtras({ data: { username } }) });

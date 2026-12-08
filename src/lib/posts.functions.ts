@@ -209,6 +209,7 @@ const createInput = z.object({
   musicTitle: z.string().max(100),
   trackId: z.string().uuid().optional(),
   musicLink: z.string().max(300).optional(),
+  audience: z.enum(["public", "friends"]).default("public"),
 });
 
 export const CAROUSEL_PHOTO_LIMIT = 8 * 1024 * 1024;
@@ -258,6 +259,7 @@ export const createPost = createServerFn({ method: "POST" })
     }
     if (!data.caption.trim() && !data.mediaPath) return { ok: false as const, message: "Add a photo, video or some words." };
     if (data.kind === "story" && !data.mediaPath) return { ok: false as const, message: "Stories need a photo or video." };
+    if (data.audience === "friends" && (data.kind !== "story" || carousel)) return { ok: false as const, message: "Only a single-photo or video story can be shared with close friends." };
 
     const media: import("./moderation.server").MediaInput[] = [];
     const maxMediaBytes = 50 * 1024 * 1024;
@@ -306,7 +308,8 @@ export const createPost = createServerFn({ method: "POST" })
     if (carousel && v.needsReview) {
       return { ok: false as const, message: "Could not review all carousel photos. Try again later." };
     }
-    const status = v.allowed ? "published" : v.needsReview ? "pending" : "removed";
+    // Friends-only stories are stored as "friends", never "published", so no public read path can return them.
+    const status = v.allowed ? (data.audience === "friends" ? "friends" : "published") : v.needsReview ? "pending" : "removed";
     const row = {
       user_id: userId,
       kind: data.kind,
@@ -317,6 +320,7 @@ export const createPost = createServerFn({ method: "POST" })
       music_title: data.musicTitle,
       hashtags: extractHashtags(data.caption),
       status,
+      audience: data.audience,
       moderation_note: v.reason,
       expires_at: data.kind === "story" ? new Date(Date.now() + 24 * 3600 * 1000).toISOString() : null,
     };
@@ -357,7 +361,7 @@ export const createPost = createServerFn({ method: "POST" })
       if (saved.error) songNote = " The song link couldn't be attached.";
     }
     if (status === "pending") return { ok: true as const, message: "Thanks! A moderator will check your post before it goes live." + songNote };
-    return { ok: true as const, message: (data.kind === "story" ? "Story posted for 24 hours." : "Posted!") + songNote };
+    return { ok: true as const, message: (data.kind === "story" ? (data.audience === "friends" ? "Story shared with your close friends for 24 hours." : "Story posted for 24 hours.") : "Posted!") + songNote };
   });
 
 export const deletePost = createServerFn({ method: "POST" })

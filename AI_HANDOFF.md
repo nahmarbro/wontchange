@@ -91,3 +91,8 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 
 ## Profile pictures and backgrounds (rate-limit fix)
 - Supabase logs showed thousands of per-picture signing requests with 429 (too many requests) and 400 (expired link) answers, so some avatars/backgrounds failed to load. The `avatars` bucket is public, so avatars and backgrounds now use plain public links (`getPublicUrl`) in `posts.server.ts` `sign()`, `profiles.ts`, `notes.functions.ts` and `resolvePeople`. Private buckets (media, chat backgrounds, group pictures, note photos, music) still use signed links.
+
+## Close friends (stories)
+- SQL: `src/lib/close-friends.sql` (applied as wc66_close_friends; scratch-tested: strangers, anon, blocked/paused users, moderator approval, removed friends). A friends-only story is stored with `posts.status = 'friends'` and `audience = 'friends'`; a BEFORE trigger turns any attempt to publish it into 'friends', so the public RLS policy, feeds and push triggers never see it. A new RLS policy lets a close friend (via the security-definer `wc66_is_close_friend`) read friends-status stories. Only stories can be friends-only; no carousels.
+- `getFriendStories` reads the allowed story ids AS THE VIEWER (RLS decides), then loads them for display. Friends see them in the stories bar with a green ring and a CLOSE FRIENDS label. The list is managed in Settings → Your posts & stories (`CloseFriendsManager`); adding someone does not notify them.
+- Not done: viewing someone's close-friends story from their profile page (only the home stories bar shows them).
