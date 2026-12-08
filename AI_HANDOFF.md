@@ -106,3 +106,12 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 ## Fit battles
 - SQL: `src/lib/fit-battles.sql` (applied as wc66_fit_battles; scratch-tested: one vote per person, only today's battle, owners of the two fits can't vote, bad choices refused, tables not readable directly). One battle per UTC day (day is the primary key).
 - `getFitBattle` creates today's battle on first look (two recent public photo posts by different, active authors; `pickPair` in `fit-battle.ts`), hides vote counts until you have voted (or you are one of the two), and also returns yesterday's result. `voteFitBattle` calls the `wc66_battle_vote` RPC as the viewer. UI: `FitBattle` on the /fit page for signed-in people.
+
+## Where things stand (Dec 7, end of session)
+Live on main: everything above, plus song links (SoundCloud/Spotify) on posts, stories, notes and profiles, caption search in Explore, close friends, story highlights, fit battles, public links for profile pictures/backgrounds.
+Not started (nothing changed in production for these): 
+- Chat upgrades. Plan: disappearing messages (a `wc3_chats.disappear_seconds` column, `messages_read` policy hides expired rows via a stable security-definer function, pg_cron purges rows; note files in storage are not removed by SQL) and read receipts (new `seen_at` column written by `wc3_mark_read` only when the member's receipts setting is on; `members_read` already lets members read `last_read_at`, so the privacy toggle must not rely on hiding that column). Group roles beyond owner/moderator: needs the owner to say what powers a new role gets.
+- Moderator dashboard, owner stats, installable-app polish (icon, splash, offline page).
+- Voice notes already exist in chat (`wc3_messages.voice_path`); nothing to build there.
+Known gaps: nothing here has been tried on a real phone or with a second account (push, players, close friends); close-friends stories show only in the home stories bar.
+Rules that still apply: free plans only, no calling, never weaken safety/moderation (fail closed), no announcements by Claude, DB changes go through Supabase MCP and are recorded in src/lib/*.sql.
