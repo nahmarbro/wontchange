@@ -15,6 +15,7 @@ on:
       - soundcloud-black-preview
       - fix-admin-color-schemes
       - fix-profile-colors-and-badge
+      - fix-profile-logo-delivery
       - notes-save-hotfix
   workflow_dispatch:
 
