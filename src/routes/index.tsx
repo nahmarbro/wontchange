@@ -73,7 +73,7 @@ function Feed() {
       )}
       {composing && user && <div className="mt-6"><Composer userId={user.id} onDone={() => setComposing(false)} /></div>}
 
-      <StoriesBar stories={stories} />
+      <StoriesBar stories={stories} currentUserId={user?.id} />
 
       {trending.length > 0 && (
         <section className="mt-10">

@@ -26,6 +26,7 @@ import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components
 import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
 import { MusicBar, PostCard } from "@/components/PostCard";
 import { StoriesBar } from "@/components/StoriesBar";
+import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
   loader: async ({ context, params }) => {
     const u = params.username.toLowerCase();
@@ -189,7 +190,8 @@ function ProfilePage() {
             <MusicBar url={extras.music_url} title={extras.music_title} />
           </div>
         )}
-        <StoriesBar stories={stories} />
+        <StoriesBar stories={stories} currentUserId={user?.id} />
+        <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
         <Surface>
           <div role="tablist" className="wc6-tabs">
             <Button variant="ghost" role="tab" aria-selected={tab === "posts"} onClick={() => setTab("posts")}>
