@@ -82,7 +82,9 @@ export function MusicLinkChip({ link, compact = false }: { link: MusicLink; comp
           height={embed.height}
           allow="autoplay; encrypted-media; clipboard-write"
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-          className="w-full rounded border-0"
+          className={safe.provider === "soundcloud"
+            ? "w-full rounded border-0 [@media(prefers-color-scheme:light)]:grayscale"
+            : "w-full rounded border-0"}
         />
       ) : (
         <button type="button" onClick={() => setActivePlayer(id)} style={{ height: embed.height }} className="w-full rounded border border-border text-[11px] font-bold tracking-wider text-muted-foreground">
