@@ -326,6 +326,7 @@ function applyStaffAppearance(row: StaffAppearanceRow | null): () => void {
   const onAccent = readableTextOn(accent);
   const variables: Record<string, string> = {
     "--wc-bg": background,
+    "--wc-explore-backdrop": `color-mix(in srgb, ${background} 42%, #000)`,
     "--wc-text": foreground,
     "--wc-surface": card,
     "--wc-muted": `color-mix(in oklab, ${foreground} 68%, ${background})`,
@@ -355,14 +356,18 @@ function applyStaffAppearance(row: StaffAppearanceRow | null): () => void {
     ([key]) => [key, root.style.getPropertyValue(key)] as const,
   );
   const oldColorScheme = root.style.colorScheme;
+  const wasDark = root.classList.contains("dark");
+  const isDark = luminance(background) <= 0.35;
   for (const [key, value] of Object.entries(variables)) root.style.setProperty(key, value);
-  root.style.colorScheme = luminance(background) > 0.35 ? "light" : "dark";
+  root.style.colorScheme = isDark ? "dark" : "light";
+  root.classList.toggle("dark", isDark);
   return () => {
     for (const [key, value] of previous) {
       if (value) root.style.setProperty(key, value);
       else root.style.removeProperty(key);
     }
     root.style.colorScheme = oldColorScheme;
+    root.classList.toggle("dark", wasDark);
   };
 }
 
