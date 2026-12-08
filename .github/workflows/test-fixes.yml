@@ -10,6 +10,7 @@ on:
       - chat-explore-polish
       - avatar-transparency-fix
       - profile-picture-save-fix
+      - announcement-long-form-release
       - notes-save-hotfix
   workflow_dispatch:
 
