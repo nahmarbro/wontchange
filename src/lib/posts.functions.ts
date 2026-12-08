@@ -431,10 +431,17 @@ export const saveProfile = createServerFn({ method: "POST" })
     for (const p of [data.avatarPath, data.backgroundPath, data.musicPath]) if (p && !p.startsWith(`${userId}/`)) throw new Error("Invalid file.");
 
     const media: import("./moderation.server").MediaInput[] = [];
-    for (const p of [data.avatarPath, data.backgroundPath]) {
-      if (!p) continue;
-      const f = await fileAsDataUrl("avatars", p);
-      media.push({ kind: "image", url: f.dataUrl });
+    let canUseImageFallback = true;
+    for (const path of [data.avatarPath, data.backgroundPath]) {
+      if (!path) continue;
+      const file = await fileAsDataUrl("avatars", path);
+      try {
+        media.push(...await carouselReviewImages(file));
+      } catch {
+        // Keep the primary reviewer available for formats the still-image reviewer can't safely inspect.
+        canUseImageFallback = false;
+        media.push({ kind: "image", url: file.dataUrl });
+      }
     }
     if (data.musicPath) {
       const f = await fileAsDataUrl("media", data.musicPath);
@@ -442,7 +449,7 @@ export const saveProfile = createServerFn({ method: "POST" })
       media.push({ kind: "audio", dataUrl: f.dataUrl, filename: "song" });
     }
     const text = [`[USERNAME] ${data.username}`, `[DISPLAY NAME] ${data.display_name}`, `[BIO] ${data.bio}`, `[SONG TITLE] ${data.music_title}`].join("\n");
-    const v = await moderate(text, media);
+    const v = await moderate(text, media, { workersImageReview: canUseImageFallback });
     if (!v.allowed && !v.needsReview) {
       await recordFlag(userId, "profile", v, text);
       return { ok: false as const, message: blockedMessage(v) };
