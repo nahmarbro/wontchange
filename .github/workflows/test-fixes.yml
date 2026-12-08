@@ -11,6 +11,7 @@ on:
       - avatar-transparency-fix
       - profile-picture-save-fix
       - announcement-long-form-release
+      - soundcloud-light-preview
       - notes-save-hotfix
   workflow_dispatch:
 
