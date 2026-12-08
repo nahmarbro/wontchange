@@ -194,7 +194,7 @@ function Settings() {
           <div className="mt-5 flex items-center gap-4">
             <ProfileAvatar src={p.avatar_url} name={p.display_name || p.username} className="size-14" />
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 truncate font-bold">{p.display_name || p.username} {p.verified && <VerifiedBadge className="size-4" />}</p>
+              <p className="flex items-center gap-1.5 truncate font-bold">{p.display_name || p.username} {p.verified && <VerifiedBadge userId={p.id} className="size-4" />}</p>
               <Link to="/u/$username" params={{ username: p.username }} className="text-xs text-muted-foreground underline">View public profile</Link>
             </div>
           </div>
