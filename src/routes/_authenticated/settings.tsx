@@ -97,7 +97,12 @@ function Settings() {
   const [clearMusic, setClearMusic] = useState(false);
   const avatarPreview = usePicturePreview(avatar);
   const backgroundPreview = usePicturePreview(bg);
-  const backgroundUrl = clearBg ? null : backgroundPreview ?? extras.data?.background_url;
+  const pictureUrl = (path: string) => /^https?:\/\//.test(path)
+    ? path
+    : supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  const backgroundUrl = clearBg ? null : backgroundPreview ?? (
+    p?.background_path ? extras.data?.background_url ?? pictureUrl(p.background_path) : null
+  );
 
   useEffect(() => {
     if (p) setF({ username: p.username, display_name: p.display_name, bio: p.bio, theme_bg: p.theme_bg, theme_fg: p.theme_fg, theme_accent: p.theme_accent, theme_card: p.theme_card, music_title: p.music_title });
@@ -112,27 +117,44 @@ function Settings() {
         if (error) throw new Error("Upload failed. Pictures must be under 5 MB, songs under 20 MB.");
         return path;
       };
-      return save({
+      const avatarPath = avatar ? await up("avatars", avatar, "avatar") : undefined;
+      const backgroundPath = bg ? await up("avatars", bg, "background") : clearBg ? null : undefined;
+      const result = await save({
         data: {
           ...f,
           username: f.username.toLowerCase(),
-          ...(avatar ? { avatarPath: await up("avatars", avatar, "avatar") } : {}),
-          ...(bg ? { backgroundPath: await up("avatars", bg, "background") } : clearBg ? { backgroundPath: null } : {}),
+          avatarPath,
+          backgroundPath,
           ...(music ? { musicPath: await up("media", music, "song") } : clearMusic ? { musicPath: null } : {}),
         },
       });
+      return { result, avatarPath, backgroundPath };
     },
-    onSuccess: (r) => {
-      if (!r.ok) { toast.error(r.message, { duration: 8000 }); return; }
-      const savedProfile = { ...p, ...f, username: f.username.toLowerCase() };
+    onSuccess: ({ result, avatarPath, backgroundPath }) => {
+      if (!result.ok) { toast.error(result.message, { duration: 8000 }); return; }
+      const savedProfile = {
+        ...p,
+        ...f,
+        username: f.username.toLowerCase(),
+        ...(avatarPath ? { avatar_url: pictureUrl(avatarPath) } : {}),
+        ...(backgroundPath !== undefined ? { background_path: backgroundPath } : {}),
+      };
+      if (backgroundPath !== undefined) {
+        const key = profileExtrasQuery(savedProfile.username).queryKey;
+        qc.setQueryData(key, (current: typeof extras.data) => current && {
+          ...current,
+          background_url: backgroundPath ? pictureUrl(backgroundPath) : null,
+        });
+      }
       // Unlock saving immediately; a slow background refresh must not block a second color change.
       qc.setQueryData(["profile-id", userId], savedProfile);
       qc.setQueryData(["profile", savedProfile.username], savedProfile);
       setF({ ...f, username: savedProfile.username });
       setAvatar(null); setBg(null); setMusic(null); setClearBg(false); setClearMusic(false);
-      toast.success(r.message);
+      toast.success(result.message);
       void qc.invalidateQueries({ queryKey: ["profile-id", userId] });
       void qc.invalidateQueries({ queryKey: ["profile", savedProfile.username] });
+      void qc.invalidateQueries({ queryKey: profileExtrasQuery(savedProfile.username).queryKey });
       if (p?.username && p.username !== savedProfile.username) {
         void qc.invalidateQueries({ queryKey: ["profile", p.username] });
       }
