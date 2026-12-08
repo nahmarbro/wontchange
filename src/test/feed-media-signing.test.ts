@@ -41,3 +41,12 @@ it("batches every feed photo and reuses signed links for shared profile music", 
   expect(feed[58].author.avatar_url).toBeNull();
   expect(feed[59].author.avatar_url).toBe("https://example.com/avatar.png");
 });
+
+it("gives profile pictures and backgrounds plain public links without asking storage to sign them", async () => {
+  const { signPath } = await import("@/lib/posts.server");
+  sign.mockClear();
+  expect(await signPath("avatars", "member/background-1.jpg")).toBe("https://storage.example/public/avatars/member/background-1.jpg");
+  expect(await signPath("avatars", "https://example.com/pic.png")).toBe("https://example.com/pic.png");
+  expect(await signPath("avatars", null)).toBeNull();
+  expect(sign).not.toHaveBeenCalled();
+});

@@ -30,6 +30,8 @@ export const POST_SELECT = "id, kind, caption, hashtags, media_path, media_type,
 async function sign(bucket: string, path: string | null): Promise<string | null> {
   if (!path) return null;
   if (/^https?:\/\//.test(path)) return path;
+  // Profile pictures and backgrounds live in the public avatars bucket, so they need no signed link (each one is a rate-limited request).
+  if (bucket === "avatars") return supabaseAdmin.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 60 * 60 * 6);
   return data?.signedUrl ?? null;
 }

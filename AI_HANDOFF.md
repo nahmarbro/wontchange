@@ -88,3 +88,6 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 - Notes can carry a SoundCloud/Spotify link (`wc_inbox_notes.music_link`; shown as a small "Listen on" button, no embed because notes are narrow). Profiles can show one (`wc66_profile_music_links`, service-role table; set in Settings → Edit profile; shown with the embedded player). SQL in `src/lib/note-profile-music-links.sql`.
 - Explore search: text that doesn't start with # now searches captions of published posts (`getFeed({q})`, ilike with wildcards stripped); #tag and @people work as before.
 - Push taps already open the right page (`public/sw.js` notificationclick); nothing needed there.
+
+## Profile pictures and backgrounds (rate-limit fix)
+- Supabase logs showed thousands of per-picture signing requests with 429 (too many requests) and 400 (expired link) answers, so some avatars/backgrounds failed to load. The `avatars` bucket is public, so avatars and backgrounds now use plain public links (`getPublicUrl`) in `posts.server.ts` `sign()`, `profiles.ts`, `notes.functions.ts` and `resolvePeople`. Private buckets (media, chat backgrounds, group pictures, note photos, music) still use signed links.

@@ -167,8 +167,7 @@ async function contactIds(db: SupabaseClient, id: string) {
 async function noteAvatarUrl(db: SupabaseClient, path: unknown) {
   if (typeof path !== "string" || !path) return null;
   if (/^https?:\/\//i.test(path)) return path;
-  const { data, error } = await db.storage.from("avatars").createSignedUrl(path, 3600);
-  return error ? null : data?.signedUrl ?? null;
+  return db.storage.from("avatars").getPublicUrl(path).data.publicUrl;
 }
 
 export const getContactInboxNotes = createServerFn({method:"GET"})

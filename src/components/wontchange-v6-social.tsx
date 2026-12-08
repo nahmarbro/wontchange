@@ -145,8 +145,7 @@ export async function resolvePeople(db: Client, ids: string[]): Promise<PersonOp
     (r.data ?? []).map(async (p: { id: string; username: string; avatar_url: string | null }) => {
       let url = p.avatar_url;
       if (url && !/^https?:\/\//.test(url)) {
-        const s = await db.storage.from("avatars").createSignedUrl(url, 3600);
-        url = s.error ? null : s.data?.signedUrl;
+        url = db.storage.from("avatars").getPublicUrl(url).data.publicUrl;
       }
       return { id: p.id, label: p.username, ...(url ? { avatarUrl: url } : {}) };
     }),

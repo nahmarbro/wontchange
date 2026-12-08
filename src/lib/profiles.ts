@@ -20,11 +20,11 @@ export type Profile = {
   created_at: string;
 };
 
-// avatar_url holds either a full URL (e.g. from Google) or a path in the private "avatars" bucket.
+// avatar_url holds either a full URL (e.g. from Google) or a path in the public "avatars" bucket.
 async function withAvatar(p: Profile): Promise<Profile> {
   if (!p.avatar_url || /^https?:\/\//.test(p.avatar_url)) return p;
-  const { data } = await supabase.storage.from("avatars").createSignedUrl(p.avatar_url, 60 * 60 * 24 * 7);
-  return { ...p, avatar_url: data?.signedUrl ?? null };
+  // The avatars bucket is public, so a plain link works without asking storage to sign one for every picture.
+  return { ...p, avatar_url: supabase.storage.from("avatars").getPublicUrl(p.avatar_url).data.publicUrl };
 }
 
 export const profileQuery = (username: string) =>
