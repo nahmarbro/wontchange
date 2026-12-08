@@ -57,7 +57,7 @@ export const getFeed = createServerFn({ method: "GET" })
   });
 
 export const APP_UPDATE_TAG = "appupdate";
-/** Posts allow 2200 characters in total and the announcement adds "\n\n#appupdate" (12), so keep a little room. */
+/** The database allows this limit plus the announcement marker. */
 export const ANNOUNCEMENT_MAX_CHARS = 10_000;
 const ANNOUNCEMENT_LIFETIME_MS = 3 * 60 * 60 * 1000;
 
