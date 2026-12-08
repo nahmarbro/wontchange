@@ -12,6 +12,7 @@ on:
       - profile-picture-save-fix
       - announcement-long-form-release
       - soundcloud-light-preview
+      - soundcloud-black-preview
       - notes-save-hotfix
   workflow_dispatch:
 

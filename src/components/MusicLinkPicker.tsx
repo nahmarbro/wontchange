@@ -83,11 +83,13 @@ export function MusicLinkChip({ link, compact = false }: { link: MusicLink; comp
           allow="autoplay; encrypted-media; clipboard-write"
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           className={safe.provider === "soundcloud"
-            ? "w-full rounded border-0 [@media(prefers-color-scheme:light)]:grayscale"
+            ? "w-full rounded border-0 grayscale invert"
             : "w-full rounded border-0"}
         />
       ) : (
-        <button type="button" onClick={() => setActivePlayer(id)} style={{ height: embed.height }} className="w-full rounded border border-border text-[11px] font-bold tracking-wider text-muted-foreground">
+        <button type="button" onClick={() => setActivePlayer(id)} style={{ height: embed.height }} className={safe.provider === "soundcloud"
+          ? "w-full rounded border border-neutral-800 bg-black text-[11px] font-bold tracking-wider text-white"
+          : "w-full rounded border border-border text-[11px] font-bold tracking-wider text-muted-foreground"}>
           ▶ {name.toUpperCase()}
         </button>
       )}
