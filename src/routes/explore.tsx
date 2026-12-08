@@ -86,7 +86,7 @@ function Explore() {
   }, [openId]);
   return (
     <main className="dark relative isolate mx-auto max-w-4xl pb-24 pt-3 text-white sm:px-6 sm:pt-6" data-testid="explore-capsule-page">
-      <div aria-hidden="true" data-testid="explore-blur-backdrop" className="pointer-events-none fixed inset-0 -z-10 bg-black/90 backdrop-blur-xl" />
+      <div aria-hidden="true" data-testid="explore-blur-backdrop" className="pointer-events-none fixed inset-0 -z-10 bg-[color:var(--wc-explore-backdrop,rgba(0,0,0,0.9))] backdrop-blur-xl" />
       <h1 className="sr-only">Explore</h1>
       <form className="mx-3 flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 focus-within:border-white" onSubmit={(e) => { e.preventDefault(); if (peopleMode) { setRequestedName(term); return; } const typed = search.trim(); if (typed.startsWith("#")) { setWords(""); setTag(typed.replace(/^#/, "").toLowerCase().slice(0, 40)); } else { setTag(""); setWords(typed.length >= 2 ? typed.slice(0, 40) : ""); } }}>
         <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-white/70" />
