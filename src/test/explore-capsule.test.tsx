@@ -37,7 +37,7 @@ function show() {
 
 it("uses a blurred black backdrop with rounded capsule controls", async () => {
   show();
-  expect(screen.getByTestId("explore-blur-backdrop")).toHaveClass("bg-black/90", "backdrop-blur-xl");
+  expect(screen.getByTestId("explore-blur-backdrop")).toHaveClass("bg-[color:var(--wc-explore-backdrop,rgba(0,0,0,0.9))]", "backdrop-blur-xl");
   expect(screen.getByLabelText("Search hashtags or people")).toHaveClass("rounded-full", "text-white");
   expect(screen.getByRole("button", { name: "SEARCH" })).toHaveClass("rounded-full");
   expect(await screen.findByRole("link", { name: /#cats/ })).toHaveClass("rounded-full");

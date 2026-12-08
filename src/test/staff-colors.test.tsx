@@ -28,11 +28,20 @@ it("applies a saved color scheme immediately and shows the result next to Save",
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ scheme_id: "ocean" }));
     expect(document.documentElement.style.getPropertyValue("--background")).toBe("#071A26");
 
+    expect(document.documentElement.style.getPropertyValue("--wc-explore-backdrop")).toContain("#071A26");
+    expect(document.documentElement).toHaveClass("dark");
+
     upsert.mockResolvedValueOnce({ error: { message: "Permission denied." } });
     fireEvent.click(screen.getByRole("radio", { name: "Forest" }));
     fireEvent.click(screen.getByRole("button", { name: "Save my color scheme" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Permission denied.");
     expect(document.documentElement.style.getPropertyValue("--background")).toBe("#071A26");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save my color scheme" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Color scheme saved and applied.");
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
   } finally {
     view.unmount();
   }
