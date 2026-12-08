@@ -38,7 +38,7 @@ vi.mock("@/lib/fit-battle.functions", async (orig) => {
 
 import { pickPair, utcDay, yesterdayOf } from "@/lib/fit-battle";
 import { FitBattle } from "@/components/FitBattle";
-import * as real from "@/lib/fit-battle.functions";
+const actual = await vi.importActual<typeof import("@/lib/fit-battle.functions")>("@/lib/fit-battle.functions");
 
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
 
@@ -62,7 +62,7 @@ it("pairs two fits by different people and needs at least two authors", () => {
 });
 
 it("hides the vote counts until you have voted", async () => {
-  const get = real.getFitBattle as unknown as (o: { context: { userId: string } }) => Promise<{ today: { counts: unknown; myVote: unknown; isParticipant: boolean } | null }>;
+  const get = actual.getFitBattle as unknown as (o: { context: { userId: string } }) => Promise<{ today: { counts: unknown; myVote: unknown; isParticipant: boolean } | null }>;
   const battle = { data: { day: utcDay(), post_a: "p1", post_b: "p2" } };
   h.tables = {
     wc66_fit_battles: battle,
@@ -95,5 +95,4 @@ it("says so when there is no battle yet", async () => {
   h.getBattle.mockResolvedValue({ today: null, yesterday: null });
   wrap(<FitBattle userId="me" />);
   expect(await screen.findByText(/No battle yet/)).toBeTruthy();
-  void real;
 });
