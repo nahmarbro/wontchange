@@ -102,3 +102,7 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 - Expired stories keep their rows (there is no cleanup job), so a highlight keeps working after the 24 hours; `getHighlights` only returns published + public stories from active accounts. Close-friends stories can't be highlighted.
 - UI: `src/components/Highlights.tsx` (row of circles on a profile; ADD TO HIGHLIGHT shows inside your own story; owner can remove a story or delete a highlight); `StoriesBar.tsx` now exports `StoryDialog`, reused by highlights. A new highlight name is safety-checked (fail closed).
 - You can only add a story while it is still live (within its 24 hours).
+
+## Fit battles
+- SQL: `src/lib/fit-battles.sql` (applied as wc66_fit_battles; scratch-tested: one vote per person, only today's battle, owners of the two fits can't vote, bad choices refused, tables not readable directly). One battle per UTC day (day is the primary key).
+- `getFitBattle` creates today's battle on first look (two recent public photo posts by different, active authors; `pickPair` in `fit-battle.ts`), hides vote counts until you have voted (or you are one of the two), and also returns yesterday's result. `voteFitBattle` calls the `wc66_battle_vote` RPC as the viewer. UI: `FitBattle` on the /fit page for signed-in people.

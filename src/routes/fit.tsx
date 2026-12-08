@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { crownColor, fitOfWeekQuery, fitWinsQuery, MIN_FIT_RATINGS, weekLabel } from "@/lib/fit";
 import { CrownIcon } from "@/components/FitCrown";
 import { PostCard } from "@/components/PostCard";
+import { FitBattle } from "@/components/FitBattle";
+import { useUser } from "@/lib/session";
 
 export const Route = createFileRoute("/fit")({
   head: () => ({
@@ -23,6 +25,7 @@ function FitOfWeek() {
   const board = useQuery(fitOfWeekQuery());
   const wins = useQuery(fitWinsQuery());
   const winner = wins.data?.[0];
+  const { user } = useUser();
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="text-2xl font-extrabold tracking-tight">Fit of the week</h1>
@@ -37,6 +40,7 @@ function FitOfWeek() {
           </span>
         </p>
       )}
+      {user ? <FitBattle userId={user.id} /> : <p className="mt-6 text-sm text-muted-foreground">Sign in to vote in today's fit battle.</p>}
       {board.isPending && <p className="mt-6 text-sm text-muted-foreground">Loading…</p>}
       {board.error && <p role="alert" className="mt-6 text-sm">Couldn't load the Fit of the week. Try again in a moment.</p>}
       {board.data && board.data.board.length === 0 && (
