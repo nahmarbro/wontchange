@@ -32,11 +32,6 @@ export const Route = createFileRoute("/u/$username")({
     const u = params.username.toLowerCase();
     const p = await context.queryClient.ensureQueryData(profileQuery(u));
     if (!p) throw notFound();
-    await Promise.all([
-      context.queryClient.ensureQueryData(feedQuery({ username: u })),
-      context.queryClient.ensureQueryData(storiesQuery(u)),
-      context.queryClient.ensureQueryData(profileExtrasQuery(u)),
-    ]);
     return { name: p.display_name || p.username, bio: p.bio };
   },
   head: ({ loaderData, params }) => {
@@ -78,11 +73,11 @@ function ProfilePage() {
   const { user } = useUser();
   useEffect(() => { setTab("posts"); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
-  const { data: posts } = useSuspenseQuery(feedQuery({ username: u }));
-  const { data: stories } = useSuspenseQuery(storiesQuery(u));
-  const { data: extras } = useSuspenseQuery(profileExtrasQuery(u));
+  const { data: posts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
+  const { data: stories = [] } = useQuery(storiesQuery(u));
+  const { data: extras } = useQuery(profileExtrasQuery(u));
   const backgroundUrl = extras?.background_url;
-  const style = useProfileStyle(p.id).data;
+  const style = useProfileStyle(p?.id ?? "").data;
   const [wideBackgroundUrl, setWideBackgroundUrl] = useState<string | null>(null);
   const measureBackground = useCallback((image: HTMLImageElement | null) => {
     if (!image?.naturalHeight || !backgroundUrl) return;
@@ -109,10 +104,13 @@ function ProfilePage() {
   // The profile owner's saved admin scheme is public on their profile.
   // Keep the background GIF visible beneath a translucent color wash for every visitor.
   const profileAppearance = extras?.appearance;
-  const bg = profileAppearance?.background ?? p.theme_bg;
-  const fg = profileAppearance?.foreground ?? p.theme_fg;
-  const accent = profileAppearance?.accent ?? p.theme_accent;
-  const card = profileAppearance?.card ?? p.theme_card;
+  const ownProfile = user?.id === p.id;
+  const profileColor = (variable: string, fallback: string) =>
+    ownProfile ? `var(${variable}, ${fallback})` : fallback;
+  const bg = profileColor("--wc-bg", profileAppearance?.background ?? p.theme_bg);
+  const fg = profileColor("--wc-text", profileAppearance?.foreground ?? p.theme_fg);
+  const accent = profileColor("--wc-accent", profileAppearance?.accent ?? p.theme_accent);
+  const card = profileColor("--wc-surface", profileAppearance?.card ?? p.theme_card);
   const theme = {
     "--background": bg,
     "--foreground": fg,
@@ -211,7 +209,8 @@ function ProfilePage() {
                 <PostCard key={post.id} post={post} eager={i < 3} showProfileBackdrop={!!backgroundUrl} />
               ))}
             </div>
-            {posts.length === 0 && (
+            {postsPending && <p className="mt-4 text-sm text-muted-foreground">Loading posts…</p>}
+            {!postsPending && posts.length === 0 && (
               <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>
             )}
           </>
