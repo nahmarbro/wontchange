@@ -30,6 +30,34 @@ async function upload(userId: string, file: File, isAudio = false) {
   return path;
 }
 
+// Multi-photo posts are safety-checked one photo at a time. Full-size phone photos are too
+// big for the free image reviewer, so each still photo is shrunk to a sharp 1600px JPEG first.
+// GIFs are left alone so they keep their animation.
+const CAROUSEL_MAX_SIDE = 1600;
+async function shrinkCarouselPhoto(file: File): Promise<File> {
+  if (file.type === "image/gif") return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, CAROUSEL_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function Composer({ userId, onDone }: { userId: string; onDone?: () => void }) {
   const qc = useQueryClient();
   const create = useServerFn(createPost);
@@ -85,14 +113,15 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const submit = useMutation({
     mutationFn: async () => {
       if (musicLink.trim() && !music && !track && !parseMusicLink(musicLink)) throw new Error("That isn't a SoundCloud or Spotify song link.");
-      if (mediaFiles.length > 1 && mediaFiles.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
+      const files = mediaFiles.length > 1 ? await Promise.all(mediaFiles.map(shrinkCarouselPhoto)) : mediaFiles;
+      if (files.length > 1 && files.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
         throw new Error("Each carousel photo must be 8 MB or smaller.");
       }
-      const first = mediaFiles[0] ?? null;
+      const first = files[0] ?? null;
       const mediaPath = first ? await upload(userId, first) : null;
       const musicPath = music ? await upload(userId, music, true) : null;
       const extraMediaPaths = [];
-      for (const photo of mediaFiles.slice(1)) extraMediaPaths.push(await upload(userId, photo));
+      for (const photo of files.slice(1)) extraMediaPaths.push(await upload(userId, photo));
       const res = await create({
         data: {
           kind,

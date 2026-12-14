@@ -319,6 +319,7 @@ export const createPost = createServerFn({ method: "POST" })
       }
     }
     if (carousel && v.needsReview) {
+      console.error("[WONTCHANGE] carousel review failed:", v.reason);
       return { ok: false as const, message: "Could not review all carousel photos. Try again later." };
     }
     // Friends-only stories are stored as "friends", never "published", so no public read path can return them.

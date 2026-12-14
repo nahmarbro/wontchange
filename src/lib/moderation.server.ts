@@ -188,7 +188,14 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
       if (piece) out += piece;
     }
     const ai = parse(out);
-    if (!ai) return { ...combine(local), allowed: false, reason: local.reason || "Could not be checked automatically", needsReview: local.allowed };
+    if (!ai) {
+      // The main reviewer answered but not clearly: give still photos a second chance with the free reviewer.
+      if (options.workersImageReview && media.length && media.every((m) => m.kind === "image")) {
+        const fallback = await workersImageReview(media as { kind: "image"; url: string }[]);
+        if (fallback.verdict) return { ...combine(local, fallback.verdict), needsReview: false };
+      }
+      return { ...combine(local), allowed: false, reason: local.reason || "Could not be checked automatically", needsReview: local.allowed };
+    }
     const v = combine(local, ai);
     return { ...v, needsReview: false };
   } catch (e) {
