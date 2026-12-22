@@ -11,6 +11,7 @@ import {
 import { clearChatBackground, getChatBackground, setChatBackground } from "@/lib/chat-backgrounds.functions";
 import { createPoll } from "@/lib/group-polls.functions";
 import { createEvent } from "@/lib/group-events.functions";
+import { QuotesPanel } from "@/components/QuoteWall";
 import { GROUP_PICTURE_BUCKET } from "@/lib/group-pictures";
 import {
   clearGroupPicture,
@@ -43,7 +44,7 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
 export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<"background" | "group" | "polls" | "events">("background");
+  const [panel, setPanel] = useState<"background" | "group" | "polls" | "events" | "quotes">("background");
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
@@ -69,14 +70,14 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
   });
   const busy = choose.isPending || reset.isPending;
   const pill = "rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2";
-  const segment = (id: "background" | "group" | "polls" | "events", label: string) => (
+  const segment = (id: "background" | "group" | "polls" | "events" | "quotes", label: string) => (
     <button
       key={id}
       type="button"
       aria-pressed={panel === id}
       aria-controls={`conversation-${id}`}
       onClick={() => setPanel(id)}
-      className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${panel === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
+      className={`flex-1 rounded-full px-2 py-1.5 sm:px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${panel === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
     >
       {label}
     </button>
@@ -96,11 +97,12 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
       {kind === "group" && <NextEventBanner chatId={chatId} />}
       {open && (
         <div id="conversation-settings" className="mt-2 grid gap-3 rounded-xl border border-border bg-card/90 p-3">
-          <div className="flex gap-1 rounded-full bg-muted p-1" role="group" aria-label="Settings sections">
+          <div className="flex overflow-x-auto rounded-full bg-muted p-1" role="group" aria-label="Settings sections">
             {segment("background", "Background")}
             {kind === "group" && segment("group", "Group")}
             {kind === "group" && segment("polls", "Polls")}
             {kind === "group" && segment("events", "Events")}
+            {kind === "group" && segment("quotes", "Quotes")}
           </div>
       {panel === "background" && (
         <div id="conversation-background" className="grid gap-2 text-xs">
@@ -135,6 +137,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
       )}
           {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}
           {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
+          {panel === "quotes" && kind === "group" && <QuotesPanel chatId={chatId} userId={userId} canManage={canChange} />}
           {panel === "events" && kind === "group" && <EventsPanel chatId={chatId} userId={userId} pill={pill} />}
         </div>
       )}

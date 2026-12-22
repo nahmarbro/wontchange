@@ -1,4 +1,5 @@
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
+import { QuoteButton } from "@/components/QuoteWall";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
@@ -1718,6 +1719,7 @@ export function MessagesPanel(
                     {canPin && !pinned.some((x) => x.id === m.id) && (
                       <button type="button" className="wc65-act" aria-label="Pin message" disabled={a.busy} onClick={() => void pin(m, true)}>📌</button>
                     )}
+                    {room?.kind === "group" && !!m.body?.trim() && <QuoteButton chatId={active} messageId={m.id} />}
                   </div>
                   {reacting === m.id && (
                     <div className="wc65-picker" role="group" aria-label="Choose a reaction">

@@ -21,6 +21,9 @@ import { getProfileVerificationLogo, reportContent } from "@/lib/posts.functions
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { readableColors, usePictureColor } from "@/lib/readable-colors";
+import { EraBanner, ErasRow } from "@/components/Eras";
+import { ProfileCard } from "@/components/ProfileCard";
+import type { Era } from "@/lib/eras.functions";
 import { FitCrownRow } from "@/components/FitCrown";
 import { LinkedSongPill, SongPill } from "@/components/SongPill";
 import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
@@ -77,12 +80,14 @@ function ProfilePage() {
   const u = username.toLowerCase();
   const [tab, setTab] = useState<"posts" | "pins">("posts");
   const { user } = useUser();
-  useEffect(() => { setTab("posts"); }, [u]);
+  // An old look being shown in place of the current one.
+  const [era, setEra] = useState<Era | null>(null);
+  useEffect(() => { setTab("posts"); setEra(null); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
   const { data: posts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
   const { data: stories = [] } = useQuery(storiesQuery(u));
   const { data: extras } = useQuery(profileExtrasQuery(u));
-  const backgroundUrl = extras?.background_url;
+  const backgroundUrl = era ? era.background_url : extras?.background_url;
   const style = useProfileStyle(p?.id ?? "").data;
   const pictureColor = usePictureColor(backgroundUrl);
   const [wideBackgroundUrl, setWideBackgroundUrl] = useState<string | null>(null);
@@ -113,11 +118,11 @@ function ProfilePage() {
   const profileAppearance = extras?.appearance;
   const ownProfile = user?.id === p.id;
   const profileColor = (variable: string, fallback: string) =>
-    ownProfile ? `var(${variable}, ${fallback})` : fallback;
+    ownProfile && !era ? `var(${variable}, ${fallback})` : fallback;
   const picked = {
-    bg: profileAppearance?.background ?? p.theme_bg,
-    fg: profileAppearance?.foreground ?? p.theme_fg,
-    card: profileAppearance?.card ?? p.theme_card,
+    bg: era?.bg ?? profileAppearance?.background ?? p.theme_bg,
+    fg: era?.fg ?? profileAppearance?.foreground ?? p.theme_fg,
+    card: era?.card ?? profileAppearance?.card ?? p.theme_card,
   };
   // Colours that can't be read are swapped for ones that can, so they no longer follow the picked scheme.
   const readable = readableColors(picked, pictureColor);
@@ -125,8 +130,11 @@ function ProfilePage() {
     readable[key] === picked[key] ? profileColor(variable, picked[key]) : readable[key];
   const bg = readableColor("bg", "--wc-bg");
   const fg = readableColor("fg", "--wc-text");
-  const accent = profileColor("--wc-accent", profileAppearance?.accent ?? p.theme_accent);
+  const accent = profileColor("--wc-accent", era?.accent ?? profileAppearance?.accent ?? p.theme_accent);
   const card = readableColor("card", "--wc-surface");
+  const styleAccent = era ? era.style_accent : style?.accent;
+  const avatarUrl = era ? era.avatar_url : p.avatar_url;
+  const song = era ? { url: era.music_url, title: era.music_title, link: era.music_link } : { url: extras?.music_url, title: extras?.music_title ?? "", link: extras?.music_link };
   const theme = {
     "--background": bg,
     "--foreground": fg,
@@ -138,7 +146,7 @@ function ProfilePage() {
     "--muted-foreground": `color-mix(in oklab, ${fg} 65%, transparent)`,
     "--border": `color-mix(in oklab, ${fg} 18%, transparent)`,
         backgroundColor: bg,
-    ...(style?.accent ? { "--primary": style.accent, "--primary-foreground": readableOn(style.accent) } : {}),
+    ...(styleAccent ? { "--primary": styleAccent, "--primary-foreground": readableOn(styleAccent) } : {}),
   } as CSSProperties;
   if (p.suspended || extras?.suspended)
     return (
@@ -148,18 +156,18 @@ function ProfilePage() {
     );
   return (
         <div style={theme} className="relative isolate min-h-screen bg-background text-foreground">
-      {extras?.background_url && (
+      {backgroundUrl && (
         <div aria-hidden="true" className="pointer-events-none sticky top-0 -z-10 -mb-[100dvh] h-dvh overflow-hidden sm:fixed sm:inset-0 sm:mb-0 sm:h-auto">
           {/* Fill the space around the fitted GIF with a soft copy of the same animation. */}
           <img
-            src={extras.background_url}
+            src={backgroundUrl}
             alt=""
             className="absolute inset-0 h-full w-full scale-110 object-cover object-center opacity-30 blur-2xl sm:opacity-100"
           />
           <img
             ref={measureBackground}
             onLoad={(event) => measureBackground(event.currentTarget)}
-            src={extras.background_url}
+            src={backgroundUrl}
             alt=""
             className={`absolute inset-0 h-full w-full sm:object-scale-down sm:object-center ${
               wideBackgroundUrl === backgroundUrl ? "object-cover object-center" : "object-contain object-top"
@@ -168,9 +176,10 @@ function ProfilePage() {
           <div className="absolute inset-0 bg-background opacity-25 sm:opacity-[0.48]" />
         </div>
       )}
+      {era && <EraBanner key={era.id} era={era} userId={p.id} own={ownProfile} onClose={() => setEra(null)} />}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <ProfileAvatar src={p.avatar_url} name={name} className="size-28 text-3xl" blendWithBackdrop={!!backgroundUrl} />
+          <ProfileAvatar src={avatarUrl} name={name} className="size-28 text-3xl" blendWithBackdrop={!!backgroundUrl} />
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <span className="truncate">{name}</span>
@@ -182,10 +191,11 @@ function ProfilePage() {
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /></div>
             {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
-            {extras?.music_url && <SongPill url={extras.music_url} title={extras.music_title} art={p.avatar_url} />}
-            {extras?.music_link && <LinkedSongPill link={extras.music_link} art={p.avatar_url} />}
-            <ProfileStatus userId={p.id} />
-            {user?.id === p.id && <ProfileStyleEditor userId={p.id} />}
+            {song.url && <SongPill url={song.url} title={song.title} art={avatarUrl} />}
+            {song.link && <LinkedSongPill link={song.link} art={avatarUrl} />}
+            {!era && <ProfileStatus userId={p.id} />}
+            {ownProfile && !era && <ProfileStyleEditor userId={p.id} />}
+            {ownProfile && !era && <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />}
             <FitCrownRow userId={p.id} />
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
             <div className="mt-4 flex flex-wrap gap-4">
@@ -201,6 +211,7 @@ function ProfilePage() {
         </div>
         {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
         <WontChangePin key={p.id} userId={p.id} own={user?.id === p.id} />
+        <ErasRow key={`eras-${p.id}`} userId={p.id} own={ownProfile} viewing={era?.id ?? null} onView={(next) => { setEra(next); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
         <StoriesBar stories={stories} currentUserId={user?.id} />
         <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
         <Surface>
@@ -217,7 +228,7 @@ function ProfilePage() {
           <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />
         ) : (
           <>
-            <div className={`mt-6 grid gap-4 ${style?.layout === "list" ? "mx-auto max-w-xl" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+            <div className={`mt-6 grid gap-4 ${(era?.layout ?? style?.layout) === "list" ? "mx-auto max-w-xl" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
               {posts.map((post, i) => (
                 <PostCard key={post.id} post={post} eager={i < 3} showProfileBackdrop={!!backgroundUrl} />
               ))}

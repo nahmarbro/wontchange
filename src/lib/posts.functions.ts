@@ -540,7 +540,12 @@ export const modAction = createServerFn({ method: "POST" })
       case "verify": await db.from("profiles").update({ verified: true }).eq("id", id); break;
       case "unverify": await db.from("profiles").update({ verified: false }).eq("id", id); break;
       case "approve_song": await db.from("profiles").update({ music_status: "approved" }).eq("id", id); break;
-      case "reject_song": await db.from("profiles").update({ music_status: "removed" }).eq("id", id); break;
+      case "reject_song": {
+        const { data: song } = await db.from("profiles").update({ music_status: "removed" }).eq("id", id).select("music_path").maybeSingle();
+        // Take it out of their saved eras too, so it can't come back that way.
+        if (song?.music_path) await (db as unknown as import("@supabase/supabase-js").SupabaseClient).rpc("wc68_drop_song", { p_user: id, p_path: song.music_path });
+        break;
+      }
     }
     return { ok: true };
   });

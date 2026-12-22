@@ -118,3 +118,10 @@ Branch `feature/minds-and-song-pill`, merged to main with the owner's approval. 
 Tested: SQL on a scratch Postgres 16 with stand-in tables, and the components in a browser with made-up data. Not tested: real accounts, real phones, production data.
 
 Incident (2026-12-22, about 1:33 to 1:37 PM ET): the feed, stories and Explore failed with "Couldn't load posts". `wc67_then_now` had a primary key of (user_id, post_id) with links to both profiles and posts, so PostgREST saw a second posts<->profiles relationship and answered `profiles!inner(...)` reads with HTTP 300. Fixed in production by migration `wc67_then_now_own_id` (own id as primary key, unique pair). No data was lost. Rule for new tables that link to both posts and profiles: never use only those two columns as the primary key. After any schema change, open the live feed.
+
+## Claude update: profile cards, eras, quote wall (2026-12-22)
+Branch `feature/cards-eras-quotes`, not merged. `src/lib/eras-and-quotes.sql` (additive: 2 tables, 7 functions) is NOT applied to production yet; apply it before merging, then open the live feed at once. Until then eras and quote buttons stay hidden, and the Quotes tab says it couldn't load.
+- Profile card (`ProfileCard.tsx`, `src/lib/qr.ts`): a 1080x1350 picture drawn on the device, with a QR code to the profile. Own profile only; nothing is uploaded and no outside service is used.
+- Eras (`Eras.tsx`, `eras.functions.ts`): up to 12 saved looks (picture, background, colours, song, song link, mood, layout, and the staff colour scheme). Visitors can look at public ones. Wearing one never touches username, name, bio or posts. Only approved songs are saved, and `reject_song` also clears that song from eras.
+- Quote wall (`QuoteWall.tsx`): group chats only, 200 per group, text messages only. It points at the real message, so deleting the message removes the quote. The person quoted, whoever saved it, and the creator/moderators can take it down.
+Already live from `fix/logo-and-readable-text`: the logo fits on phones, and `readable-colors.ts` swaps profile text that can't be read.
