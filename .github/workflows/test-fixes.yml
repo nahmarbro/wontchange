@@ -17,6 +17,7 @@ on:
       - fix-profile-colors-and-badge
       - fix-profile-logo-delivery
       - notes-save-hotfix
+      - feature/minds-and-song-pill
   workflow_dispatch:
 
 permissions:

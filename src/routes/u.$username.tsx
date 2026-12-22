@@ -21,10 +21,11 @@ import { getProfileVerificationLogo, reportContent } from "@/lib/posts.functions
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrownRow } from "@/components/FitCrown";
-import { MusicLinkChip } from "@/components/MusicLinkPicker";
+import { LinkedSongPill, SongPill } from "@/components/SongPill";
+import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
 import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components/ProfileStyle";
 import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
-import { MusicBar, PostCard } from "@/components/PostCard";
+import { PostCard } from "@/components/PostCard";
 import { StoriesBar } from "@/components/StoriesBar";
 import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
@@ -168,10 +169,11 @@ function ProfilePage() {
             {p.verified && (
               <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /></div>
             {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
+            {extras?.music_url && <SongPill url={extras.music_url} title={extras.music_title} art={p.avatar_url} />}
+            {extras?.music_link && <LinkedSongPill link={extras.music_link} art={p.avatar_url} />}
             <ProfileStatus userId={p.id} />
-            {extras?.music_link && <MusicLinkChip link={extras.music_link} />}
             {user?.id === p.id && <ProfileStyleEditor userId={p.id} />}
             <FitCrownRow userId={p.id} />
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
@@ -187,11 +189,7 @@ function ProfilePage() {
           </div>
         </div>
         {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
-        {extras?.music_url && (
-          <div className="max-w-md">
-            <MusicBar url={extras.music_url} title={extras.music_title} />
-          </div>
-        )}
+        <WontChangePin key={p.id} userId={p.id} own={user?.id === p.id} />
         <StoriesBar stories={stories} currentUserId={user?.id} />
         <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
         <Surface>

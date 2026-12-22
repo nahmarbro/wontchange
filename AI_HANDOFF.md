@@ -106,3 +106,13 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 ## Fit battles
 - SQL: `src/lib/fit-battles.sql` (applied as wc66_fit_battles; scratch-tested: one vote per person, only today's battle, owners of the two fits can't vote, bad choices refused, tables not readable directly). One battle per UTC day (day is the primary key).
 - `getFitBattle` creates today's battle on first look (two recent public photo posts by different, active authors; `pickPair` in `fit-battle.ts`), hides vote counts until you have voted (or you are one of the two), and also returns yesterday's result. `voteFitBattle` calls the `wc66_battle_vote` RPC as the viewer. UI: `FitBattle` on the /fit page for signed-in people.
+
+## Claude update: song pill, won't change pins, Change my mind, Then vs. now (2026-12-22)
+Branch `feature/minds-and-song-pill`, not merged. SQL is NOT applied to production yet: apply `src/lib/minds.sql` (additive: 3 tables, 10 functions) before merging. Until it is applied, the profile sections stay hidden and /minds shows "Couldn't load takes".
+- Song pill (`SongPill.tsx`) replaces the profile's big audio bar and the auto-opening SoundCloud/Spotify player. A linked song now opens on tap instead of autoplaying on profiles. Feed posts and stories are unchanged.
+- Pins (`ProfileMinds.tsx`): one live pin per person, text only; changing it keeps the old one with how long it lasted. This is separate from "Pinned posts".
+- Change my mind (`Minds.tsx`, `/minds`): 3 open takes each, 2 replies per person per take; the author credits a reply or stands by it. The profile badge counts different people, not takes. Blocked and paused accounts are filtered in SQL; staff can remove anything.
+- Then vs. now: one public captioned post older than 30 days, at most one question a day; reads the live caption, so removed posts disappear.
+- All text goes through `moderate()` (fails closed). The SQL functions are service-role only, so browsers can't skip it.
+- `src/routeTree.gen.ts` was not hand-edited; the build regenerates it with /minds.
+Tested: SQL on a scratch Postgres 16 with stand-in tables, and the components in a browser with made-up data. Not tested: real accounts, real phones, production data.

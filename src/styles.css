@@ -169,3 +169,14 @@
 @media (prefers-reduced-motion: no-preference) {
   .wc-announcement-pulse { animation: wc-announcement-outline 1.5s ease-in-out 2; }
 }
+
+/* Profile song pill: the disc turns and the bars move only while the song plays. */
+@keyframes wc-disc { to { transform: rotate(360deg); } }
+@keyframes wc-bar { 0%, 100% { height: 3px; } 50% { height: 12px; } }
+.wc-disc { animation: wc-disc 6s linear infinite; }
+.wc-bars > i { width: 2px; height: 3px; border-radius: 1px; background: var(--primary); animation: wc-bar 0.9s ease-in-out infinite; }
+.wc-bars > i:nth-child(2) { animation-delay: -0.35s; }
+.wc-bars > i:nth-child(3) { animation-delay: -0.6s; }
+.wc-disc[data-paused="true"] { animation-play-state: paused; }
+.wc-bars[data-paused="true"] > i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .wc-disc, .wc-bars > i { animation: none; } }
