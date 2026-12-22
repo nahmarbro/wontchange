@@ -108,7 +108,7 @@ New LibrarySongPicker (src/components/LibrarySongPicker.tsx) lets people pick a 
 - `getFitBattle` creates today's battle on first look (two recent public photo posts by different, active authors; `pickPair` in `fit-battle.ts`), hides vote counts until you have voted (or you are one of the two), and also returns yesterday's result. `voteFitBattle` calls the `wc66_battle_vote` RPC as the viewer. UI: `FitBattle` on the /fit page for signed-in people.
 
 ## Claude update: song pill, won't change pins, Change my mind, Then vs. now (2026-12-22)
-Branch `feature/minds-and-song-pill`, not merged. SQL is NOT applied to production yet: apply `src/lib/minds.sql` (additive: 3 tables, 10 functions) before merging. Until it is applied, the profile sections stay hidden and /minds shows "Couldn't load takes".
+Branch `feature/minds-and-song-pill`, merged to main with the owner's approval. `src/lib/minds.sql` (additive: 3 tables, 10 functions) was applied to production on 2026-12-22 as migration `wc67_minds`, before the merge.
 - Song pill (`SongPill.tsx`) replaces the profile's big audio bar and the auto-opening SoundCloud/Spotify player. A linked song now opens on tap instead of autoplaying on profiles. Feed posts and stories are unchanged.
 - Pins (`ProfileMinds.tsx`): one live pin per person, text only; changing it keeps the old one with how long it lasted. This is separate from "Pinned posts".
 - Change my mind (`Minds.tsx`, `/minds`): 3 open takes each, 2 replies per person per take; the author credits a reply or stands by it. The profile badge counts different people, not takes. Blocked and paused accounts are filtered in SQL; staff can remove anything.
