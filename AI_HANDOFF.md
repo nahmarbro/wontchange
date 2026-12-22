@@ -127,7 +127,7 @@ Branch `feature/cards-eras-quotes`, merged to main with the owner's approval. `s
 Already live from `fix/logo-and-readable-text`: the logo fits on phones, and `readable-colors.ts` swaps profile text that can't be read.
 
 ## Claude update: daily question, custom reactions, duos, and a block fix (2026-12-22)
-Branch `feature/prompt-stickers-duos`, not merged. NOT applied to production yet, in this order: `src/lib/block-check-fix.sql` first (functions only), then `src/lib/prompt-stickers-duos.sql` (additive: 4 tables, 12 functions). Open the live feed right after.
+Branch `feature/prompt-stickers-duos`, merged to main with the owner's approval. Applied to production on 2026-12-22: `src/lib/block-check-fix.sql` as migration `wc67_block_check_fix`, then `src/lib/prompt-stickers-duos.sql` (additive: 4 tables, 12 functions) as `wc69_prompt_stickers_duos`. The live feed was checked right after.
 - Block bug (already live in Change my mind and Eras): `wc3_are_blocked()` only answers when `auth.uid()` is one of the two people, so it always says "not blocked" to the service role. Functions the server calls must use `wc67_blocked()`. Nobody was affected: there were no takes or eras when this was found.
 - Daily question (`DailyQuestion.tsx`, `daily-question.ts`): 30 questions by UTC date, on the feed for signed-in people. The database returns other people's answers only after you answer. One a day, no editing.
 - Custom reactions (`Stickers.tsx`, `stickers.functions.ts`): up to 12 pictures per group, reusing the private `group-pictures` bucket and its frame-by-frame safety check. Any member can add; the maker, creator and moderators can remove.
