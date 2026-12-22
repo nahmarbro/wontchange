@@ -116,3 +116,5 @@ Branch `feature/minds-and-song-pill`, merged to main with the owner's approval. 
 - All text goes through `moderate()` (fails closed). The SQL functions are service-role only, so browsers can't skip it.
 - `src/routeTree.gen.ts` was not hand-edited; the build regenerates it with /minds.
 Tested: SQL on a scratch Postgres 16 with stand-in tables, and the components in a browser with made-up data. Not tested: real accounts, real phones, production data.
+
+Incident (2026-12-22, about 1:33 to 1:37 PM ET): the feed, stories and Explore failed with "Couldn't load posts". `wc67_then_now` had a primary key of (user_id, post_id) with links to both profiles and posts, so PostgREST saw a second posts<->profiles relationship and answered `profiles!inner(...)` reads with HTTP 300. Fixed in production by migration `wc67_then_now_own_id` (own id as primary key, unique pair). No data was lost. Rule for new tables that link to both posts and profiles: never use only those two columns as the primary key. After any schema change, open the live feed.

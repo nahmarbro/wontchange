@@ -32,13 +32,16 @@ alter table public.wc67_takes drop constraint if exists wc67_takes_winning_argum
 alter table public.wc67_takes add constraint wc67_takes_winning_argument_fkey
   foreign key (winning_argument) references public.wc67_arguments(id) on delete set null;
 
+-- Keep the separate id as the primary key. A key made of only the post and profile links makes the API see this as a
+-- posts<->profiles join table, and then every read of posts with their author fails (HTTP 300).
 create table if not exists public.wc67_then_now (
+  id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   post_id uuid not null references public.posts(id) on delete cascade,
   answer text not null check (answer in ('same', 'changed')),
   now_text text check (now_text is null or char_length(btrim(now_text)) between 1 and 160),
   created_at timestamptz not null default now(),
-  primary key (user_id, post_id),
+  constraint wc67_then_now_user_post unique (user_id, post_id),
   check ((answer = 'changed') = (now_text is not null))
 );
 create index if not exists wc67_then_now_post on public.wc67_then_now (post_id);
