@@ -57,7 +57,7 @@ export function SiteHeader() {
   return (
     <header className="relative z-40 shrink-0 border-b border-border bg-background pointer-events-auto">
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 sm:px-12">
-        <Link to="/" className="min-w-0 whitespace-nowrap font-display text-xs font-extrabold tracking-normal sm:text-2xl">
+        <Link to="/" className="min-w-0 whitespace-nowrap font-display text-[clamp(9px,3vw,12px)] font-extrabold tracking-normal sm:text-2xl">
           WONTCHANGE
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -108,10 +108,11 @@ export function SiteHeader() {
             <Link
               to="/u/$username"
               params={{ username: profile.data.username }}
-              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[9px] leading-none whitespace-nowrap transition-colors hover:bg-muted"
+              title="Public profile"
+              className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-border bg-card text-[9px] sm:px-1.5 leading-none whitespace-nowrap transition-colors hover:bg-muted"
             >
-              <UserRound size={13} aria-hidden="true" />
-              Public profile
+              <UserRound size={15} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Public profile</span>
             </Link>
           )}
 

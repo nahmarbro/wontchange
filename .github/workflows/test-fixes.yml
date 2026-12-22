@@ -18,6 +18,8 @@ on:
       - fix-profile-logo-delivery
       - notes-save-hotfix
       - feature/minds-and-song-pill
+      - fix/logo-and-readable-text
+      - feature/cards-eras-quotes
   workflow_dispatch:
 
 permissions:

@@ -20,6 +20,7 @@ import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
 import { getProfileVerificationLogo, reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
+import { readableColors, usePictureColor } from "@/lib/readable-colors";
 import { FitCrownRow } from "@/components/FitCrown";
 import { LinkedSongPill, SongPill } from "@/components/SongPill";
 import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
@@ -83,6 +84,7 @@ function ProfilePage() {
   const { data: extras } = useQuery(profileExtrasQuery(u));
   const backgroundUrl = extras?.background_url;
   const style = useProfileStyle(p?.id ?? "").data;
+  const pictureColor = usePictureColor(backgroundUrl);
   const [wideBackgroundUrl, setWideBackgroundUrl] = useState<string | null>(null);
   const measureBackground = useCallback((image: HTMLImageElement | null) => {
     if (!image?.naturalHeight || !backgroundUrl) return;
@@ -112,10 +114,19 @@ function ProfilePage() {
   const ownProfile = user?.id === p.id;
   const profileColor = (variable: string, fallback: string) =>
     ownProfile ? `var(${variable}, ${fallback})` : fallback;
-  const bg = profileColor("--wc-bg", profileAppearance?.background ?? p.theme_bg);
-  const fg = profileColor("--wc-text", profileAppearance?.foreground ?? p.theme_fg);
+  const picked = {
+    bg: profileAppearance?.background ?? p.theme_bg,
+    fg: profileAppearance?.foreground ?? p.theme_fg,
+    card: profileAppearance?.card ?? p.theme_card,
+  };
+  // Colours that can't be read are swapped for ones that can, so they no longer follow the picked scheme.
+  const readable = readableColors(picked, pictureColor);
+  const readableColor = (key: "bg" | "fg" | "card", variable: string) =>
+    readable[key] === picked[key] ? profileColor(variable, picked[key]) : readable[key];
+  const bg = readableColor("bg", "--wc-bg");
+  const fg = readableColor("fg", "--wc-text");
   const accent = profileColor("--wc-accent", profileAppearance?.accent ?? p.theme_accent);
-  const card = profileColor("--wc-surface", profileAppearance?.card ?? p.theme_card);
+  const card = readableColor("card", "--wc-surface");
   const theme = {
     "--background": bg,
     "--foreground": fg,
