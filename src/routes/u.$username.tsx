@@ -22,6 +22,7 @@ import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { readableColors, usePictureColor } from "@/lib/readable-colors";
 import { EraBanner, ErasRow } from "@/components/Eras";
+import { DuoBadge, DuoRequests, StartDuo } from "@/components/Duos";
 import { ProfileCard } from "@/components/ProfileCard";
 import type { Era } from "@/lib/eras.functions";
 import { FitCrownRow } from "@/components/FitCrown";
@@ -189,13 +190,15 @@ function ProfilePage() {
             {p.verified && (
               <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} /></div>
             {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
             {song.url && <SongPill url={song.url} title={song.title} art={avatarUrl} />}
             {song.link && <LinkedSongPill link={song.link} art={avatarUrl} />}
             {!era && <ProfileStatus userId={p.id} />}
             {ownProfile && !era && <ProfileStyleEditor userId={p.id} />}
             {ownProfile && !era && <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />}
+            {ownProfile && !era && <StartDuo userId={p.id} />}
+            {ownProfile && !era && <DuoRequests userId={p.id} />}
             <FitCrownRow userId={p.id} />
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
             <div className="mt-4 flex flex-wrap gap-4">

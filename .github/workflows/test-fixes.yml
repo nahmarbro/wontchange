@@ -20,6 +20,7 @@ on:
       - feature/minds-and-song-pill
       - fix/logo-and-readable-text
       - feature/cards-eras-quotes
+      - feature/prompt-stickers-duos
   workflow_dispatch:
 
 permissions:

@@ -11,6 +11,7 @@ import {
 import { clearChatBackground, getChatBackground, setChatBackground } from "@/lib/chat-backgrounds.functions";
 import { createPoll } from "@/lib/group-polls.functions";
 import { createEvent } from "@/lib/group-events.functions";
+import { StickersPanel } from "@/components/Stickers";
 import { QuotesPanel } from "@/components/QuoteWall";
 import { GROUP_PICTURE_BUCKET } from "@/lib/group-pictures";
 import {
@@ -135,7 +136,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
           {background.error && <p role="alert">Could not load the background.</p>}
         </div>
       )}
-          {panel === "group" && kind === "group" && <GroupPanel chatId={chatId} userId={userId} pill={pill} />}
+          {panel === "group" && kind === "group" && <div className="grid gap-3 text-xs"><GroupPanel chatId={chatId} userId={userId} pill={pill} /><StickersPanel chatId={chatId} userId={userId} pill={pill} /></div>}
           {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
           {panel === "quotes" && kind === "group" && <QuotesPanel chatId={chatId} userId={userId} canManage={canChange} />}
           {panel === "events" && kind === "group" && <EventsPanel chatId={chatId} userId={userId} pill={pill} />}

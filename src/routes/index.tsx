@@ -8,6 +8,7 @@ import { profileByIdQuery } from "@/lib/profiles";
 import { PostCard } from "@/components/PostCard";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
+import { DailyQuestion } from "@/components/DailyQuestion";
 import { InstallPrompt } from "@/components/InstallPrompt";
 
 export const Route = createFileRoute("/")({
@@ -74,6 +75,7 @@ function Feed() {
       {composing && user && <div className="mt-6"><Composer userId={user.id} onDone={() => setComposing(false)} /></div>}
 
       <StoriesBar stories={stories} currentUserId={user?.id} />
+      {user && <DailyQuestion userId={user.id} />}
 
       {trending.length > 0 && (
         <section className="mt-10">

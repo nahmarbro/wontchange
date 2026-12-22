@@ -52,6 +52,15 @@ alter table public.wc67_then_now enable row level security;
 revoke all on public.wc67_takes, public.wc67_arguments, public.wc67_then_now from public, anon, authenticated;
 grant all on public.wc67_takes, public.wc67_arguments, public.wc67_then_now to service_role;
 
+-- True if either person blocked the other. The app's own wc3_are_blocked() only answers for the signed-in person making the
+-- request, so it always says "no" to the service role; everything the server calls has to use this one.
+create or replace function public.wc67_blocked(p_a uuid, p_b uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.wc3_blocks where (blocker_id = p_a and blocked_id = p_b) or (blocker_id = p_b and blocked_id = p_a));
+$$;
+revoke all on function public.wc67_blocked(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.wc67_blocked(uuid, uuid) to service_role;
+
 create or replace function public.wc67_assert_user(p_user uuid) returns void
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
@@ -104,7 +113,7 @@ begin
   perform public.wc67_assert_user(p_user);
   if char_length(b) not between 1 and 280 then raise exception 'Write up to 280 characters'; end if;
   select * into t from public.wc67_takes where id = p_take and kind = 'open' for update;
-  if not found or public.wc3_are_blocked(p_user, t.user_id)
+  if not found or public.wc67_blocked(p_user, t.user_id)
      or not exists (select 1 from public.profiles where id = t.user_id and not suspended) then
     raise exception 'Take unavailable';
   end if;
@@ -203,10 +212,10 @@ language sql stable security definer set search_path = public, pg_temp as $$
     'arguments', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'body', a.body, 'created_at', a.created_at,
         'author', jsonb_build_object('id', w.id, 'username', w.username, 'display_name', w.display_name, 'avatar_url', w.avatar_url)) order by a.created_at)
       from public.wc67_arguments a join public.profiles w on w.id = a.user_id and not w.suspended
-      where a.take_id = t.id and (w.id = p_viewer or not public.wc3_are_blocked(p_viewer, w.id))), '[]'::jsonb)
+      where a.take_id = t.id and (w.id = p_viewer or not public.wc67_blocked(p_viewer, w.id))), '[]'::jsonb)
   ) order by t.created_at desc), '[]'::jsonb)
   from (select k.* from public.wc67_takes k join public.profiles q on q.id = k.user_id and not q.suspended
-        where k.kind = 'open' and (k.user_id = p_viewer or not public.wc3_are_blocked(p_viewer, k.user_id))
+        where k.kind = 'open' and (k.user_id = p_viewer or not public.wc67_blocked(p_viewer, k.user_id))
         order by k.created_at desc limit 30) t
   join public.profiles o on o.id = t.user_id;
 $$;

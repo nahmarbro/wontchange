@@ -1,4 +1,5 @@
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
+import { StickerChips, StickerChoices } from "@/components/Stickers";
 import { QuoteButton } from "@/components/QuoteWall";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
@@ -108,7 +109,7 @@ const CSS = `
 .wc6.wc6-chat .wc6-composer{border-radius:26px;background:var(--wc6-card);margin:8px;flex-shrink:0;border:1px solid var(--wc6-line)}
 .wc6.wc6-chat .wc6-composer input[aria-label=Message]{flex:1;width:0;background:transparent}
 .wc6.wc6-chat .wc6-bubble-body{max-width:100%;overflow-wrap:anywhere}
-.wc6 .wc65-quote{font-size:12px;opacity:.8;border-left:3px solid currentColor;padding:2px 8px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.wc6 .wc65-reactions{display:flex;flex-wrap:wrap;gap:4px}.wc6 .wc65-chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-chip[aria-pressed="true"]{border-color:var(--wc6-accent)}.wc6 .wc65-actions{display:flex;align-items:center;gap:8px}.wc6 .wc65-act{font-size:14px;opacity:.55;padding:0 4px}.wc6 .wc65-act:hover,.wc6 .wc65-act:focus-visible{opacity:1}.wc6 .wc65-picker{display:flex;gap:6px;padding:4px 8px;border:1px solid var(--wc6-line);border-radius:999px;background:var(--wc6-card)}.wc6 .wc65-picker button{font-size:18px}.wc6 .wc65-pins{display:grid;gap:4px;padding:6px 12px;border-bottom:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-pin{display:flex;align-items:center;gap:8px;font-size:12px}.wc6 .wc65-pin-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wc6 .wc65-replying{padding:6px 12px;font-size:12px;border-top:1px solid var(--wc6-line)}
+.wc6 .wc65-quote{font-size:12px;opacity:.8;border-left:3px solid currentColor;padding:2px 8px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.wc6 .wc65-reactions{display:flex;flex-wrap:wrap;gap:4px}.wc6 .wc65-chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-chip[aria-pressed="true"]{border-color:var(--wc6-accent)}.wc6 .wc65-actions{display:flex;align-items:center;gap:8px}.wc6 .wc65-act{font-size:14px;opacity:.55;padding:0 4px}.wc6 .wc65-act:hover,.wc6 .wc65-act:focus-visible{opacity:1}.wc6 .wc65-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--wc6-line);border-radius:18px;background:var(--wc6-card)}.wc6 .wc65-picker button{font-size:18px}.wc6 .wc65-pins{display:grid;gap:4px;padding:6px 12px;border-bottom:1px solid var(--wc6-line);background:var(--wc6-card)}.wc6 .wc65-pin{display:flex;align-items:center;gap:8px;font-size:12px}.wc6 .wc65-pin-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wc6 .wc65-replying{padding:6px 12px;font-size:12px;border-top:1px solid var(--wc6-line)}
 @media(max-width:640px){.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 150px);max-height:none;min-height:0}}
 @media(prefers-reduced-motion:reduce){.wc6 *{scroll-behavior:auto!important}}
 /* Private per-conversation background: fills the thread, scrim keeps messages readable. */
@@ -1707,6 +1708,7 @@ export function MessagesPanel(
                       </div>
                     ) : null;
                   })()}
+                  {room?.kind === "group" && p.currentUserId && <StickerChips chatId={active} messageId={m.id} userId={p.currentUserId} />}
                   <div className="wc65-actions">
                     <time className="wc6-muted" dateTime={m.created_at}>
                       {new Date(m.created_at).toLocaleTimeString([], {
@@ -1726,6 +1728,7 @@ export function MessagesPanel(
                       {REACTION_EMOJI.map((e) => (
                         <button key={e} type="button" aria-label={`React ${e}`} disabled={a.busy} onClick={() => void react(m, e)}>{e}</button>
                       ))}
+                      {room?.kind === "group" && <StickerChoices chatId={active} messageId={m.id} onPicked={() => setReacting("")} />}
                     </div>
                   )}
                 </div>

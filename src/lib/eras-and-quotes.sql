@@ -111,7 +111,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(to_jsonb(e) - 'user_id' order by e.created_at desc), '[]'::jsonb)
   from public.wc68_eras e join public.profiles p on p.id = e.user_id and not p.suspended
   where e.user_id = p_owner and (e.is_public or e.user_id = p_viewer)
-    and (p_viewer is null or p_viewer = p_owner or not public.wc3_are_blocked(p_viewer, p_owner));
+    and (p_viewer is null or p_viewer = p_owner or not public.wc67_blocked(p_viewer, p_owner));
 $$;
 
 do $$ declare f text; begin

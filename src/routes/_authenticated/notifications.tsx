@@ -1,3 +1,4 @@
+import { DuoRequests } from "@/components/Duos";
 import { useQuery } from "@tanstack/react-query";
 import { appAnnouncementQuery } from "@/lib/posts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -38,6 +39,7 @@ function Notifications() {
           </time>
         </aside>
       )}
+      <div className="mb-4"><DuoRequests userId={userId} /></div>
       <NotificationsPanel
         client={supabase}
         currentUserId={userId}
