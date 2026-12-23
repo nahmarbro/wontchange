@@ -183,9 +183,10 @@ export function LiveStaff({ userId }: { userId: string }) {
     <section aria-label="Lives" className="mt-8 grid gap-4 border border-border bg-card p-4 text-sm">
       <h2 className="font-display text-lg font-bold">Lives</h2>
       <p className="text-muted-foreground">About {s.used_gb} of {s.month_gb} GB used this month. {s.checks_left} picture checks left today.</p>
+      {!s.lives_on && <p>Lives are closed to members. Staff can still host friends lives to try it out.</p>}
       {s.admin && <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={work.isPending} onClick={() => flip(s.public_on, !s.lives_on)} className={smallButton}>{s.lives_on ? "TURN OFF ALL LIVES" : "TURN LIVES ON"}</button>
-        <button type="button" disabled={work.isPending} onClick={() => flip(!s.public_on, s.lives_on)} className={smallButton}>{s.public_on ? "TURN OFF PUBLIC LIVES" : "TURN ON PUBLIC LIVES"}</button>
+        <button type="button" disabled={work.isPending} onClick={() => flip(s.public_on, !s.lives_on)} className={smallButton}>{s.lives_on ? "TURN OFF LIVES" : "OPEN LIVES TO EVERYONE"}</button>
+        <button type="button" disabled={work.isPending || !s.lives_on} onClick={() => flip(!s.public_on, s.lives_on)} className={smallButton}>{s.public_on ? "TURN OFF PUBLIC LIVES" : "TURN ON PUBLIC LIVES"}</button>
       </div>}
       <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim() && sure) work.mutate({ fn: "wc70_set_adult", args: { p_username: name, p_on: true } }); }}>
         <h3 className="font-bold">Approved as 18+</h3>

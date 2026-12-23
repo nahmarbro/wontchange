@@ -11,7 +11,7 @@ export type LiveActions = {
 const round = "grid size-11 shrink-0 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md disabled:opacity-40";
 const pill = "rounded-full px-3 py-2 text-xs font-bold disabled:opacity-40";
 
-function Tile({ name, avatar, stream, own, muted, quiet, voice, onBlocked }: { name: string; avatar: string | null; stream: MediaStream | null; own: boolean; muted: boolean; quiet: boolean; voice: boolean; onBlocked: (video: HTMLVideoElement) => void }) {
+function Tile({ name, avatar, stream, own, muted, quiet, voice, place, tag, onBlocked }: { name: string; avatar: string | null; stream: MediaStream | null; own: boolean; muted: boolean; quiet: boolean; voice: boolean; place: string; tag: string; onBlocked: (video: HTMLVideoElement) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const node = video.current;
@@ -22,7 +22,7 @@ function Tile({ name, avatar, stream, own, muted, quiet, voice, onBlocked }: { n
   }, [stream, own, onBlocked]);
   const silent = muted || quiet;
   return (
-    <div className="relative min-h-0 min-w-0 overflow-hidden bg-neutral-900">
+    <div className={`relative min-h-0 min-w-0 overflow-hidden bg-neutral-900 ${place}`}>
       <video ref={video} data-live-video playsInline autoPlay muted={own || muted} className={`absolute inset-0 size-full object-cover ${voice || !stream ? "opacity-0" : ""} ${own ? "-scale-x-100" : ""}`} />
       {(voice || !stream) && (
         <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 text-white">
@@ -30,7 +30,7 @@ function Tile({ name, avatar, stream, own, muted, quiet, voice, onBlocked }: { n
           {!stream && <p className="text-xs text-white/70">{own ? "Starting…" : "Connecting…"}</p>}
         </div>
       )}
-      <p className="absolute right-2 top-2 flex max-w-[80%] items-center gap-1 truncate rounded-full bg-black/50 px-2 py-1 text-[11px] font-medium text-white">{silent && <MicOff aria-label="Muted" className="size-3" />}@{name}</p>
+      <p className={`absolute right-2 ${tag} flex max-w-[80%] items-center gap-1 truncate rounded-full bg-black/50 px-2 py-1 text-[11px] font-medium text-white`}>{silent && <MicOff aria-label="Muted" className="size-3" />}@{name}</p>
     </div>
   );
 }
@@ -72,7 +72,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, bus
   return (
     <div className="dark fixed inset-0 z-[70] flex flex-col bg-black text-white">
       <div ref={stageRef} className={`absolute inset-0 grid gap-0.5 ${grid}`}>
-        {stage.map((p) => <Tile key={p.id} name={p.username} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} stream={p.user_id === userId ? mine : streams[p.id] ?? null} muted={p.muted} quiet={p.user_id === userId ? quiet : p.quiet} voice={voice} onBlocked={blocked} />)}
+        {stage.map((p, i) => <Tile key={p.id} name={p.username} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} stream={p.user_id === userId ? mine : streams[p.id] ?? null} muted={p.muted} quiet={p.user_id === userId ? quiet : p.quiet} voice={voice} place={stage.length === 3 && i === 2 ? "col-span-2" : ""} tag={i === 0 || (stage.length > 2 && i === 1) ? "top-24" : stage.length === 2 ? "top-2 sm:top-24" : "top-2"} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/70">Waiting for the host…</p>}
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
@@ -102,7 +102,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, bus
       <Floating total={state.hearts} />
 
       <div className="relative z-10 mt-auto grid gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <ul ref={chat} aria-label="Live chat" className="mr-16 grid max-h-44 content-end gap-1.5 overflow-y-auto text-sm [overflow-anchor:none]">
+        <ul ref={chat} aria-label="Live chat" className={`mr-16 grid ${stage.length > 1 ? "max-h-28" : "max-h-44"} content-end gap-1.5 overflow-y-auto text-sm [overflow-anchor:none]`}>
           {state.chat.map((m) => <li key={m.id} className="w-fit max-w-full break-words rounded-2xl bg-black/45 px-3 py-1.5"><span className="font-bold text-white/75">{m.username}</span> {m.body}</li>)}
         </ul>
         <div className="flex flex-wrap gap-2">

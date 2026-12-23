@@ -138,6 +138,7 @@ Branch `feature/live`, not merged. `src/lib/live.sql` (additive: 7 tables) is NO
 - Media: Cloudflare Realtime SFU. `live-media.ts` is the browser connection (one RTCPeerConnection for sending and receiving, every step queued). `live.functions.ts` asks the database, then calls Cloudflare. Session ids and the key never reach the browser.
 - Browsers poll `wc70_beat()` on Supabase every 3 seconds instead of the Worker, because the free Worker plan has a daily request limit for the whole app.
 - Friends lives: mutual followers only. Up to 4 on camera, 50 in the room, 10 lives at once. Blocks are checked everywhere with `wc67_blocked()`.
+- `lives_on` starts false: only staff can host (friends lives), and their mutual followers can join, so it can be tried on the real app first. An admin opens it to everyone in Safety center > LIVES.
 - Public lives: off until an admin turns them on (Safety center > LIVES). Anyone signed in can watch. Hosting, chatting and going on camera need `wc70_adults`, a list staff approve by hand. The app has no ages, so never open these to everyone without real age checks.
 - Picture checks (public video only): one combined picture a minute, taken in turn by the host's and a viewer's browser. A bad one ends the live; four minutes without a passed check ends it too. 120 a day, about 2 hours of public video. Sound is never checked automatically.
 - Reports: saved to `reports`, pushed to staff. Three reporters, or words about children or nudity, stop the live at once.

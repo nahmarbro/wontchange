@@ -6,7 +6,7 @@
 
 create table if not exists public.wc70_settings (
   id int primary key default 1 check (id = 1),
-  lives_on boolean not null default true,
+  lives_on boolean not null default false, -- off: only staff can host, so they can try it first
   public_on boolean not null default false,        -- the owner turns public lives on
   month_gb int not null default 800,               -- stop well before Cloudflare's 1,000 free GB
   day_checks int not null default 120              -- picture checks a day for public lives (free AI is limited)
@@ -105,7 +105,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     join public.profiles h on h.id = l.host_id and not h.suspended
     join public.profiles me on me.id = p_user and not me.suspended
     cross join public.wc70_settings s
-    where l.id = p_live and l.ended_at is null and s.lives_on
+    where l.id = p_live and l.ended_at is null and (s.lives_on or public.is_staff(l.host_id))
       and (l.beat_at > now() - interval '45 seconds' or l.host_id = p_user)
       and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'removed')
       and (l.host_id = p_user
@@ -217,7 +217,7 @@ create or replace function public.wc70_list() returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
     'can_public', (select s.public_on and s.lives_on from public.wc70_settings s) and public.wc70_is_adult(auth.uid()),
-    'on', (select s.lives_on from public.wc70_settings s) and not public.wc70_over_limit(),
+    'on', ((select s.lives_on from public.wc70_settings s) or public.is_staff(auth.uid())) and not public.wc70_over_limit(),
     'lives', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title, 'is_public', x.is_public, 'voice', x.voice, 'mine', x.host_id = auth.uid(),
         'username', u.username, 'avatar_url', u.avatar_url,
         'reports', case when public.is_staff(auth.uid()) then (select count(*) from public.wc70_reports r where r.live_id = x.id) else 0 end,
@@ -307,11 +307,11 @@ declare t text := btrim(coalesce(p_title, '')); lid uuid; s public.wc70_settings
 begin
   perform public.wc67_assert_user(p_user);
   select * into s from public.wc70_settings;
-  if not s.lives_on then raise exception 'Lives are turned off right now'; end if;
+  if not s.lives_on and not public.is_staff(p_user) then raise exception 'Lives are turned off right now'; end if;
   if public.wc70_over_limit() then raise exception 'Lives are paused until next month'; end if;
   if char_length(t) not between 1 and 60 then raise exception 'Give your live a title (up to 60 characters)'; end if;
   if p_public then
-    if not s.public_on then raise exception 'Public lives aren''t open yet'; end if;
+    if not (s.public_on and s.lives_on) then raise exception 'Public lives aren''t open yet'; end if;
     if not public.wc70_is_adult(p_user) then raise exception 'Public lives are for members approved as 18+. Ask a moderator'; end if;
     if not p_voice and public.wc70_checks_left() < 5 then raise exception 'Public video is done for today. Try voice, or a friends live'; end if;
   end if;
