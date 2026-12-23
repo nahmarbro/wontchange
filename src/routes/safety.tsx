@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import person from "@/assets/check-person.jpg";
 import { dress, redress } from "@/lib/background";
+import { variants } from "@/lib/segmenter";
 import { setLivePrefs } from "@/lib/live-prefs";
 
 export const Route = createFileRoute("/safety")({ component: Check });
@@ -15,6 +16,7 @@ function Check() {
       const img = new Image(); img.src = person; await img.decode();
       const cam = document.createElement("canvas"); cam.width = cam.height = 480; const c = cam.getContext("2d")!; let n = 0;
       setInterval(() => { c.drawImage(img, Math.sin(n++ / 10) * 6, 0, 480, 480); }, 40); c.drawImage(img, 0, 0, 480, 480);
+      await variants(say, cam).catch((e) => say(`variants ${e}`));
       let track = cam.captureStream(24).getVideoTracks()[0]!;
       for (const mode of ["blur", "picture", "green"]) {
         try {

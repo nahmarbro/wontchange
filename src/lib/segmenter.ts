@@ -32,3 +32,19 @@ export async function openSegmenter(): Promise<ImageSegmenter> {
   // iPhones can give a broken outline on the graphics chip. The model is tiny, so the ordinary way is fast enough everywhere.
   return open("CPU").catch(() => open("GPU"));
 }
+
+export async function variants(say: (s: string) => void, img: HTMLCanvasElement) {
+  const [{ ImageSegmenter }, loader, binary, model] = await Promise.all([import("@mediapipe/tasks-vision"), import("@mediapipe/tasks-vision/vision_wasm_internal.js?url"), import("@mediapipe/tasks-vision/vision_wasm_internal.wasm?url"), getModel()]);
+  const t = document.createElement("canvas"), g = t.getContext("webgl2"); say(`webgl2 ${!!g} webgl ${!!document.createElement("canvas").getContext("webgl")} offscreen ${typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2")} ${g?.getParameter(g.VERSION)}`);
+  const files = { wasmLoaderPath: loader.default, wasmBinaryPath: binary.default };
+  for (const delegate of ["CPU", "GPU"] as const) for (const own of ["none", "canvas", "canvas+gl", "offscreen"]) for (const kind of ["canvas", "imagedata"]) {
+    const name = `${delegate}/${own}/${kind}`;
+    try {
+      const c = own === "none" ? undefined : own === "offscreen" ? new OffscreenCanvas(1, 1) : document.createElement("canvas"); if (own === "canvas+gl") (c as HTMLCanvasElement).getContext("webgl2");
+      const s = await ImageSegmenter.createFromOptions(files, { ...(c ? { canvas: c } : {}), baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
+      const input = kind === "canvas" ? img : img.getContext("2d")!.getImageData(0, 0, img.width, img.height); let res = "no callback", ms = 0;
+      for (let i = 1; i <= 5; i++) { const t0 = performance.now(); s.segmentForVideo(input, i * 50, (r) => { const m = r.confidenceMasks?.at(-1), f = m?.getAsFloat32Array(); res = `${r.confidenceMasks?.length} masks ${m?.width}x${m?.height} avg ${f && (f.reduce((a, b) => a + b, 0) / f.length).toFixed(2)}`; }); ms = performance.now() - t0; }
+      say(`OK ${name}: ${res} ${ms.toFixed(0)}ms`); s.close();
+    } catch (e) { say(`BAD ${name}: ${e instanceof Error ? e.message.slice(0, 150) : e}`); }
+  }
+}
