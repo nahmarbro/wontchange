@@ -1,55 +1,37 @@
+// TEST BRANCH ONLY. Never merge this.
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import person from "@/assets/check-person.jpg";
+import { dress, redress } from "@/lib/background";
+import { setLivePrefs } from "@/lib/live-prefs";
 
-export const Route = createFileRoute("/safety")({
-  head: () => ({
-    meta: [
-      { title: "Safety & community rules — WONTCHANGE" },
-      { name: "description", content: "How WONTCHANGE keeps everyone, especially kids, safe and respected." },
-      { property: "og:title", content: "Safety & community rules — WONTCHANGE" },
-      { property: "og:description", content: "How WONTCHANGE keeps everyone, especially kids, safe and respected." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: Safety,
-});
-
-const RULES = [
-  ["Protect kids. Always.", "Any content that sexualizes, exploits or endangers a child is blocked instantly, the account is paused, and our team reviews it for reporting to authorities."],
-  ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
-  ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves."],
-  ["Keep it kid-friendly.", "No nudity, sexual content, gore or graphic violence."],
-  ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets from your parents, tell a trusted adult and report them."],
-  ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
-];
-
-function Safety() {
-  return (
-    <main className="mx-auto max-w-3xl px-5 py-14 sm:px-12">
-      <h1 className="font-display text-5xl font-extrabold tracking-tight">SAFE HERE.</h1>
-      <p className="mt-4 text-sm text-muted-foreground">Every post, story, photo, video, song and profile is checked before anyone else sees it.</p>
-      <ol className="mt-10 space-y-6">
-        {RULES.map(([t, d], i) => (
-          <li key={t} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
-            <span className="font-display text-2xl font-extrabold text-verified">{i + 1}</span>
-            <div><h2 className="font-bold">{t}</h2><p className="mt-1 text-sm text-muted-foreground">{d}</p></div>
-          </li>
-        ))}
-      </ol>
-      <section className="mt-12 border border-border bg-card p-6 text-sm">
-        <h2 className="font-display text-lg font-bold tracking-wider">HOW WE KEEP YOU SAFE</h2>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
-          <li>Words are screened for slurs, bullying and grooming — even when letters are swapped to hide them.</li>
-          <li>Photos, videos and music are reviewed by an automatic safety checker before they go live.</li>
-          <li>Anything the checker isn't sure about waits for a human moderator.</li>
-          <li>Repeated or serious problems pause the account automatically.</li>
-          <li>Tap the flag on any post to report it. Reports about children hide the post right away.</li>
-        </ul>
-      </section>
-      <section className="mt-6 border border-border p-6 text-sm">
-        <h2 className="font-bold">Need help now?</h2>
-        <p className="mt-2 text-muted-foreground">If you feel unsafe, talk to a parent, teacher or another adult you trust. In the US you can call or text 988 any time. To report child exploitation, use the NCMEC CyberTipline at report.cybertip.org or call 1-800-843-5678.</p>
-      </section>
-    </main>
-  );
+export const Route = createFileRoute("/safety")({ component: Check });
+function Check() {
+  const [log, setLog] = useState<string[]>(["starting"]);
+  useEffect(() => {
+    const say = (s: string) => setLog((l) => [...l, s]), real = console.error;
+    console.error = (...a) => { say(`ERR ${a.map((x) => (x instanceof Error ? `${x.name}: ${x.message}` : String(x))).join(" ").slice(0, 400)}`); real(...a); };
+    void (async () => {
+      const img = new Image(); img.src = person; await img.decode();
+      const cam = document.createElement("canvas"); cam.width = cam.height = 480; const c = cam.getContext("2d")!; let n = 0;
+      setInterval(() => { c.drawImage(img, Math.sin(n++ / 10) * 6, 0, 480, 480); }, 40); c.drawImage(img, 0, 0, 480, 480);
+      let track = cam.captureStream(24).getVideoTracks()[0]!;
+      for (const mode of ["blur", "picture", "green"]) {
+        try {
+          setLivePrefs({ background: mode, backdrop: "aurora" });
+          const t0 = performance.now(), prev = track;
+          track = prev.label === "x" ? prev : await (mode === "blur" ? dress(track) : redress(track));
+          say(`${mode}: ready in ${Math.round(performance.now() - t0)}ms`);
+          const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([track]); await v.play();
+          let frames = 0; const count = () => { frames++; v.requestVideoFrameCallback(count); }; v.requestVideoFrameCallback(count);
+          await new Promise((r) => setTimeout(r, 4000));
+          const out = document.createElement("canvas"); out.width = out.height = 270; out.getContext("2d")!.drawImage(v, 0, 0, 270, 270);
+          document.getElementById("shots")!.append(out);
+          say(`${mode}: ${frames / 4} frames a second, ${v.videoWidth}x${v.videoHeight}`);
+        } catch (e) { say(`${mode}: FAILED ${e instanceof Error ? e.message : e}`); }
+      }
+      say("done");
+    })();
+  }, []);
+  return <main className="p-2"><div id="shots" className="flex flex-wrap gap-1" /><ul className="text-xs">{log.map((l, i) => <li key={i}>{l}</li>)}</ul></main>;
 }
