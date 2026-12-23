@@ -1,5 +1,6 @@
 // React-only; uses the host app's existing client. No provider keys or service calls.
 import React, { useEffect, useState } from 'react';
+import { badgeLogo } from '@/lib/post-lookups';
 const EVENT = 'wc63:badge-changed';
 export async function validateBadgePng(file: File) {
   if (file.type !== 'image/png') throw new Error('Choose a PNG image.');
@@ -8,8 +9,8 @@ export async function validateBadgePng(file: File) {
   if (![137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value))
     throw new Error('This file is not a valid PNG image.');
 }
-export function CustomVerificationBadge({ client, userId, fallback, initialUrl }: {
-  client: any; userId: string; fallback?: React.ReactNode; initialUrl?: string;
+export function CustomVerificationBadge({ userId, fallback, initialUrl }: {
+  userId: string; fallback?: React.ReactNode; initialUrl?: string;
 }) {
   const [url, setUrl] = useState(initialUrl ?? '');
   useEffect(() => {
@@ -17,18 +18,15 @@ export function CustomVerificationBadge({ client, userId, fallback, initialUrl }
     setUrl(initialUrl ?? '');
     const load = async () => {
       try {
-        const row = await client.from('wc63_verification_badges').select('storage_path').eq('user_id', userId).maybeSingle();
-        if (row.error) return;
-        if (!row.data) { if (active) setUrl(''); return; }
-        const signed = await client.storage.from('media').createSignedUrl(row.data.storage_path, 3600);
-        if (active && signed.data?.signedUrl) setUrl(signed.data.signedUrl);
+        const logo = await badgeLogo(userId);
+        if (active && logo !== 'failed') setUrl(logo ?? '');
       } catch { /* Keep the most recent successfully loaded logo. */ }
     };
     void load();
     const timer = setInterval(load, 3300000);
     window.addEventListener(EVENT, load);
     return () => { active = false; clearInterval(timer); window.removeEventListener(EVENT, load); };
-  }, [client, userId, initialUrl]);
+  }, [userId, initialUrl]);
   return url ? <img src={url} alt="Verified" className="inline-block size-full shrink-0 object-contain" onError={() => setUrl('')} /> : <>{fallback}</>;
 }
 export function BadgeUploadPanel({ client, currentUserId, Button = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} /> }: {

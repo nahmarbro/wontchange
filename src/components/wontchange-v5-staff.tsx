@@ -269,7 +269,7 @@ export function StaffIdentity({
       ) : (
         name
       )}
-      <span className="inline-flex size-5 shrink-0"><CustomVerificationBadge client={supabase} userId={userId} fallback={style ? (
+      <span className="inline-flex size-5 shrink-0"><CustomVerificationBadge userId={userId} fallback={style ? (
         <span
           role="img"
           aria-label="Custom staff verification symbol"

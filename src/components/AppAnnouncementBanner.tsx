@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 const dismissedKey = "wontchange:dismissed-announcement";
 
 export function AppAnnouncementBanner() {
-  const { data, refetch } = useQuery({ ...appAnnouncementQuery(), refetchInterval: 10_000 });
+  const { data, refetch } = useQuery({ ...appAnnouncementQuery(), refetchInterval: 60_000 });
+  // New announcements arrive through the live connection below; the timer is only a fallback.
   useEffect(() => {
     const refresh = () => { void refetch(); };
     const channel = supabase.channel("app-announcement-live")

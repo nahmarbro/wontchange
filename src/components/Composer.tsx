@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Music, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { CAROUSEL_PHOTO_LIMIT, createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
 import { musicUploadMime } from "@/lib/upload-media";
@@ -85,14 +86,15 @@ export function Composer({ userId, onDone }: { userId: string; onDone?: () => vo
   const submit = useMutation({
     mutationFn: async () => {
       if (musicLink.trim() && !music && !track && !parseMusicLink(musicLink)) throw new Error("That isn't a SoundCloud or Spotify song link.");
-      if (mediaFiles.length > 1 && mediaFiles.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
+      const files = mediaFiles.length > 1 ? await Promise.all(mediaFiles.map(shrinkPhoto)) : mediaFiles;
+      if (files.length > 1 && files.some((file) => file.size > CAROUSEL_PHOTO_LIMIT)) {
         throw new Error("Each carousel photo must be 8 MB or smaller.");
       }
-      const first = mediaFiles[0] ?? null;
+      const first = files[0] ?? null;
       const mediaPath = first ? await upload(userId, first) : null;
       const musicPath = music ? await upload(userId, music, true) : null;
       const extraMediaPaths = [];
-      for (const photo of mediaFiles.slice(1)) extraMediaPaths.push(await upload(userId, photo));
+      for (const photo of files.slice(1)) extraMediaPaths.push(await upload(userId, photo));
       const res = await create({
         data: {
           kind,

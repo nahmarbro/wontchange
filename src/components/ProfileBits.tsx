@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
-import { supabase } from "@/integrations/supabase/client";
 import { CustomVerificationBadge } from "./wontchange-v63-badges";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +13,7 @@ export function VerifiedBadge({ className, userId, initialUrl }: { className?: s
       <path fill="none" stroke="var(--background)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M7.5 12.3l3 3 6-6.3" />
     </svg>
   );
-  return userId ? <span className={cn("inline-flex size-4 shrink-0", className)}><CustomVerificationBadge client={supabase} userId={userId} fallback={fallback} initialUrl={initialUrl} /></span> : fallback;
+  return userId ? <span className={cn("inline-flex size-4 shrink-0", className)}><CustomVerificationBadge userId={userId} fallback={fallback} initialUrl={initialUrl} /></span> : fallback;
 }
 
 export function ProfileAvatar({

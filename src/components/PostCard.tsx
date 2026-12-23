@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { FeedPost } from "@/lib/posts.server";
 import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
+import { postLikes, postPhotos } from "@/lib/post-lookups";
 import { useUser } from "@/lib/session";
 import { PostVideo } from "@/components/PostVideo";
 import { FeedPostSound } from "@/components/FeedPostSound";
@@ -65,23 +66,7 @@ export function PostMedia({
     let active = true;
     setExtraUrls([]);
     setIndex(0);
-    const db = supabase as any;
-    db.from("wc62_post_media")
-      .select("storage_path, position")
-      .eq("post_id", post.id)
-      .order("position", { ascending: true })
-      .then(async ({ data }: { data: { storage_path: string }[] | null }) => {
-        if (!active || !data?.length) return;
-        const signed = await Promise.all(
-          data.map(async (row) => {
-            const { data: s } = await supabase.storage
-              .from("media")
-              .createSignedUrl(row.storage_path, 3600);
-            return s?.signedUrl ?? null;
-          }),
-        );
-        if (active) setExtraUrls(signed.filter((u): u is string => !!u));
-      });
+    postPhotos(post.id).then((urls) => { if (active && urls?.length) setExtraUrls(urls); }, () => undefined);
     return () => {
       active = false;
     };
@@ -176,11 +161,8 @@ export function LikeButton({ postId }: { postId: string }) {
   const likes = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const { data } = await supabase.from("likes").select("user_id").eq("post_id", postId);
-      return {
-        count: data?.length ?? 0,
-        mine: !!user && !!data?.some((l) => l.user_id === user.id),
-      };
+      const by = (await postLikes(postId)) ?? [];
+      return { count: by.length, mine: !!user && by.includes(user.id) };
     },
   });
   const toggle = useMutation({

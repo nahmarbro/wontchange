@@ -171,3 +171,8 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.
 - Android: a foreground service with MediaProjection and AudioPlaybackCapture, sending the same tracks.
+
+## Fewer database requests, and old branches checked (Dec 23, 2026)
+- The free database allows 60 connections and ran out a few times on Dec 23. The feed asked for each post's likes, extra photos and verification logo separately. `src/lib/batch.ts` + `src/lib/post-lookups.ts` now join them into one request each, `useUser()` shares one sign-in check for a minute, and the announcement fallback timer is 60 seconds (live updates still arrive at once). New per-post or per-member lookups should go through `batcher()`.
+- All old branches were compared with main. Brought in: `fix/feed-end-of-list` (PR 25) and the photo shrinking from `fix/carousel-photo-review` (PNGs and WebPs left alone because they can be see-through; its change to the safety check was left out).
+- Left out on purpose: `feature/delete-chat-for-everyone` (PR 17) lets ANY member erase a whole group chat, so the owner has to choose who may; `voice-call-preview` is an unfinished phone-call test. `announcement-long-form` (PR 43) is already in main through another branch.

@@ -32,6 +32,8 @@ export const getFeed = createServerFn({ method: "GET" })
     q: z.string().trim().min(2).max(40).optional(),
     username: z.string().max(24).optional(),
     before: z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
+    /** Fetch one extra post, to know whether there is another page. */
+    lookAhead: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data }) => {
     const db = await admin();
@@ -48,7 +50,7 @@ export const getFeed = createServerFn({ method: "GET" })
     const { data: rows, error } = await q
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(FEED_PAGE_SIZE);
+      .limit(FEED_PAGE_SIZE + (data.lookAhead ? 1 : 0));
     if (error) {
       logReadError("getFeed", error);
       throw new Error("Couldn't load posts. Check the server logs for [WONTCHANGE] getFeed.");

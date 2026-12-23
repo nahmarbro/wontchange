@@ -1,8 +1,16 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, type InfiniteData } from "@tanstack/react-query";
+import type { FeedPost } from "./posts.server";
 /** Feeds stay fresh for a minute: going back and forth between pages is instant and the signed media links stay the same, so browsers reuse the images they already have. Posting and deleting invalidate them. */
 export const FEED_STALE_MS = 60_000;
 import { getFriendStories } from "./close-friends.functions";
 import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getProfileExtras, getStories, getTrendingTags } from "./posts.functions";
+
+/** Paged feeds ask for one post more than they show, so "load older" only appears when there is something older. */
+const nextPage = (page: FeedPost[]) => {
+  const last = page[FEED_PAGE_SIZE - 1];
+  return page.length > FEED_PAGE_SIZE && last ? { createdAt: last.created_at, id: last.id } : undefined;
+};
+const withoutExtra = <P>(data: InfiniteData<FeedPost[], P>) => ({ ...data, pages: data.pages.map((page) => page.slice(0, FEED_PAGE_SIZE)) });
 
 export const feedQuery = (opts: { tag?: string; username?: string } = {}) =>
   queryOptions({ queryKey: ["feed", opts.tag ?? "", opts.username ?? ""], staleTime: FEED_STALE_MS, queryFn: () => getFeed({ data: opts }) });
@@ -12,24 +20,16 @@ export const exploreFeedQuery = (tag = "", words = "") =>
     queryKey: ["feed", "explore", tag, words],
     staleTime: FEED_STALE_MS,
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
-    queryFn: ({ pageParam }) => getFeed({ data: { ...(tag ? { tag } : {}), ...(words ? { q: words } : {}), ...(pageParam ? { before: pageParam } : {}) } }),
-    getNextPageParam: (page) => {
-      const lastPost = page.at(-1);
-      if (page.length === FEED_PAGE_SIZE && lastPost) return { createdAt: lastPost.created_at, id: lastPost.id };
-    },
+    queryFn: ({ pageParam }) => getFeed({ data: { lookAhead: true, ...(tag ? { tag } : {}), ...(words ? { q: words } : {}), ...(pageParam ? { before: pageParam } : {}) } }),
+    getNextPageParam: nextPage, select: withoutExtra,
   });
 export const pagedFeedQuery = () =>
   infiniteQueryOptions({
     queryKey: ["feed", "paginated"],
     staleTime: FEED_STALE_MS,
     initialPageParam: undefined as { createdAt: string; id: string } | undefined,
-    queryFn: ({ pageParam }) => getFeed({ data: pageParam ? { before: pageParam } : {} }),
-    getNextPageParam: (page) => {
-      const lastPost = page.at(-1);
-      if (page.length === FEED_PAGE_SIZE && lastPost) {
-        return { createdAt: lastPost.created_at, id: lastPost.id };
-      }
-    },
+    queryFn: ({ pageParam }) => getFeed({ data: { lookAhead: true, ...(pageParam ? { before: pageParam } : {}) } }),
+    getNextPageParam: nextPage, select: withoutExtra,
   });
 
 export const storiesQuery = (username?: string) =>
