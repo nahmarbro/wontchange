@@ -21,6 +21,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.client, storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://cdn/${p}` } }) }) } } }));
 vi.mock("@/lib/moderation.server", () => ({ moderate: h.moderate }));
 vi.mock("@/lib/minds.functions", () => ({ getProfileMinds: vi.fn(), savePin: vi.fn() }));
+vi.mock("@/lib/together.functions", () => ({ readTogether: async () => ({ json: "[]" }), saveTogether: vi.fn(), doTogether: vi.fn() }));
 vi.mock("@/components/ProfileBits", () => ({ ProfileAvatar: () => null }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children, ...p }: { children: React.ReactNode }) => <a href="/" aria-label={(p as Record<string, string>)["aria-label"]}>{children}</a>, useNavigate: () => h.navigate }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -131,7 +132,7 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false) => {
-  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
   render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={false} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
   return act;
 };
@@ -276,4 +277,22 @@ it("lets only the host pin, and only people on the live start a fit check", () =
   cleanup();
   room(state({}, { chat }));
   expect(screen.queryByLabelText("Play")).toBeNull();
+});
+
+it("gives helpers mute and remove, but not blocking, screens, joining or the host's row", () => {
+  const act = room(state({ helper: true }, {
+    people: [{ user_id: "me", username: "me", helper: true }, { user_id: "h", username: "nova" }, { user_id: "j", username: "juno" }],
+    stage: [...state({}).stage, { ...state({}).stage[0]!, id: "p2", user_id: "z", username: "zed", screen: true }],
+  }));
+  fireEvent.click(screen.getByText("People"));
+  expect(screen.getAllByText("Mute")).toHaveLength(1);
+  fireEvent.click(screen.getByText("Mute"));
+  expect(act.mute).toHaveBeenCalledWith("z", true);
+  expect(screen.queryByText("Make helper")).toBeNull();
+  expect(screen.queryByText("Mute screen sound")).toBeNull();
+  expect(screen.getAllByText("Remove")).toHaveLength(2);
+  fireEvent.click(screen.getAllByText("Remove")[1]!);
+  expect(screen.queryByText("Remove and block")).toBeNull();
+  fireEvent.click(screen.getByText("Remove from live"));
+  expect(act.remove).toHaveBeenCalledWith("j", false);
 });

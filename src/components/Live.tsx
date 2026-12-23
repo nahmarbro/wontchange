@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Radio } from "lucide-react";
 import { toast } from "sonner";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
+import { Plans } from "@/components/Plans";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
@@ -67,7 +68,7 @@ export function GoLive({ userId }: { userId: string }) {
   const list = lives.data;
   const open = !!list?.on && !!ready.data?.ready;
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       {list && list.lives.length > 0 && (
         <section className="grid gap-3"><h2 className="font-display text-sm font-bold">On now</h2>
           {list.lives.map((l) => <Link key={l.id} to="/live/$id" params={{ id: l.id }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-11" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{l.title}</span><span className="block truncate text-xs text-muted-foreground">@{l.username}, {l.is_public ? "public" : "friends"}, {l.watching} watching</span></span>{l.reports > 0 && <span className="text-xs font-bold text-destructive">{l.reports} reported</span>}</Link>)}
@@ -93,6 +94,7 @@ export function GoLive({ userId }: { userId: string }) {
           <button type="submit" disabled={go.isPending || !title.trim() || !agreed} className="bg-primary px-5 py-4 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">{go.isPending ? "STARTING…" : "GO LIVE"}</button>
         </form>
       )}
+      {list?.on && <Plans userId={userId} canPublic={list.can_public} />}
     </div>
   );
 }
@@ -177,6 +179,7 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     endVote: (id) => work.mutate(() => liveRpc("wc71_end_vote", { p_vote: id })),
     pin: (id) => work.mutate(() => liveRpc("wc71_pin", { p_live: liveId, p_chat: id })),
     slow: (seconds) => work.mutate(() => liveRpc("wc71_slow", { p_live: liveId, p_seconds: seconds })),
+    helper: (user, on) => work.mutate(() => liveRpc("wc72_helper", { p_live: liveId, p_user: user, p_on: on })),
     share: (user, muted, off) => work.mutate(() => liveRpc("wc70_share", { p_live: liveId, p_user: user, p_muted: muted, p_off: off })),
     options: (next) => work.mutate(() => liveRpc("wc70_options", { p_live: liveId, p_ask: next.ask, p_chat: next.chat, p_share: next.share })),
     // Closing the browser's "choose a screen" window isn't an error.

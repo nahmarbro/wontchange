@@ -6,7 +6,7 @@ const NativeButton: ButtonComponent = (props) => <button {...props} />;
 type Activity = {
   id: string;
   actor_id: string;
-  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live";
+  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live" | "plan" | "guestbook" | "letter" | "capsule" | "chain";
   chat_id: string | null;
   created_at: string;
   read_at: string | null;
@@ -18,6 +18,18 @@ const labels = {
   message: "messaged you",
   group_invite: "invited you to a group chat",
   live: "went live",
+  plan: "had a live planned for now",
+  guestbook: "signed your guestbook",
+  letter: "sent you a letter, and it arrived",
+  capsule: "sealed a time capsule that just opened",
+  chain: "added to your photo chain",
+};
+const links: Partial<Record<Activity["kind"], [string, string]>> = {
+  live: ["/live", "See who's on"],
+  plan: ["/live", "Go to lives"],
+  letter: ["/together?tab=mail", "Open your mail"],
+  capsule: ["/together?tab=capsules", "Open it"],
+  chain: ["/together?tab=chains", "See the chain"],
 };
 export function NotificationsPanel({
   client,
@@ -156,7 +168,7 @@ export function NotificationsPanel({
                 <time className="wc6-muted wc61-activity-time" dateTime={n.created_at}>
                   {new Date(n.created_at).toLocaleString()}
                 </time>
-                {n.kind === "live" && <a href="/live" className="wc61-activity-message" onClick={() => void read([n.id])}>See who's on</a>}
+                {links[n.kind] && <a href={links[n.kind]![0]} className="wc61-activity-message" onClick={() => void read([n.id])}>{links[n.kind]![1]}</a>}
                 {n.chat_id && onOpenChat && (
                   <Button
                     className="wc6-action wc61-activity-message"

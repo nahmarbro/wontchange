@@ -21,6 +21,7 @@ import { getProfileVerificationLogo, reportContent } from "@/lib/posts.functions
 import { useUser } from "@/lib/session";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { readableColors, usePictureColor } from "@/lib/readable-colors";
+import { GuestbookSection } from "@/components/Together";
 import { EraBanner, ErasRow } from "@/components/Eras";
 import { DuoBadge, DuoRequests, StartDuo } from "@/components/Duos";
 import { ProfileCard } from "@/components/ProfileCard";
@@ -215,6 +216,7 @@ function ProfilePage() {
         {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
         <WontChangePin key={p.id} userId={p.id} own={user?.id === p.id} />
         <ErasRow key={`eras-${p.id}`} userId={p.id} own={ownProfile} viewing={era?.id ?? null} onView={(next) => { setEra(next); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+        {user && <GuestbookSection key={`guests-${p.id}`} ownerId={p.id} userId={user.id} />}
         <StoriesBar stories={stories} currentUserId={user?.id} />
         <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
         <Surface>

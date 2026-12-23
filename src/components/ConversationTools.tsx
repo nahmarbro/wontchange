@@ -12,6 +12,7 @@ import { clearChatBackground, getChatBackground, setChatBackground } from "@/lib
 import { createPoll } from "@/lib/group-polls.functions";
 import { createEvent } from "@/lib/group-events.functions";
 import { StickersPanel } from "@/components/Stickers";
+import { DoodleBoard } from "@/components/DoodleBoard";
 import { QuotesPanel } from "@/components/QuoteWall";
 import { GROUP_PICTURE_BUCKET } from "@/lib/group-pictures";
 import {
@@ -45,7 +46,7 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
 export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<"background" | "group" | "polls" | "events" | "quotes">("background");
+  const [panel, setPanel] = useState<"background" | "group" | "polls" | "events" | "quotes" | "doodle">("background");
   const [status, setStatus] = useState("");
   const qc = useQueryClient();
   const background = useQuery({ queryKey: backgroundKey(chatId), queryFn: () => getChatBackground({ data: { chatId } }), staleTime: 30 * 60_000, retry: false });
@@ -71,7 +72,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
   });
   const busy = choose.isPending || reset.isPending;
   const pill = "rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2";
-  const segment = (id: "background" | "group" | "polls" | "events" | "quotes", label: string) => (
+  const segment = (id: "background" | "group" | "polls" | "events" | "quotes" | "doodle", label: string) => (
     <button
       key={id}
       type="button"
@@ -104,6 +105,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
             {kind === "group" && segment("polls", "Polls")}
             {kind === "group" && segment("events", "Events")}
             {kind === "group" && segment("quotes", "Quotes")}
+            {kind === "group" && segment("doodle", "Doodle")}
           </div>
       {panel === "background" && (
         <div id="conversation-background" className="grid gap-2 text-xs">
@@ -139,6 +141,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
           {panel === "group" && kind === "group" && <div className="grid gap-3 text-xs"><GroupPanel chatId={chatId} userId={userId} pill={pill} /><StickersPanel chatId={chatId} userId={userId} pill={pill} /></div>}
           {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
           {panel === "quotes" && kind === "group" && <QuotesPanel chatId={chatId} userId={userId} canManage={canChange} />}
+          {panel === "doodle" && kind === "group" && <DoodleBoard key={chatId} chatId={chatId} userId={userId} canClear={canChange} pill={pill} />}
           {panel === "events" && kind === "group" && <EventsPanel chatId={chatId} userId={userId} pill={pill} />}
         </div>
       )}

@@ -193,6 +193,7 @@ export function SiteHeader() {
         <Link to="/fit" className={navClass} activeProps={active}>FIT</Link>
         <Link to="/challenges" className={navClass} activeProps={active}>CHALLENGES</Link>
         <Link to="/minds" className={navClass} activeProps={active}>MINDS</Link>
+        <Link to="/together" className={navClass} activeProps={active}>TOGETHER</Link>
         <Link to="/boards" className={navClass} activeProps={active}>BOARDS</Link>
         <Link to="/shop" className={navClass} activeProps={active}>
           SHOP

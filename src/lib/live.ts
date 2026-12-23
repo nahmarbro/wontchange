@@ -5,12 +5,12 @@ export type LiveState = {
   title: string; is_public: boolean; voice: boolean; started_at: string; hearts: number; check: boolean; watching: number;
   allow: { ask: boolean; chat: boolean; share: boolean };
   extras: LiveExtras;
-  me: { role: "watching" | "asking" | "stage" | "removed"; muted: boolean; host: boolean; staff: boolean; can_talk: boolean };
+  me: { role: "watching" | "asking" | "stage" | "removed"; muted: boolean; host: boolean; staff: boolean; helper?: boolean; can_talk: boolean };
   host: { id: string; username: string; avatar_url: string | null };
   stage: LivePerson[];
   /** Host only. */
   asking: { user_id: string; username: string; avatar_url: string | null }[] | null;
-  people: { user_id: string; username: string }[] | null;
+  people: { user_id: string; username: string; helper?: boolean }[] | null;
   chat: { id: string; user_id: string; username: string; avatar_url: string | null; body: string }[];
 };
 export type LiveBeat = LiveState | { over: string };

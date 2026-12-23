@@ -155,3 +155,12 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 - Pins can only point at a message that is already in the chat (already checked). Slow chat is enforced in `wc70_say()`.
 - "Went live": trigger `wc71_on_live` adds `kind = 'live'` rows to `wc61_notifications` for followers who can watch, plus a phone alert. At most once an hour per host. Errors are swallowed so a live always starts.
 - `TurnOnAlerts` on the feed asks once per device. Closing it hides it for good on that device.
+
+## Claude update: Together, planned lives and helpers (2026-12-23)
+`src/lib/together.sql` (10 tables, `wc72_`). Run it after `live.sql` and `live-extras.sql`; `live.sql` uses `wc72_is_helper()`.
+- `/together`: blind posts, photo chains, slow mail, time capsules. Guestbook is on profiles, the doodle board is in a group's chat settings, planned lives are on `/live` with the next one on the feed.
+- `together.functions.ts` has one reader, one saver and one "do" function. The saver safety-checks text and pictures before the database sees them. Browsers can't call any `wc72_` function except `wc72_helper()`.
+- Hidden things never leave the database early: sealed capsules (even for their owner), travelling letters, and blind authors and results before voting.
+- Pictures live in the private `group-pictures` bucket. `wc72_path_used()` stops a failed attempt from deleting a picture that's in use.
+- The doodle board is one flat picture per group, so what is checked is exactly what is shown. `version` stops two people saving over each other.
+- `wc72_tick()` runs every minute through `pg_cron` (job `wc72-tick`) for reminders, letters arriving and capsules opening.

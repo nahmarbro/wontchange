@@ -10,7 +10,7 @@ export type LiveActions = {
   startVote(ask: VoteAsk): void; vote(id: string, choice: number): void; endVote(id: string): void; pin(chatId: string | null): void; slow(seconds: number): void;
   leave(): void; end(): void; ask(cameraOff: boolean): void; stopAsking(): void; stepOff(): void;
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
-  share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
+  helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
   setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
@@ -145,6 +145,9 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice, allow, extras } = state;
+  // Helpers can mute and remove people, but only the host lets people in or ends the live.
+  const runs = me.host || !!me.helper;
+  const helps = (id: string) => !!state.people?.find((p) => p.user_id === id)?.helper;
   const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | null>(null);
   const [hideChat, setHideChat] = useState(false);
   const [text, setText] = useState("");
@@ -155,7 +158,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
   const asking = state.asking?.length ?? 0;
   const lastMessage = state.chat[state.chat.length - 1]?.id;
   useEffect(() => { const list = chat.current; if (list) list.scrollTop = list.scrollHeight; }, [lastMessage, hideChat]);
-  const others = (state.people ?? []).filter((p) => !stage.some((s) => s.user_id === p.user_id));
+  const others = (state.people ?? []).filter((p) => p.user_id !== userId && p.user_id !== state.host.id && !stage.some((s) => s.user_id === p.user_id));
   const mayShare = (p: LivePerson) => allow.share || p.user_id === state.host.id;
   // Your own screen shows at once, without waiting for the next check-in.
   const people = stage.map((p) => (p.user_id === userId ? { ...p, screen: sharing } : p));
@@ -209,7 +212,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
             {!me.host && <button type="button" disabled={busy} onClick={act.stepOff} className={`${pill} bg-white/12`}>Step off</button>}
           </>}
           {me.role === "stage" && <button type="button" aria-label="Play" onClick={() => setPanel("play")} className={round}><Trophy aria-hidden className="size-5" /></button>}
-          {me.host && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
+          {runs && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
           {!me.host && me.can_talk && me.role === "watching" && (allow.ask ? <>
             <button type="button" disabled={busy} onClick={() => act.ask(false)} className={`${pill} bg-white text-black`}>Ask to join</button>
             {!voice && <button type="button" disabled={busy} onClick={() => act.ask(true)} className={`${pill} bg-white/12`}>Join with camera off</button>}
@@ -262,23 +265,24 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
               <button type="button" onClick={() => setPanel(null)} className={`${pill} w-fit bg-white/15`}>Done</button>
             </>}
             {panel === "play" && <Play host={me.host} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
-            {panel === "people" && me.host && <>
+            {panel === "people" && runs && <>
               {!!asking && <Section title="Want to join">
                 {state.asking!.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={busy || stage.length >= 4} onClick={() => act.answer(p.user_id, true)} className={`${pill} bg-white text-black`}>Let in</button><button type="button" disabled={busy} onClick={() => act.answer(p.user_id, false)} className={`${pill} bg-white/15`}>Not now</button></div>)}
                 {stage.length >= 4 && <p className="text-white/75">Four people are on. Take someone off to let another in.</p>}
               </Section>}
               <Section title="On the live">
-                {stage.filter((p) => p.user_id !== userId).map((p) => <div key={p.id} className="grid grid-cols-1 gap-2 py-1.5"><span className="flex items-center gap-2"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="truncate">@{p.username}</span></span><div className="flex flex-wrap gap-2">
+                {stage.filter((p) => p.user_id !== userId && (me.host || p.user_id !== state.host.id)).map((p) => <div key={p.id} className="grid grid-cols-1 gap-2 py-1.5"><span className="flex items-center gap-2"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="truncate">@{p.username}{helps(p.user_id) && ", helper"}</span></span><div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} onClick={() => act.mute(p.user_id, !p.muted)} className={`${pill} bg-white/15`}>{p.muted ? "Unmute" : "Mute"}</button>
-                  {p.screen && <button type="button" disabled={busy} onClick={() => act.share(p.user_id, !p.share_muted, false)} className={`${pill} bg-white/15`}>{p.share_muted ? "Unmute screen sound" : "Mute screen sound"}</button>}
-                  {(p.screen || p.share_off) && <button type="button" disabled={busy} onClick={() => act.share(p.user_id, p.share_muted, !p.share_off)} className={`${pill} bg-white/15`}>{p.share_off ? "Let them share again" : "Stop their screen share"}</button>}
+                  {me.host && <HelperButton on={helps(p.user_id)} busy={busy} onChange={(on) => act.helper(p.user_id, on)} />}
+                  {me.host && p.screen && <button type="button" disabled={busy} onClick={() => act.share(p.user_id, !p.share_muted, false)} className={`${pill} bg-white/15`}>{p.share_muted ? "Unmute screen sound" : "Mute screen sound"}</button>}
+                  {me.host && (p.screen || p.share_off) && <button type="button" disabled={busy} onClick={() => act.share(p.user_id, p.share_muted, !p.share_off)} className={`${pill} bg-white/15`}>{p.share_off ? "Let them share again" : "Stop their screen share"}</button>}
                   <button type="button" disabled={busy} onClick={() => act.takeOff(p.user_id)} className={`${pill} bg-white/15`}>Take off</button>
-                  <Out onGo={(block) => act.remove(p.user_id, block)} busy={busy} />
+                  <Out block={me.host} onGo={(block) => act.remove(p.user_id, block)} busy={busy} />
                 </div></div>)}
                 {stage.length < 2 && <p className="text-white/75">Just you so far.</p>}
               </Section>
               <Section title="Watching">
-                {others.map((p) => <div key={p.user_id} className="flex flex-wrap items-center gap-2 py-1.5"><span className="min-w-0 flex-1 truncate">@{p.username}</span><Out onGo={(block) => act.remove(p.user_id, block)} busy={busy} /></div>)}
+                {others.map((p) => <div key={p.user_id} className="flex flex-wrap items-center gap-2 py-1.5"><span className="min-w-0 flex-1 truncate">@{p.username}{p.helper && ", helper"}</span>{me.host && <HelperButton on={!!p.helper} busy={busy} onChange={(on) => act.helper(p.user_id, on)} />}<Out block={me.host} onGo={(block) => act.remove(p.user_id, block)} busy={busy} /></div>)}
                 {!others.length && <p className="text-white/75">Nobody yet. People see your ring on their feed.</p>}
               </Section>
             </>}
@@ -291,8 +295,12 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => <section><h3 className="mb-1 text-xs font-bold text-white/60">{title}</h3>{children}</section>;
 
-function Out({ onGo, busy }: { onGo: (block: boolean) => void; busy: boolean }) {
+function HelperButton({ on, busy, onChange }: { on: boolean; busy: boolean; onChange: (on: boolean) => void }) {
+  return <button type="button" disabled={busy} onClick={() => onChange(!on)} className={`${pill} bg-white/15`}>{on ? "Stop helping" : "Make helper"}</button>;
+}
+
+function Out({ onGo, busy, block }: { block: boolean; onGo: (block: boolean) => void; busy: boolean }) {
   const [sure, setSure] = useState(false);
   if (!sure) return <button type="button" onClick={() => setSure(true)} className={`${pill} bg-white/15`}>Remove</button>;
-  return <><button type="button" disabled={busy} onClick={() => onGo(false)} className={`${pill} bg-[#e5173f]`}>Remove from live</button><button type="button" disabled={busy} onClick={() => onGo(true)} className={`${pill} bg-[#e5173f]`}>Remove and block</button></>;
+  return <><button type="button" disabled={busy} onClick={() => onGo(false)} className={`${pill} bg-[#e5173f]`}>Remove from live</button>{block && <button type="button" disabled={busy} onClick={() => onGo(true)} className={`${pill} bg-[#e5173f]`}>Remove and block</button>}</>;
 }

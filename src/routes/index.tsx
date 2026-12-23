@@ -9,6 +9,7 @@ import { PostCard } from "@/components/PostCard";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
 import { LiveRow } from "@/components/Live";
+import { NextPlan } from "@/components/Plans";
 import { TurnOnAlerts } from "@/components/TurnOnAlerts";
 import { DailyQuestion } from "@/components/DailyQuestion";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -78,6 +79,7 @@ function Feed() {
 
       {user && <TurnOnAlerts />}
       {user && <LiveRow userId={user.id} />}
+      {user && <NextPlan userId={user.id} />}
       <StoriesBar stories={stories} currentUserId={user?.id} />
       {user && <DailyQuestion userId={user.id} />}
 
