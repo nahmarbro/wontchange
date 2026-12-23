@@ -1,7 +1,8 @@
-// @vitest-environment node
-import { expect, it, vi } from "vitest";
+import { webcrypto } from "node:crypto";
+import { beforeAll, expect, it, vi } from "vitest";
 import { hasLeaked } from "@/lib/leaked-password";
 
+beforeAll(() => { vi.stubGlobal("crypto", webcrypto); });
 // "password" scrambles to 5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8.
 const REST = "1E4C9B93F3F0682250B6CF8331B7EE68FD8";
 const answer = (text: string, ok = true) => vi.fn(async (_url: string, _o?: RequestInit) => ({ ok, text: async () => text })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;

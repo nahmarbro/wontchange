@@ -29,7 +29,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { GoLive, LiveRow } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
-import { REPORT_REASONS, type LiveState } from "@/lib/live";
+import { PANEL, REPORT_REASONS, type LiveState } from "@/lib/live";
+import { pictureFor } from "@/lib/live-media";
 import { mayUseSound, shareOptions } from "@/lib/screen-share";
 import { readFileSync } from "node:fs";
 import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive, startVote } from "@/lib/live.functions";
@@ -477,4 +478,21 @@ it("offers movie mode, which never takes the whole computer's sound", () => {
   const on = room(state({ host: true, role: "stage" }), "h", false, true, false, true, "on");
   fireEvent.click(screen.getByLabelText("Stop sharing your screen"));
   expect(on.setSharing).toHaveBeenCalledWith(false);
+});
+
+it("fits 19 people, and hears everyone even when the small window only shows a few", () => {
+  const many = Array.from({ length: PANEL }, (_, i) => ({ ...state({}).stage[0]!, id: `p${i}`, user_id: `u${i}`, username: `n${i}` }));
+  const act = room(state({}, { stage: many }));
+  expect(document.querySelectorAll(".wc-live-tile")).toHaveLength(19);
+  act.resize(true);
+  expect([...document.querySelectorAll(".wc-live-tile")].filter((t) => !t.classList.contains("hidden"))).toHaveLength(4);
+  expect(document.querySelectorAll("audio[data-voice]")).toHaveLength(19);
+});
+
+it("sends smaller pictures as the panel fills, so a big one costs about the same to watch", () => {
+  const total = (n: number) => n * pictureFor(n).maxBitrate;
+  for (const n of [9, 19]) expect(total(n)).toBeLessThanOrEqual(total(4) * 1.2);
+  const sql = readFileSync("src/lib/live.sql", "utf8") + readFileSync("src/lib/together.sql", "utf8");
+  expect(sql.match(/>= 19 then raise exception 'The panel is full/g)).toHaveLength(2);
+  expect(PANEL).toBe(19);
 });

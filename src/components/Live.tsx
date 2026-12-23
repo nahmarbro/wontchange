@@ -115,7 +115,7 @@ export function GoLive({ userId }: { userId: string }) {
 function picture(stage: HTMLElement | null) {
   const videos = [...(stage?.querySelectorAll<HTMLVideoElement>("video[data-live-video]") ?? [])].filter((v) => v.videoWidth);
   if (!videos.length) return null;
-  const size = 512, across = videos.length > 1 ? 2 : 1, down = Math.ceil(videos.length / across), canvas = document.createElement("canvas");
+  const size = videos.length > 4 ? 768 : 512, across = Math.ceil(Math.sqrt(videos.length)), down = Math.ceil(videos.length / across), canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;

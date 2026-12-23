@@ -8,7 +8,7 @@ import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/l
 import { SOUNDS, type Playable } from "@/lib/live-sounds";
 import { watchTalking } from "@/lib/talking";
 import { fitScore, GAMES, type Game } from "@/lib/live-games";
-import { REPORT_REASONS, type LiveFound, type LivePerson, type LiveState, type LiveVote } from "@/lib/live";
+import { PANEL, REPORT_REASONS, type LiveFound, type LivePerson, type LiveState, type LiveVote } from "@/lib/live";
 
 export type VoteAsk = { kind: "fit" } | { kind: "game"; game: Game; n: number } | { kind: "poll"; question: string; options: string[] };
 export type LiveActions = {
@@ -53,7 +53,7 @@ function useSound(stream: MediaStream | null, person: string, onBlocked: (sound:
   return ref;
 }
 
-function Tile({ mini, glow, voicesOff, onVoicesOff, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; glow: string | undefined; voicesOff: boolean; onVoicesOff: (off: boolean) => void; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
+function Tile({ mini, tight, glow, voicesOff, onVoicesOff, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; tight: boolean; glow: string | undefined; voicesOff: boolean; onVoicesOff: (off: boolean) => void; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
   const video = useRef<HTMLVideoElement>(null), tile = useRef<HTMLDivElement>(null);
   // Sound plays on its own, not inside the video: phones pause videos when you leave the app, but let sound carry on.
   const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
@@ -91,8 +91,8 @@ function Tile({ mini, glow, voicesOff, onVoicesOff, person: p, avatar, stream, s
   const heard = own ? shareSound === "on" : !hushed && !p.share_muted;
   const corner = "grid size-11 place-items-center rounded-full bg-black/60 text-white disabled:opacity-50";
   return (
-    <div ref={tile} style={{ "--glow": glow } as CSSProperties} className={`wc-live-tile min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative ${mini ? "rounded-xl" : "rounded-3xl"} ${place}`}`}>
-      <div className={`absolute inset-0 overflow-hidden ${full ? "" : mini ? "rounded-xl" : "rounded-3xl"} bg-neutral-900`} onDoubleClick={shared ? () => grow(!big) : undefined}>
+    <div ref={tile} style={{ "--glow": glow } as CSSProperties} className={`wc-live-tile min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative ${tight ? "rounded-xl" : "rounded-3xl"} ${place}`}`}>
+      <div className={`absolute inset-0 overflow-hidden ${full ? "" : tight ? "rounded-xl" : "rounded-3xl"} bg-neutral-900`} onDoubleClick={shared ? () => grow(!big) : undefined}>
         {!showing && avatar && <img src={avatar} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-35 blur-2xl" />}
         <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${mirror ? "-scale-x-100" : ""}`} />
         {!own && <audio ref={sound} data-voice autoPlay muted={p.muted || voicesOff} />}
@@ -106,11 +106,11 @@ function Tile({ mini, glow, voicesOff, onVoicesOff, person: p, avatar, stream, s
         )}
         {!showing && (
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-4 text-white">
-            <div className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={p.username} className={`relative border-2 border-white/80 ${mini ? "size-12 text-lg" : "size-20 text-2xl sm:size-28"}`} /></div>
-            {!stream && !mini && <p className="text-xs text-white/75">{own ? "Starting…" : "Connecting…"}</p>}
+            <div className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={p.username} className={`relative border-2 border-white/80 ${tight && !(p.screen && !mini) ? "size-10 text-base sm:size-14" : "size-20 text-2xl sm:size-28"}`} /></div>
+            {!stream && !tight && <p className="text-xs text-white/75">{own ? "Starting…" : "Connecting…"}</p>}
           </div>
         )}
-        <p className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">{silent && <MicOff aria-label="Muted" className="size-3 shrink-0" />}{p.screen && <MonitorUp aria-label="Sharing their screen" className="size-3 shrink-0" />}<span className="truncate">{p.username}</span></p>
+        <p className={`absolute flex items-center gap-1 rounded-full bg-black/55 text-[11px] font-bold text-white ${tight ? "bottom-1 left-1 max-w-[calc(100%-0.5rem)] px-2 py-0.5" : "bottom-2 left-2 max-w-[calc(100%-1rem)] px-2.5 py-1"}`}>{silent && <MicOff aria-label="Muted" className="size-3 shrink-0" />}{p.screen && <MonitorUp aria-label="Sharing their screen" className="size-3 shrink-0" />}<span className="truncate">{p.username}</span></p>
       </div>
     </div>
   );
@@ -182,7 +182,7 @@ function Invite({ friendsOnly, act, resolveAvatar }: { friendsOnly: boolean; act
   }, [text]);
   return <>
     <h2 className="text-lg font-bold">Invite people up</h2>
-    <p className="text-white/75">They can go up on the panel without asking. Four people fit.</p>
+    <p className="text-white/75">They can go up on the panel without asking. Up to {PANEL} people fit.</p>
     <input aria-label="Find someone by username" maxLength={25} placeholder="Search a username" autoCapitalize="none" value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl bg-white/12 px-3 py-2.5 text-base placeholder:text-white/60" />
     {friendsOnly && <p className="text-xs text-white/75">This is a friends live, so the host decides on anyone who isn't their friend.</p>}
     <ul className="grid gap-1">{found?.map((p) => { const done = p.invited || sent.includes(p.id); return <li key={p.id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={done} onClick={() => { setSent((all) => [...all, p.id]); void act.invite(p.id).then((ok) => { if (!ok) setSent((all) => all.filter((x) => x !== p.id)); }); }} className={`${pill} ${done ? "bg-white/15" : "bg-white text-black"}`}>{done ? "Invited" : "Invite"}</button></li>; })}</ul>
@@ -246,11 +246,19 @@ function Soundboard({ allowed, muted, onAdd, act }: { onAdd: () => void; allowed
 }
 
 const spans = ["", "col-span-6", "col-span-3", "col-span-2"];
-/** Where each person goes. A shared screen takes the whole top, with everybody else in a row under it. */
+/** Where each person goes. A shared screen takes the whole top, with everybody else in rows under it. */
 function layout(stage: LivePerson[], shown: LivePerson | undefined) {
-  if (shown) return { grid: stage.length > 1 ? "grid-cols-6 grid-rows-[minmax(0,1fr)_7.5rem]" : "", place: (p: LivePerson) => (p.id === shown.id ? (stage.length > 1 ? "order-first col-span-6" : "") : spans[stage.length - 1]!) };
-  if (stage.length === 3) return { grid: "grid-cols-2 grid-rows-2", place: (_: LivePerson, i: number) => (i === 0 ? "col-span-2" : "") };
-  return { grid: stage.length === 2 ? "grid-cols-2" : stage.length === 4 ? "grid-cols-2 grid-rows-2" : "", place: () => "" };
+  const n = stage.length;
+  if (shown && n > 4) return { grid: "grid-cols-6 grid-rows-[minmax(0,1fr)] auto-rows-[3.5rem] sm:grid-cols-9 sm:auto-rows-[5.5rem]", place: (p: LivePerson) => (p.id === shown.id ? "order-first col-span-full" : "") };
+  if (shown) return { grid: n > 1 ? "grid-cols-6 grid-rows-[minmax(0,1fr)_7.5rem]" : "", place: (p: LivePerson) => (p.id === shown.id ? (n > 1 ? "order-first col-span-6" : "") : spans[n - 1]!) };
+  if (n > 4) return { grid: `auto-rows-fr ${n > 16 ? "grid-cols-4 sm:grid-cols-7" : n > 12 ? "grid-cols-4 sm:grid-cols-6" : n > 9 ? "grid-cols-3 sm:grid-cols-4" : n > 6 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"}`, place: () => "" };
+  if (n === 3) return { grid: "grid-cols-2 grid-rows-2", place: (_: LivePerson, i: number) => (i === 0 ? "col-span-2" : "") };
+  return { grid: n === 2 ? "grid-cols-2" : n === 4 ? "grid-cols-2 grid-rows-2" : "", place: () => "" };
+}
+/** The small window shows the first few. Everyone else is hidden but still heard. */
+function miniLayout(stage: LivePerson[], shown: LivePerson | undefined) {
+  const seen = stage.filter((p) => p.id !== shown?.id).slice(0, shown ? 2 : 4);
+  return { grid: stage.length > 1 ? "grid-cols-2" : "", place: (p: LivePerson, i: number) => (p.id === shown?.id || (!shown && stage.length === 3 && i === 0) ? "order-first col-span-2" : seen.includes(p) ? "" : "hidden") };
 }
 
 /** Sharers can't hear their own screen, so say so when no sound is going out. */
@@ -309,7 +317,9 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   // Watching something together: hear the screen without everybody talking over it. Only for you, and only while it lasts.
   const [voicesOff, setVoicesOff] = useState(false), shownNow = !!sharer;
   useEffect(() => { if (!shownNow) setVoicesOff(false); }, [shownNow]);
-  const { grid, place } = mini ? { grid: people.length > 1 ? "grid-cols-2" : "", place: (p: LivePerson, i: number) => (p.id === sharer?.id || (!sharer && people.length === 3 && i === 0) ? "order-first col-span-2" : "") } : layout(people, sharer);
+  const { grid, place } = mini ? miniLayout(people, sharer) : layout(people, sharer);
+  // Lots of people means small tiles, with smaller pictures and names to match.
+  const tight = mini || people.length > 4;
   const own = people.find((p) => p.user_id === userId);
   const shareStopped = !!own && (own.share_off || !mayShare(own));
   // Leave room to actually see the outfit.
@@ -336,8 +346,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && sharing && movie && shareSound !== "none" && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Movie mode is on</p>}
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
-      <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : "mx-3 mt-3 gap-2"} ${grid}`}>
-        {people.map((p, i) => <Tile key={p.id} mini={mini} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
+      <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : tight ? "mx-3 mt-3 gap-1.5" : "mx-3 mt-3 gap-2"} ${grid}`}>
+        {people.map((p, i) => <Tile key={p.id} mini={mini} tight={tight} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
         {mini && <button type="button" aria-label="Back to the live" {...corner.handle} onClick={() => { if (corner.dragged.current) corner.dragged.current = false; else act.expand(); }} className="absolute inset-0 z-10 touch-none rounded-2xl"><span className="absolute left-2.5 top-2.5 rounded-full bg-[#e5173f] px-2 py-0.5 text-[11px] font-bold">LIVE</span></button>}
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}
@@ -456,8 +466,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                 {invites.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1"><span className="block truncate">@{p.username}</span><span className="block truncate text-xs text-white/70">invited by @{p.by}</span></span><button type="button" disabled={busy} aria-label={`Let @${p.username} in`} onClick={() => act.answerInvite(p.user_id, true)} className={`${pill} bg-white text-black`}>OK</button><button type="button" disabled={busy} aria-label={`Don't let @${p.username} in`} onClick={() => act.answerInvite(p.user_id, false)} className={`${pill} bg-white/15`}>No</button></div>)}
               </Section>}
               {!!state.asking?.length && <Section title="Want to join">
-                {state.asking!.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={busy || stage.length >= 4} onClick={() => act.answer(p.user_id, true)} className={`${pill} bg-white text-black`}>Let in</button><button type="button" disabled={busy} onClick={() => act.answer(p.user_id, false)} className={`${pill} bg-white/15`}>Not now</button></div>)}
-                {stage.length >= 4 && <p className="text-white/75">Four people are on. Take someone off to let another in.</p>}
+                {state.asking!.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={busy || stage.length >= PANEL} onClick={() => act.answer(p.user_id, true)} className={`${pill} bg-white text-black`}>Let in</button><button type="button" disabled={busy} onClick={() => act.answer(p.user_id, false)} className={`${pill} bg-white/15`}>Not now</button></div>)}
+                {stage.length >= PANEL && <p className="text-white/75">The panel is full. Take someone off to let another in.</p>}
               </Section>}
               <Section title="On the live">
                 {stage.filter((p) => p.user_id !== userId && (me.host || p.user_id !== state.host.id)).map((p) => <div key={p.id} className="grid grid-cols-1 gap-2 py-1.5"><span className="flex items-center gap-2"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="truncate">@{p.username}{helps(p.user_id) && ", helper"}</span></span><div className="flex flex-wrap gap-2">

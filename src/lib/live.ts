@@ -20,4 +20,7 @@ export type LiveListing = { id: string; title: string; is_public: boolean; voice
 export type LiveList = { can_public: boolean; on: boolean; lives: LiveListing[] };
 export type LiveStaffState = { admin: boolean; lives_on: boolean; public_on: boolean; month_gb: number; used_gb: number; checks_left: number; adults: { id: string; username: string }[] };
 
+/** Host included. The database has the same number in wc70_answer() and wc72_step_up(). */
+export const PANEL = 19;
+
 export const REPORT_REASONS = ["Someone looks under 18 and unsafe", "Nudity or sexual content", "Bullying or threats", "Drugs, weapons or danger", "Something else"] as const;

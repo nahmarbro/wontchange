@@ -14,7 +14,10 @@ export type LiveApi = {
 };
 type Handlers = { onStream(personId: string, stream: MediaStream | null, screenSound?: MediaStream | null): void; onLost(): void };
 
-const VIDEO_BITRATE = 500_000;
+/** The more people are up, the smaller everyone's picture, so watching 19 people takes about as much data as watching 4. */
+export function pictureFor(people: number) {
+  return people > 9 ? { maxBitrate: 120_000, scaleResolutionDownBy: 2.5, maxFramerate: 15 } : people > 4 ? { maxBitrate: 250_000, scaleResolutionDownBy: 1.6, maxFramerate: 24 } : { maxBitrate: 500_000, scaleResolutionDownBy: 1, maxFramerate: 30 };
+}
 /** A shared screen needs more, or words turn to mush. */
 const SCREEN_BITRATE = 2_000_000;
 
@@ -37,6 +40,8 @@ export class LiveMedia {
   private queue: Promise<unknown> = Promise.resolve();
   private receiving = new Map<string, { key: string; mids: string[] }>();
   private retryAt = new Map<string, number>();
+  private people = 1;
+  private screen = false;
   private closed = false;
   private lostTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -73,7 +78,7 @@ export class LiveMedia {
       if (screenSound) tracks.push({ kind: "screen", track: screenSound });
       const sending = tracks.map(({ kind, track }) => ({
         kind,
-        via: pc.addTransceiver(track, { direction: "sendonly", ...(track.kind === "video" ? { sendEncodings: [{ maxBitrate: VIDEO_BITRATE }] } : {}) }),
+        via: pc.addTransceiver(track, { direction: "sendonly", ...(track.kind === "video" ? { sendEncodings: [pictureFor(this.people)] } : {}) }),
       }));
       for (const s of sending) this.senders.set(s.kind, s.via.sender);
       await pc.setLocalDescription(await pc.createOffer());
@@ -89,8 +94,21 @@ export class LiveMedia {
     if (!sender) return;
     await sender.replaceTrack(track);
     if (track.kind !== "video") return;
-    const settings = sender.getParameters();
-    if (settings.encodings[0]) { settings.encodings[0].maxBitrate = screen ? SCREEN_BITRATE : VIDEO_BITRATE; await sender.setParameters(settings).catch(() => undefined); }
+    this.screen = screen;
+    await this.size();
+  }
+
+  /** How many people are on the panel now. */
+  crowd(people: number) {
+    if (people === this.people) return;
+    this.people = people;
+    void this.size();
+  }
+  private async size() {
+    const sender = this.senders.get("video"), settings = sender?.getParameters();
+    if (!settings?.encodings[0]) return;
+    Object.assign(settings.encodings[0], this.screen ? { maxBitrate: SCREEN_BITRATE, scaleResolutionDownBy: 1, maxFramerate: 30 } : pictureFor(this.people));
+    await sender!.setParameters(settings).catch(() => undefined);
   }
 
   /** Match what we receive to who is on camera now. `key` changes when somebody reconnects. */

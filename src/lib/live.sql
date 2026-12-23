@@ -182,7 +182,7 @@ begin
 
   -- Rough, deliberately high estimate of what Cloudflare sends this person.
   secs := least(extract(epoch from now() - p.beat_at), 15);
-  select coalesce(sum(case when x.screen and not l.voice then 260000 when l.voice or x.cam_off then 10000 else 90000 end), 0) into streams from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.user_id <> me and x.sent <> '[]'::jsonb and x.beat_at > now() - interval '30 seconds';
+  select coalesce(sum(case when x.screen and not l.voice then 260000 when l.voice or x.cam_off then 10000 else (select case when count(*) > 9 then 22000 when count(*) > 4 then 45000 else 90000 end from public.wc70_people n where n.live_id = p_live and n.role = 'stage') end), 0) into streams from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.user_id <> me and x.sent <> '[]'::jsonb and x.beat_at > now() - interval '30 seconds';
   if streams > 0 and secs > 0 then
     insert into public.wc70_usage (month, bytes) values (date_trunc('month', now() at time zone 'utc')::date, (secs * streams)::bigint)
       on conflict (month) do update set bytes = public.wc70_usage.bytes + excluded.bytes;
@@ -270,7 +270,7 @@ begin
     where live_id = p_live and user_id = me and role = case when p_on then 'watching' else 'asking' end;
 end $$;
 
--- The host answers someone who asked. Up to 4 people on camera, host included.
+-- The host answers someone who asked. Up to 19 people on camera, host included.
 create or replace function public.wc70_answer(p_live uuid, p_user uuid, p_yes boolean) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare me uuid := auth.uid();
@@ -280,7 +280,7 @@ begin
   if not found then raise exception 'Only the host can do that'; end if;
   if not p_yes then update public.wc70_people set role = 'watching' where live_id = p_live and user_id = p_user and role = 'asking'; return; end if;
   if not public.wc70_can_talk(p_user, p_live) then raise exception 'They can''t join this one'; end if;
-  if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage') >= 4 then raise exception 'Four people are on already. Take someone off first'; end if;
+  if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage') >= 19 then raise exception 'The panel is full. Take someone off first'; end if;
   if exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and public.wc67_blocked(x.user_id, p_user)) then raise exception 'They can''t join with the people on right now'; end if;
   update public.wc70_people set role = 'stage', muted = false, benched = false, sent = '[]'::jsonb where live_id = p_live and user_id = p_user and role = 'asking' and beat_at > now() - interval '30 seconds';
   if not found then raise exception 'They''re not waiting anymore'; end if;

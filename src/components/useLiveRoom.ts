@@ -188,11 +188,13 @@ export function useLiveRoom(liveId: string, userId: string) {
   const sync = useCallback((s: LiveState) => {
     const onStage = s.me.role === "stage";
     const others = s.stage.filter((p) => p.user_id !== userId);
+    media.current?.crowd(s.stage.length);
     if (onStage && camera.current && !sending.current) {
       sending.current = true;
       const outgoing = () => camera.current?.getTracks() ?? [];
       if (!s.voice) slot.current ??= openSlot();
       const sent = outgoing(), room = connect();
+      room.crowd(s.stage.length);
       room.send(new MediaStream(s.voice ? sent.filter((t) => t.kind === "audio") : sent), s.voice ? null : slot.current?.track).then(() => {
         // Changed camera or microphone while still connecting: send the one they have now.
         for (const track of outgoing()) if (!sent.includes(track) || track === screen.current?.video) void room.replace(track, track === screen.current?.video);

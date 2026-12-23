@@ -237,7 +237,7 @@ export const checkLivePicture = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!(await rpc<boolean>("wc70_check_start", { p_user: context.userId, p_live: data.liveId }))) return { ok: true as const };
     const { moderate } = await import("./moderation.server");
-    const verdict = await moderate("A picture from a public live video. It may show up to four people side by side.", [{ kind: "image", url: data.picture }], { requireMediaReview: true, workersImageReview: true });
+    const verdict = await moderate("A picture from a public live video. It may show many people side by side, in a grid. Check every one of them.", [{ kind: "image", url: data.picture }], { requireMediaReview: true, workersImageReview: true });
     // Couldn't be checked: leave the clock running. Four minutes without a passed check ends the live.
     if (verdict.needsReview) return { ok: true as const };
     await rpc("wc70_check_done", { p_live: data.liveId, p_ok: verdict.allowed });

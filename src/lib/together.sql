@@ -216,7 +216,7 @@ begin
   perform 1 from public.wc70_lives where id = p_live and ended_at is null for update;
   if not found then raise exception 'This live is over'; end if;
   if not public.wc72_may_step_up(me, p_live) then raise exception 'You can''t go up right now. Ask the host to let you in'; end if;
-  if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage' and user_id <> me) >= 4 then raise exception 'Four people are up already. Try again when somebody steps off'; end if;
+  if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage' and user_id <> me) >= 19 then raise exception 'The panel is full. Try again when somebody steps off'; end if;
   if exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and public.wc67_blocked(x.user_id, me)) then raise exception 'You can''t go up with the people on right now'; end if;
   update public.wc70_people set role = 'stage', muted = false, sent = '[]'::jsonb where live_id = p_live and user_id = me and role in ('watching', 'asking');
 end $$;
