@@ -101,7 +101,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, bus
       )}
       <Floating total={state.hearts} />
 
-      <div className="relative z-10 mt-auto grid gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 mt-auto grid grid-cols-1 gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ul ref={chat} aria-label="Live chat" className={`mr-16 grid ${stage.length > 1 ? "max-h-28" : "max-h-44"} content-end gap-1.5 overflow-y-auto text-sm [overflow-anchor:none]`}>
           {state.chat.map((m) => <li key={m.id} className="w-fit max-w-full break-words rounded-2xl bg-black/45 px-3 py-1.5"><span className="font-bold text-white/75">{m.username}</span> {m.body}</li>)}
         </ul>
