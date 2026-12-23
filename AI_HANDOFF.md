@@ -167,6 +167,10 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 
 - Invites: `wc72_invites`. Anyone in a live can invite any member. In a friends live, someone who isn't the host's friend waits (`status = 'wait'`) until the host says yes, and only then can `wc70_can_watch()` let them in. Blocks and removals always win.
 
+## Claude update: Together redesign (2026-12-23)
+Looks only: no database, server or safety-check changes. `Together.tsx` gives each part one color (`PARTS`, passed down as `--tg`), and the forms stay folded in `Hero` until opened. Blind posts are a swipe deck that holds the card after a vote to show who it was. Chains play like a flipbook. Letters open from an envelope. Sealed capsules fill up as their day gets closer. All motion is in `styles.css` under `wc-tg-` and turns off for reduced motion.
+Friends lives now ask people to confirm they're 16 or older. This is a checkbox, not an age check. Public lives still say 18 or older. On 2026-12-23 the owner had all 75 batch 18+ approvals (`wc70_adults`) cleared and kept public lives on, so members have to be approved one at a time in Safety center.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

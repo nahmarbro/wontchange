@@ -96,6 +96,43 @@ it("shows a travelling letter without its words, and a sealed capsule with only 
   expect(screen.queryByText("Report")).toBeNull();
 });
 
+it("keeps the card up after a vote to show who it was, then moves on", async () => {
+  const blind = { photo: null, at: "", mine: false, vote: null, by: null, yes: null, no: null, can_remove: false };
+  data.wc72_blind_list = [{ ...blind, id: some, body: "crocs are fine" }, { ...blind, id: other, body: "soup is a drink" }];
+  show(<Together userId={me} tab="blind" />);
+  await screen.findByText("crocs are fine");
+  expect(screen.queryByText("soup is a drink")).toBeNull();
+  data.wc72_blind_list = [{ ...blind, id: some, body: "crocs are fine", vote: true, by: nova, yes: 3, no: 1 }, { ...blind, id: other, body: "soup is a drink" }];
+  fireEvent.click(screen.getByText("AGREE"));
+  expect(await screen.findByText("75% agree")).toBeInTheDocument();
+  expect(screen.getByText("@nova")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("NEXT ONE (1 LEFT)"));
+  expect(screen.getByText("soup is a drink")).toBeInTheDocument();
+  expect(screen.getByText("Names revealed")).toBeInTheDocument();
+});
+
+it("marks a letter as read only once its envelope is opened", async () => {
+  data.wc72_letter_list = { inbox: [{ id: some, by: nova, here: true, read: false, at: "2026-12-01T12:00:00Z", body: "miss you" }], sent: [], friends: [nova] };
+  show(<Together userId={me} tab="mail" />);
+  const envelope = await screen.findByText("OPEN LETTER");
+  expect(screen.queryByText("miss you")).toBeNull();
+  expect(called("wc72_letter_read")).toBe(false);
+  fireEvent.click(envelope);
+  expect(await screen.findByText("miss you")).toBeInTheDocument();
+  await waitFor(() => expect(called("wc72_letter_read")).toBe(true));
+});
+
+it("shows a chain's newest photo and only offers a turn to people who may add", async () => {
+  const link = (n: string, caption: string) => ({ id: n, by: nova, photo: path, caption, can_remove: false });
+  data.wc72_chain_list = [{ id: some, topic: "Shoes today", by: nova, can_add: false, links: [link("a", "first"), link("b", "second")] }];
+  show(<Together userId={me} tab="chains" />);
+  expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+  expect(screen.getByText("second")).toBeInTheDocument();
+  expect(screen.queryByText("Your turn")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Photo 1 by nova"));
+  expect(screen.getByText("first")).toBeInTheDocument();
+});
+
 it("leaves the profile alone if the guestbook can't load, and asks before deleting", async () => {
   h.rpc.mockResolvedValueOnce({ data: null, error: { code: "42883", message: "missing" } });
   const bad = show(<GuestbookSection ownerId={other} userId={me} />);
