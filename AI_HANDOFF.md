@@ -134,7 +134,7 @@ Branch `feature/prompt-stickers-duos`, merged to main with the owner's approval.
 - Duos (`Duos.tsx`, `DuoPage.tsx`, `/duo/$id`): mutual followers only, one duo each, nothing public until the second person accepts, either can leave. Hidden if either is paused or blocks the other. Requests show on your profile and in Notifications.
 
 ## Claude update: lives (2026-12-23)
-Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied to production as migration `wc70_lives`. Needs two Worker secrets: `REALTIME_APP_ID` and `REALTIME_APP_SECRET` (Cloudflare dashboard, Realtime > Serverless SFU). Until both exist, the feed row is hidden or the page says live isn't set up.
+Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied to production as migrations `wc70_lives` and `wc70_live_room_update`. Needs two Worker secrets: `REALTIME_APP_ID` and `REALTIME_APP_SECRET` (Cloudflare dashboard, Realtime > Serverless SFU). Until both exist, the feed row is hidden or the page says live isn't set up.
 - Media: Cloudflare Realtime SFU. `live-media.ts` is the browser connection (one RTCPeerConnection for sending and receiving, every step queued). `live.functions.ts` asks the database, then calls Cloudflare. Session ids and the key never reach the browser.
 - Browsers poll `wc70_beat()` on Supabase every 3 seconds instead of the Worker, because the free Worker plan has a daily request limit for the whole app.
 - Friends lives: mutual followers only. Up to 4 on camera, 50 in the room, 10 lives at once. Blocks are checked everywhere with `wc67_blocked()`.
