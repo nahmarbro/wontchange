@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Pin, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Pin, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { watchTalking } from "@/lib/talking";
 import { fitScore, GAMES, type Game } from "@/lib/live-games";
@@ -8,14 +8,23 @@ import { REPORT_REASONS, type LiveFound, type LivePerson, type LiveState, type L
 export type VoteAsk = { kind: "fit" } | { kind: "game"; game: Game; n: number } | { kind: "poll"; question: string; options: string[] };
 export type LiveActions = {
   startVote(ask: VoteAsk): void; vote(id: string, choice: number): void; endVote(id: string): void; pin(chatId: string | null): void; slow(seconds: number): void;
-  leave(): void; end(): void; ask(cameraOff: boolean): void; stopAsking(): void; stepOff(): void;
+  leave(): void; end(): void; minimize(): void; expand(): void; stepUp(cameraOff: boolean): void; ask(cameraOff: boolean): void; stopAsking(): void; stepOff(): void;
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
   find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
   helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
   setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
+const small = "grid size-11 shrink-0 place-items-center rounded-full";
 const pill = "rounded-full px-4 py-2.5 text-xs font-bold disabled:opacity-40";
+
+/** Starts again after something else in the app paused it. Waits a moment each time, and gives up once the stream has ended. */
+function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, play: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const again = () => { clearTimeout(timer); timer = setTimeout(() => { if (stream?.active) play(); }, 400); };
+  node.addEventListener("pause", again);
+  return () => { clearTimeout(timer); node.removeEventListener("pause", again); };
+}
 
 /** Plays one sound track, and starts it again when you come back to the page. */
 function useSound(stream: MediaStream | null, onBlocked: (sound: HTMLAudioElement) => void) {
@@ -27,18 +36,28 @@ function useSound(stream: MediaStream | null, onBlocked: (sound: HTMLAudioElemen
     const play = () => { if (stream && document.visibilityState === "visible" && node.paused) void node.play()?.catch((e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") onBlocked(node); }); };
     play();
     document.addEventListener("visibilitychange", play);
-    return () => document.removeEventListener("visibilitychange", play);
+    // Songs elsewhere in the app pause everything else when they start.
+    const stop = keepPlaying(node, stream, play);
+    return () => { document.removeEventListener("visibilitychange", play); stop(); };
   }, [stream, onBlocked]);
   return ref;
 }
 
-function Tile({ person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
+function Tile({ mini, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
   const video = useRef<HTMLVideoElement>(null), tile = useRef<HTMLDivElement>(null);
   // Sound plays on its own, not inside the video: phones pause videos when you leave the app, but let sound carry on.
   const sound = useSound(own ? null : stream, onBlocked), screen = useSound(own ? null : screenSound, onBlocked);
   const [hushed, setHushed] = useState(false);
   const [big, setBig] = useState(false);
-  useEffect(() => { if (video.current) { video.current.srcObject = stream; if (stream) void video.current.play()?.catch(() => undefined); } }, [stream]);
+  useEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    node.srcObject = stream;
+    if (!stream) return;
+    const play = () => { if (document.visibilityState === "visible") void node.play()?.catch(() => undefined); };
+    play();
+    return keepPlaying(node, stream, play);
+  }, [stream]);
   const silent = p.muted || quiet, showing = !!stream && !off && !(p.screen && (p.share_off || !shareAllowed));
   // The glow around them follows their voice.
   useEffect(() => {
@@ -46,13 +65,13 @@ function Tile({ person: p, avatar, stream, screenSound, shareSound, onShareSound
     return watchTalking(stream, (level) => tile.current?.style.setProperty("--talk", String(level)));
   }, [stream, silent]);
   // A shared screen can fill the whole window: real full screen where the browser has it, and a full-size view where it doesn't (iPhones).
-  const shared = p.screen && showing, full = big && shared;
+  const shared = p.screen && showing, full = big && shared && !mini;
   const grow = (on: boolean) => {
     setBig(on);
     if (on) void tile.current?.requestFullscreen?.().catch(() => undefined);
     else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   };
-  useEffect(() => { if (!shared) { setBig(false); if (tile.current && document.fullscreenElement === tile.current) void document.exitFullscreen().catch(() => undefined); } }, [shared]);
+  useEffect(() => { if (!shared || mini) { setBig(false); if (tile.current && document.fullscreenElement === tile.current) void document.exitFullscreen().catch(() => undefined); } }, [shared, mini]);
   useEffect(() => {
     if (!full) return;
     const left = () => { if (!document.fullscreenElement) setBig(false); }, key = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); };
@@ -62,13 +81,13 @@ function Tile({ person: p, avatar, stream, screenSound, shareSound, onShareSound
   const heard = own ? shareSound === "on" : !hushed && !p.share_muted;
   const corner = "grid size-11 place-items-center rounded-full bg-black/60 text-white disabled:opacity-50";
   return (
-    <div ref={tile} className={`wc-live-tile min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative rounded-3xl ${place}`}`}>
-      <div className={`absolute inset-0 overflow-hidden ${full ? "" : "rounded-3xl"} bg-neutral-900`} onDoubleClick={shared ? () => grow(!big) : undefined}>
+    <div ref={tile} className={`wc-live-tile min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative ${mini ? "rounded-xl" : "rounded-3xl"} ${place}`}`}>
+      <div className={`absolute inset-0 overflow-hidden ${full ? "" : mini ? "rounded-xl" : "rounded-3xl"} bg-neutral-900`} onDoubleClick={shared ? () => grow(!big) : undefined}>
         {!showing && avatar && <img src={avatar} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-35 blur-2xl" />}
         <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${mirror ? "-scale-x-100" : ""}`} />
         {!own && <audio ref={sound} autoPlay muted={p.muted} />}
         {!own && <audio ref={screen} data-screen-sound autoPlay muted={hushed || p.share_muted || !shared} />}
-        {shared && (
+        {shared && !mini && (
           <div className={`absolute right-2 z-10 flex gap-2 ${full ? "top-[max(0.5rem,env(safe-area-inset-top))]" : "top-2"}`}>
             {(!own || shareSound !== "none") && <button type="button" aria-pressed={!heard} disabled={p.share_muted} aria-label={p.share_muted ? "The host muted this screen" : heard ? (own ? "Mute your screen's sound for everyone" : "Mute this screen for you") : own ? "Unmute your screen's sound" : "Unmute this screen"} onClick={() => (own ? onShareSound(!heard) : setHushed(!hushed))} className={corner}>{heard && !p.share_muted ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}</button>}
             <button type="button" aria-label={full ? "Leave full screen" : "Full screen"} onClick={() => grow(!big)} className={corner}>{full ? <Minimize2 aria-hidden className="size-5" /> : <Maximize2 aria-hidden className="size-5" />}</button>
@@ -76,8 +95,8 @@ function Tile({ person: p, avatar, stream, screenSound, shareSound, onShareSound
         )}
         {!showing && (
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-4 text-white">
-            <div className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={p.username} className="relative size-20 border-2 border-white/80 text-2xl sm:size-28" /></div>
-            {!stream && <p className="text-xs text-white/75">{own ? "Starting…" : "Connecting…"}</p>}
+            <div className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={p.username} className={`relative border-2 border-white/80 ${mini ? "size-12 text-lg" : "size-20 text-2xl sm:size-28"}`} /></div>
+            {!stream && !mini && <p className="text-xs text-white/75">{own ? "Starting…" : "Connecting…"}</p>}
           </div>
         )}
         <p className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">{silent && <MicOff aria-label="Muted" className="size-3 shrink-0" />}{p.screen && <MonitorUp aria-label="Sharing their screen" className="size-3 shrink-0" />}<span className="truncate">{p.username}</span></p>
@@ -138,7 +157,7 @@ function VoteCard({ vote: v, userId, host, busy, act }: { vote: LiveVote; userId
   );
 }
 
-/** Anyone in the live can invite anyone. */
+/** Anyone in the live can invite anyone up on the panel. */
 function Invite({ friendsOnly, act, resolveAvatar }: { friendsOnly: boolean; act: LiveActions; resolveAvatar: (path: string | null) => string | null }) {
   const [text, setText] = useState("");
   const [found, setFound] = useState<LiveFound[] | null>(null);
@@ -151,7 +170,8 @@ function Invite({ friendsOnly, act, resolveAvatar }: { friendsOnly: boolean; act
     return () => { on = false; clearTimeout(timer); };
   }, [text]);
   return <>
-    <h2 className="text-lg font-bold">Invite people</h2>
+    <h2 className="text-lg font-bold">Invite people up</h2>
+    <p className="text-white/75">They can go up on the panel without asking. Four people fit.</p>
     <input aria-label="Find someone by username" maxLength={25} placeholder="Search a username" autoCapitalize="none" value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl bg-white/12 px-3 py-2.5 text-base placeholder:text-white/60" />
     {friendsOnly && <p className="text-xs text-white/75">This is a friends live, so the host decides on anyone who isn't their friend.</p>}
     <ul className="grid gap-1">{found?.map((p) => { const done = p.invited || sent.includes(p.id); return <li key={p.id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={done} onClick={() => { setSent((all) => [...all, p.id]); void act.invite(p.id).then((ok) => { if (!ok) setSent((all) => all.filter((x) => x !== p.id)); }); }} className={`${pill} ${done ? "bg-white/15" : "bg-white text-black"}`}>{done ? "Invited" : "Invite"}</button></li>; })}</ul>
@@ -197,8 +217,29 @@ function layout(stage: LivePerson[], shown: LivePerson | undefined) {
 /** Sharers can't hear their own screen, so say so when no sound is going out. */
 const noSound = () => (/Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? "Your screen has no sound. This browser can't share it, so use Chrome or Edge." : "Your screen has no sound. To add it, share again, pick a tab, and turn on \"Also share tab audio\".");
 
-export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar }: {
-  state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
+/** The small window can be dragged to any corner. */
+function useCorner() {
+  const box = useRef<HTMLDivElement>(null), from = useRef<{ x: number; y: number } | null>(null), dragged = useRef(false);
+  const [corner, setCorner] = useState({ top: false, left: false });
+  const [pull, setPull] = useState<{ x: number; y: number } | null>(null);
+  const drop = () => {
+    const r = box.current?.getBoundingClientRect();
+    if (from.current && dragged.current && r) setCorner({ top: r.top + r.height / 2 < innerHeight / 2, left: r.left + r.width / 2 < innerWidth / 2 });
+    from.current = null; setPull(null);
+  };
+  return {
+    box, dragged,
+    style: { [corner.top ? "top" : "bottom"]: `max(0.75rem, env(safe-area-inset-${corner.top ? "top" : "bottom"}))`, [corner.left ? "left" : "right"]: "0.75rem", ...(pull ? { transform: `translate(${pull.x}px, ${pull.y}px)` } : {}) },
+    handle: {
+      onPointerDown: (e: PointerEvent) => { if (!e.isPrimary) return; from.current = { x: e.clientX, y: e.clientY }; dragged.current = false; e.currentTarget.setPointerCapture?.(e.pointerId); },
+      onPointerMove: (e: PointerEvent) => { if (!from.current) return; const x = e.clientX - from.current.x, y = e.clientY - from.current.y; if (dragged.current || Math.hypot(x, y) > 8) { dragged.current = true; setPull({ x, y }); } },
+      onPointerUp: drop, onPointerCancel: drop,
+    },
+  };
+}
+
+export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar }: {
+  mini?: boolean; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice, allow, extras } = state;
@@ -206,6 +247,7 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
   const runs = me.host || !!me.helper;
   const helps = (id: string) => !!state.people?.find((p) => p.user_id === id)?.helper;
   const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | null>(null);
+  const corner = useCorner();
   const [hideChat, setHideChat] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -221,7 +263,7 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
   // Your own screen shows at once, without waiting for the next check-in.
   const people = stage.map((p) => (p.user_id === userId ? { ...p, screen: sharing } : p));
   const sharer = people.find((p) => p.screen && !p.share_off && mayShare(p));
-  const { grid, place } = layout(people, sharer);
+  const { grid, place } = mini ? { grid: people.length > 1 ? "grid-cols-2" : "", place: (p: LivePerson, i: number) => (p.id === sharer?.id || (!sharer && people.length === 3 && i === 0) ? "order-first col-span-2" : "") } : layout(people, sharer);
   const own = people.find((p) => p.user_id === userId);
   const shareStopped = !!own && (own.share_off || !mayShare(own));
   // Leave room to actually see the outfit.
@@ -229,8 +271,8 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
   const canChat = me.can_talk && (allow.chat || me.host);
 
   return (
-    <div className="dark fixed inset-0 z-[70] flex flex-col bg-[#0a0a0b] text-white">
-      <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div ref={corner.box} role={mini ? "region" : undefined} aria-label={mini ? "Live window" : undefined} style={mini ? corner.style : undefined} className={`dark fixed flex flex-col text-white ${mini ? "z-[60] h-60 w-44 rounded-2xl bg-neutral-950 shadow-2xl ring-1 ring-white/20" : "inset-0 z-[70] bg-[#0a0a0b]"}`}>
+      {!mini && <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <ProfileAvatar src={resolveAvatar(state.host.avatar_url)} name={state.host.username} className="size-10" />
           <div className="min-w-0">
@@ -238,22 +280,24 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
             <p className="flex items-center gap-1.5 text-[11px] font-bold"><span className="rounded-full bg-[#e5173f] px-1.5 py-px">LIVE</span><span className="text-white/75">{state.is_public ? "Public" : "Friends"}</span><span className="flex items-center gap-1 text-white/75"><Eye aria-label="Watching" className="size-3" />{state.watching}</span></p>
           </div>
         </div>
+        <button type="button" aria-label="Look around the app" className={round} onClick={act.minimize}><ChevronDown aria-hidden className="size-6" /></button>
         <button type="button" aria-label="Settings" className={round} onClick={() => setPanel("settings")}><Settings aria-hidden className="size-5" /></button>
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} className={round} onClick={() => (me.host ? setPanel("leave") : act.leave())}><X aria-hidden className="size-5" /></button>
-      </header>
-      {(trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
+      </header>}
+      {!mini && (trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
 
-      {sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound()}</p>}
+      {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound()}</p>}
 
-      <div ref={stageRef} className={`relative mx-3 mt-3 grid min-h-0 flex-1 gap-2 ${grid}`}>
-        {people.map((p, i) => <Tile key={p.id} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
+      <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : "mx-3 mt-3 gap-2"} ${grid}`}>
+        {people.map((p, i) => <Tile key={p.id} mini={mini} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
-        {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-5 py-3 text-sm font-bold text-black">Tap for sound</button>}
+        {mini && <button type="button" aria-label="Back to the live" {...corner.handle} onClick={() => { if (corner.dragged.current) corner.dragged.current = false; else act.expand(); }} className="absolute inset-0 z-10 touch-none rounded-2xl"><span className="absolute left-2.5 top-2.5 rounded-full bg-[#e5173f] px-2 py-0.5 text-[11px] font-bold">LIVE</span></button>}
+        {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}
       </div>
-      {extras.vote && <VoteCard vote={extras.vote} userId={userId} host={me.host} busy={busy} act={act} />}
-      <Floating total={state.hearts} />
+      {!mini && extras.vote && <VoteCard vote={extras.vote} userId={userId} host={me.host} busy={busy} act={act} />}
+      {!mini && <Floating total={state.hearts} />}
 
-      <div className="relative z-10 grid grid-cols-1 gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+      {!mini && <div className="relative z-10 grid grid-cols-1 gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         {!hideChat && !rating && extras.pinned && (
           <p className="flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-sm"><Pin aria-label="Pinned" className="size-4 shrink-0" /><span className="min-w-0 flex-1 break-words"><strong>{extras.pinned.username}</strong> {extras.pinned.body}</span>{me.host && <button type="button" aria-label="Unpin" disabled={busy} onClick={() => act.pin(null)} className="grid size-8 shrink-0 place-items-center"><X aria-hidden className="size-4" /></button>}</p>
         )}
@@ -274,7 +318,11 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
           {me.role === "stage" && <button type="button" aria-label="Play" onClick={() => setPanel("play")} className={round}><Trophy aria-hidden className="size-5" /></button>}
           <button type="button" aria-label="Invite people" onClick={() => setPanel("invite")} className={round}><UserPlus aria-hidden className="size-5" /></button>
           {runs && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
-          {!me.host && me.can_talk && me.role === "watching" && (allow.ask ? <>
+          {!me.host && me.can_talk && me.role === "watching" && (extras.up ? <>
+            <p className="w-full text-sm"><strong>@{extras.up}</strong> invited you up.</p>
+            <button type="button" disabled={busy} onClick={() => act.stepUp(false)} className={`${pill} bg-white text-black`}>Go up</button>
+            {!voice && <button type="button" disabled={busy} onClick={() => act.stepUp(true)} className={`${pill} bg-white/12`}>Go up with camera off</button>}
+          </> : allow.ask ? <>
             <button type="button" disabled={busy} onClick={() => act.ask(false)} className={`${pill} bg-white text-black`}>Ask to join</button>
             {!voice && <button type="button" disabled={busy} onClick={() => act.ask(true)} className={`${pill} bg-white/12`}>Join with camera off</button>}
           </> : <p className="text-xs text-white/75">The host isn't letting people join right now.</p>)}
@@ -291,11 +339,20 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
           {!me.host && <button type="button" aria-label="Report this live" onClick={() => setPanel("report")} className={round}><Flag aria-hidden className="size-5" /></button>}
           <button type="button" aria-label="Send a heart" onClick={act.heart} className={round}><Heart aria-hidden fill="currentColor" className="size-5 text-[#ff3b5c]" /></button>
         </div>
-      </div>
+      </div>}
 
-      {panel && (
+      {mini && me.role === "watching" && extras.up && me.can_talk && <button type="button" onClick={act.expand} className="mx-1 min-h-9 rounded-lg bg-white px-2 text-xs font-bold text-black">You're invited up</button>}
+      {mini && <div className="flex shrink-0 items-center justify-end p-1">
+        {me.role === "stage" ? <>
+          <button type="button" aria-pressed={quiet} aria-label={quiet ? "Unmute yourself" : "Mute yourself"} onClick={() => act.setQuiet(!quiet)} className={`${small} mr-auto ${quiet ? "bg-white text-black" : ""}`}>{quiet ? <MicOff aria-hidden className="size-5" /> : <Mic aria-hidden className="size-5" />}</button>
+          {!voice && <button type="button" aria-pressed={!camOff && !sharing} aria-label={camOff || sharing ? "Turn camera on" : "Turn camera off"} disabled={busy} onClick={() => act.setCamera(camOff || sharing)} className={`${small} mr-auto ${camOff ? "bg-white text-black" : ""}`}>{camOff || sharing ? <VideoOff aria-hidden className="size-5" /> : <Video aria-hidden className="size-5" />}</button>}
+        </> : <p className="mr-auto min-w-0 truncate pl-2 text-xs font-bold">@{state.host.username}</p>}
+        <button type="button" aria-label={me.host ? "End live" : "Leave live"} onClick={() => { if (me.host) { setPanel("leave"); act.expand(); } else act.leave(); }} className={small}><X aria-hidden className="size-5" /></button>
+      </div>}
+
+      {panel && !mini && (
         <div className="absolute inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people" }[panel]} className="grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:max-w-md sm:rounded-3xl">
+          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up" }[panel]} className="grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:max-w-md sm:rounded-3xl">
             {panel === "leave" && <>
               <h2 className="text-lg font-bold">End this live?</h2>
               <p className="text-white/75">It stops for everyone. Nothing was recorded.</p>
@@ -319,7 +376,7 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
                 <Toggle label="Show chat" on={!hideChat} onChange={(on) => setHideChat(!on)} />
               </Section>
               {me.host && <Section title="Everyone else">
-                <Toggle label="Let people ask to join" on={allow.ask} disabled={busy} onChange={(ask) => act.options({ ...allow, ask })} />
+                <Toggle label="Let people ask to join" note="When this is off, only people you invite can come up." on={allow.ask} disabled={busy} onChange={(ask) => act.options({ ...allow, ask })} />
                 <Toggle label="Let people chat" on={allow.chat} disabled={busy} onChange={(chatOn) => act.options({ ...allow, chat: chatOn })} />
                 <Toggle label="Slow chat" note="One message every 10 seconds each" on={extras.slow > 0} disabled={busy} onChange={(on) => act.slow(on ? 10 : 0)} />
                 <Toggle label="Let people share their screen" on={allow.share} disabled={busy} onChange={(share) => act.options({ ...allow, share })} />
@@ -330,7 +387,7 @@ export function LiveRoomView({ state, userId, streams, sounds, shareSound, mine,
             {panel === "play" && <Play host={me.host} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
             {panel === "people" && runs && <>
               {invites.length > 0 && <Section title="Invited, waiting for your OK">
-                {invites.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1"><span className="block truncate">@{p.username}</span><span className="block truncate text-xs text-white/70">invited by @{p.by}</span></span><button type="button" disabled={busy} aria-label={`Let @${p.username} watch`} onClick={() => act.answerInvite(p.user_id, true)} className={`${pill} bg-white text-black`}>OK</button><button type="button" disabled={busy} aria-label={`Don't let @${p.username} watch`} onClick={() => act.answerInvite(p.user_id, false)} className={`${pill} bg-white/15`}>No</button></div>)}
+                {invites.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1"><span className="block truncate">@{p.username}</span><span className="block truncate text-xs text-white/70">invited by @{p.by}</span></span><button type="button" disabled={busy} aria-label={`Let @${p.username} in`} onClick={() => act.answerInvite(p.user_id, true)} className={`${pill} bg-white text-black`}>OK</button><button type="button" disabled={busy} aria-label={`Don't let @${p.username} in`} onClick={() => act.answerInvite(p.user_id, false)} className={`${pill} bg-white/15`}>No</button></div>)}
               </Section>}
               {!!state.asking?.length && <Section title="Want to join">
                 {state.asking!.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={busy || stage.length >= 4} onClick={() => act.answer(p.user_id, true)} className={`${pill} bg-white text-black`}>Let in</button><button type="button" disabled={busy} onClick={() => act.answer(p.user_id, false)} className={`${pill} bg-white/15`}>Not now</button></div>)}

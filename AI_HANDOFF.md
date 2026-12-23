@@ -171,6 +171,14 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 Looks only: no database, server or safety-check changes. `Together.tsx` gives each part one color (`PARTS`, passed down as `--tg`), and the forms stay folded in `Hero` until opened. Blind posts are a swipe deck that holds the card after a vote to show who it was. Chains play like a flipbook. Letters open from an envelope. Sealed capsules fill up as their day gets closer. All motion is in `styles.css` under `wc-tg-` and turns off for reduced motion.
 The friends lives checkbox now says 16 or older. It is a checkbox, not an age check. Public lives still say 18 or older. On 2026-12-23 the owner confirmed that all current members are 18 or older, so the 77 active ones were approved in `wc70_adults`. New members have to be approved one at a time in Safety center.
 
+## Claude update: look around during a live, invites onto the panel, Change my mind colors (2026-12-23)
+- `LiveDock` (in `__root.tsx`) draws the live, not the `/live/$id` page. That page only calls `joinLive(id)`. On any other page the same `LiveRoom` stays mounted with `mini`, so nobody reconnects. Never put the live back inside a route, and don't move or conditionally wrap the stage `<div>` in `LiveRoomView`: the audio and video elements have to survive the size change.
+- During a live, `LiveDock` follows plain same-site links without a reload. `window.location` changes and refreshing still leave the live.
+- Invites are now a pass onto the panel: `wc72_invites.stage`, `wc72_may_step_up()`, and `wc72_step_up()` (called by the browser). The camera never turns on until the invited person taps. Limits kept: four on the panel, blocks, 18+ approval in public lives, and the host's OK for strangers in friends lives. When the host turns joining off, only the host's own invites count. `wc70_people.benched` is set when somebody else takes you off; then only the host can bring you back.
+- Applied to production as migration `wc73_invites_onto_the_panel`.
+- `Minds.tsx` uses five solid colors (`COLORS`) with black text.
+- Not tested: real phones, and lives between real accounts.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

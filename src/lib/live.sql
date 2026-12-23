@@ -56,7 +56,8 @@ alter table public.wc70_people
   add column if not exists cam_off boolean not null default false,     -- on the live with their camera off
   add column if not exists screen boolean not null default false,      -- showing their screen instead of a camera
   add column if not exists share_muted boolean not null default false, -- the host muted the sound of their screen
-  add column if not exists share_off boolean not null default false;   -- the host stopped them from sharing
+  add column if not exists share_off boolean not null default false,   -- the host stopped them from sharing
+  add column if not exists benched boolean not null default false;     -- taken off the panel: only the host can bring them back
 alter table public.wc70_lives
   add column if not exists allow_ask boolean not null default true,
   add column if not exists allow_chat boolean not null default true,
@@ -117,6 +118,7 @@ create table if not exists public.wc72_invites (
   created_at timestamptz not null default now(),
   unique (live_id, user_id)
 );
+alter table public.wc72_invites add column if not exists stage boolean not null default false; -- they can go up on the panel without asking
 create index if not exists wc72_invites_user on public.wc72_invites (user_id);
 create index if not exists wc72_invites_by on public.wc72_invites (by_id);
 
@@ -280,7 +282,7 @@ begin
   if not public.wc70_can_talk(p_user, p_live) then raise exception 'They can''t join this one'; end if;
   if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage') >= 4 then raise exception 'Four people are on already. Take someone off first'; end if;
   if exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and public.wc67_blocked(x.user_id, p_user)) then raise exception 'They can''t join with the people on right now'; end if;
-  update public.wc70_people set role = 'stage', muted = false, sent = '[]'::jsonb where live_id = p_live and user_id = p_user and role = 'asking' and beat_at > now() - interval '30 seconds';
+  update public.wc70_people set role = 'stage', muted = false, benched = false, sent = '[]'::jsonb where live_id = p_live and user_id = p_user and role = 'asking' and beat_at > now() - interval '30 seconds';
   if not found then raise exception 'They''re not waiting anymore'; end if;
 end $$;
 
@@ -421,7 +423,7 @@ begin
   if not (l.host_id = p_user or public.is_staff(p_user) or (public.wc72_is_helper(p_user, p_live) and not public.wc72_is_helper(p_target, p_live)) or (p_target = p_user and not p_remove)) then raise exception 'Only the host can do that'; end if;
   select * into x from public.wc70_people where live_id = p_live and user_id = p_target for update;
   if not found then return null; end if;
-  update public.wc70_people set role = case when p_remove or role = 'removed' then 'removed' else 'watching' end, sent = '[]'::jsonb, session_id = case when p_remove then null else session_id end where id = x.id;
+  update public.wc70_people set role = case when p_remove or role = 'removed' then 'removed' else 'watching' end, sent = '[]'::jsonb, session_id = case when p_remove then null else session_id end, benched = benched or p_user <> p_target where id = x.id;
   if p_remove then delete from public.wc70_chat where live_id = p_live and user_id = p_target; end if;
   return jsonb_build_object('session', x.session_id, 'mids', (select coalesce(jsonb_agg(t->>'mid'), '[]'::jsonb) from jsonb_array_elements(x.sent) t) || case when p_remove then x.got else '[]'::jsonb end);
 end $$;

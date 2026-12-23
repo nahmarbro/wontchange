@@ -226,3 +226,12 @@
 .wc-tg-unfold { transform-origin: top; animation: wc-tg-unfold 460ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
 @keyframes wc-tg-unfold { from { opacity: 0.3; transform: perspective(900px) rotateX(-55deg); } }
 @media (prefers-reduced-motion: reduce) { .wc-tg-rise, .wc-tg-flip, .wc-tg-grow, .wc-tg-snap, .wc-tg-wait, .wc-tg-drift, .wc-tg-unfold { animation: none; } .wc-tg-env > span { transition: none; } }
+
+/* Change my mind: the title drops in one word at a time, and the verdict lands like a rubber stamp. */
+.wc-mind-slab { animation: wc-mind-slab 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.wc-mind-slab:nth-child(2) { animation-delay: 90ms; }
+.wc-mind-slab:nth-child(3) { animation-delay: 180ms; }
+@keyframes wc-mind-slab { from { opacity: 0; translate: 0 -24px; } }
+.wc-mind-stamp { animation: wc-mind-stamp 300ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+@keyframes wc-mind-stamp { from { opacity: 0; scale: 1.7; } }
+@media (prefers-reduced-motion: reduce) { .wc-mind-slab, .wc-mind-stamp { animation: none; } }

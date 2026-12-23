@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Radio } from "lucide-react";
+import { Radio, X } from "lucide-react";
 import { toast } from "sonner";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { Plans } from "@/components/Plans";
@@ -10,6 +10,7 @@ import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
+import { leaveLive, setHosting, useLiveDock } from "@/lib/live-dock";
 import type { LiveFound, LiveList, LiveStaffState } from "@/lib/live";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
@@ -40,6 +41,7 @@ const choice = "rounded-xl border p-3 text-left text-sm disabled:opacity-50";
 
 export function GoLive({ userId }: { userId: string }) {
   const navigate = useNavigate();
+  const dock = useLiveDock();
   const lives = useQuery(livesQuery(userId));
   const ready = useQuery({ queryKey: ["live-ready"], queryFn: () => liveReady(), staleTime: 60_000, retry: false });
   const [title, setTitle] = useState("");
@@ -69,13 +71,14 @@ export function GoLive({ userId }: { userId: string }) {
   const open = !!list?.on && !!ready.data?.ready;
   return (
     <div className="grid grid-cols-1 gap-8">
+      {dock.hosting && dock.id && <Link to="/live/$id" params={{ id: dock.id }} className="flex items-center gap-3 rounded-xl bg-[#e5173f] p-4 text-sm font-bold text-white"><Radio aria-hidden className="size-5" />You're live right now. Go back to it</Link>}
       {list && list.lives.length > 0 && (
         <section className="grid gap-3"><h2 className="font-display text-sm font-bold">On now</h2>
           {list.lives.map((l) => <Link key={l.id} to="/live/$id" params={{ id: l.id }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-11" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{l.title}</span><span className="block truncate text-xs text-muted-foreground">@{l.username}, {l.is_public ? "public" : "friends"}, {l.watching} watching</span></span>{l.reports > 0 && <span className="text-xs font-bold text-destructive">{l.reports} reported</span>}</Link>)}
         </section>
       )}
       {(lives.isError || (list && ready.data && !open)) && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">{lives.isError ? "Lives aren't available right now." : list && !list.on ? "Lives are paused right now." : "Live isn't set up yet."}</p>}
-      {open && (
+      {open && !dock.hosting && (
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>
           {!camOff && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
             <video ref={preview} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
@@ -114,14 +117,16 @@ function picture(stage: HTMLElement | null) {
   return canvas.toDataURL("image/jpeg", 0.7);
 }
 
-export function LiveRoom({ liveId, userId }: { liveId: string; userId: string }) {
+export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; userId: string; mini?: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const room = useLiveRoom(liveId, userId);
   const { state, over, checkNo, refresh, takeCamera, dropCamera } = room;
   const stage = useRef<HTMLDivElement>(null);
   const done = useRef(false);
-  const leave = () => { void qc.invalidateQueries({ queryKey: ["lives", userId] }); void navigate({ to: "/" }); };
+  const leave = () => { void qc.invalidateQueries({ queryKey: ["lives", userId] }); leaveLive(); if (!mini) void navigate({ to: "/" }); };
+  const hosting = !!state?.me.host && !over;
+  useEffect(() => setHosting(liveId, hosting), [liveId, hosting]);
   const work = useMutation({ mutationFn: (job: () => Promise<unknown>) => job(), onSuccess: refresh, onError: problem });
 
   useEffect(() => {
@@ -154,16 +159,25 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkNo, liveId]);
 
-  if (over) return (
-    <main className="mx-auto max-w-xl px-5 py-24 text-center"><h1 className="font-display text-3xl font-extrabold">{done.current ? "Your live is over." : over}</h1><button type="button" onClick={leave} className="mt-6 text-sm underline">Back to the feed</button></main>
+  if (mini && (over || !state)) return (
+    <div role="status" className="dark fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-2xl bg-neutral-900 py-1 pl-4 pr-1 text-sm text-white shadow-lg">{over ?? room.trouble ?? "Joining the live…"}<button type="button" aria-label={over ? "Close" : "Leave live"} onClick={leave} className="grid size-11 shrink-0 place-items-center"><X aria-hidden className="size-5" /></button></div>
   );
-  if (!state) return <main className="mx-auto max-w-xl px-5 py-24 text-center text-sm text-muted-foreground">{room.trouble ?? "Joining…"}</main>;
+  if (over) return (
+    <main className="fixed inset-0 z-[70] bg-background px-5 py-24 text-center"><h1 className="font-display text-3xl font-extrabold">{done.current ? "Your live is over." : over}</h1><button type="button" onClick={leave} className="mt-6 text-sm underline">Back to the feed</button></main>
+  );
+  if (!state) return <main className="fixed inset-0 z-[70] bg-background px-5 py-24 text-center text-sm text-muted-foreground"><p>{room.trouble ?? "Joining…"}</p><button type="button" onClick={leave} className="mt-6 min-h-11 underline">Back to the feed</button></main>;
+
+  // Get the camera now, while they're tapping, so phones allow it. It's let go again if the live says no.
+  const withCamera = (off: boolean, step: () => Promise<unknown>) => work.mutate(async () => { const stream = await openCamera(state.voice, off); try { await step(); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } });
 
   const act: LiveActions = {
     leave,
     end: () => { done.current = state.me.host; work.mutate(() => endLive({ data: { liveId } })); },
-    // Ask for the camera now, while they're tapping, so phones allow it. Nothing is sent until the host lets them in.
-    ask: (off) => work.mutate(async () => { const stream = await openCamera(state.voice, off); try { await liveRpc("wc70_ask", { p_live: liveId, p_on: true }); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } }),
+    minimize: () => void navigate({ to: "/" }),
+    expand: () => void navigate({ to: "/live/$id", params: { id: liveId } }),
+    // Nothing is sent until the host lets them in.
+    ask: (off) => withCamera(off, () => liveRpc("wc70_ask", { p_live: liveId, p_on: true })),
+    stepUp: (off) => withCamera(off, () => liveRpc("wc72_step_up", { p_live: liveId })),
     stopAsking: () => work.mutate(async () => { await liveRpc("wc70_ask", { p_live: liveId, p_on: false }); dropCamera(); }),
     stepOff: () => work.mutate(() => takeOffLive({ data: { liveId } })),
     answer: (user, yes) => work.mutate(() => liveRpc("wc70_answer", { p_live: liveId, p_user: user, p_yes: yes })),
@@ -180,7 +194,7 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     pin: (id) => work.mutate(() => liveRpc("wc71_pin", { p_live: liveId, p_chat: id })),
     slow: (seconds) => work.mutate(() => liveRpc("wc71_slow", { p_live: liveId, p_seconds: seconds })),
     find: (text) => liveRpc("wc72_invite_find", { p_live: liveId, p_text: text }) as Promise<LiveFound[]>,
-    invite: (user) => liveRpc("wc72_invite", { p_live: liveId, p_user: user }).then((r) => { toast.success(r === "wait" ? "Sent to the host to approve." : "Invited."); return true; }, (e: unknown) => { problem(e); return false; }),
+    invite: (user) => liveRpc("wc72_invite", { p_live: liveId, p_user: user }).then((r) => { toast.success(r === "wait" ? "Sent to the host to approve." : r === "watch" ? "Invited to watch. Only members approved as 18+ can go up in a public live." : "Invited. They can go up whenever they want."); return true; }, (e: unknown) => { problem(e); return false; }),
     answerInvite: (user, yes) => work.mutate(() => liveRpc("wc72_invite_answer", { p_live: liveId, p_user: user, p_yes: yes })),
     helper: (user, on) => work.mutate(() => liveRpc("wc72_helper", { p_live: liveId, p_user: user, p_on: on })),
     share: (user, muted, off) => work.mutate(() => liveRpc("wc70_share", { p_live: liveId, p_user: user, p_muted: muted, p_off: off })),
@@ -194,7 +208,7 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

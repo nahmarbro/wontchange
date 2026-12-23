@@ -30,6 +30,9 @@ create or replace function public.wc71_extras(p_user uuid, p_live uuid) returns 
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
     'slow', l.slow_seconds,
+    -- Who invited you up, while you can still go.
+    'up', case when public.wc72_may_step_up(p_user, l.id) and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'stage')
+      then (select b.username from public.wc72_invites i join public.profiles b on b.id = i.by_id where i.live_id = l.id and i.user_id = p_user) end,
     -- Only the host sees who is waiting to be let in by an invite.
     'invites', case when l.host_id = p_user then coalesce((select jsonb_agg(jsonb_build_object('user_id', i.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'by', b.username) order by i.created_at)
       from public.wc72_invites i join public.profiles u on u.id = i.user_id and not u.suspended join public.profiles b on b.id = i.by_id where i.live_id = l.id and i.status = 'wait' and not public.wc67_blocked(p_user, i.user_id)), '[]'::jsonb) end,

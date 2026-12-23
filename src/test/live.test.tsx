@@ -132,11 +132,12 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
   me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
-const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none") => {
-  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none", mini = false) => {
+  const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
   act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
-  render(<LiveRoomView state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
-  return act;
+  const view = (small: boolean) => <LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />;
+  const shown = render(view(mini));
+  return Object.assign(act, { resize: (small: boolean) => shown.rerender(view(small)) });
 };
 
 it("gives people who can only watch no way to chat or join", () => {
@@ -342,6 +343,41 @@ it("lets someone who's only watching invite people, and asks the host about stra
   const host = room(state({ host: true, role: "stage" }, { asking: [], people: [], extras: { slow: 0, pinned: null, vote: null, invites: [{ user_id: "s", username: "sky", avatar_url: null, by: "dex" }] } }), "h");
   fireEvent.click(screen.getByText("1 wants to join"));
   expect(screen.getByText("invited by @dex")).toBeInTheDocument();
-  fireEvent.click(screen.getByLabelText("Let @sky watch"));
+  fireEvent.click(screen.getByLabelText("Let @sky in"));
   expect(host.answerInvite).toHaveBeenCalledWith("s", true);
+});
+
+it("lets somebody who was invited go up without asking", () => {
+  const act = room(state({}, { extras: { slow: 0, up: "dex", pinned: null, vote: null } }));
+  expect(screen.queryByText("Ask to join")).toBeNull();
+  expect(act.stepUp).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Go up with camera off"));
+  expect(act.stepUp).toHaveBeenCalledWith(true);
+  cleanup();
+  room(state({ can_talk: false }, { extras: { slow: 0, up: "dex", pinned: null, vote: null } }));
+  expect(screen.queryByText("Go up")).toBeNull();
+});
+
+it("shrinks to a small window without restarting anyone's sound or picture", () => {
+  const act = room(state({ role: "stage" }, { stage: [...state({}).stage, { ...state({}).stage[0]!, id: "p2", user_id: "z", username: "zed" }] }));
+  fireEvent.click(screen.getByLabelText("Look around the app"));
+  expect(act.minimize).toHaveBeenCalled();
+  const before = [...document.querySelectorAll("audio, video")];
+  act.resize(true);
+  expect([...document.querySelectorAll("audio, video")]).toEqual(before);
+  expect(before.every((n) => n.isConnected)).toBe(true);
+  expect(screen.queryByLabelText("Say something")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Mute yourself"));
+  expect(act.setQuiet).toHaveBeenCalledWith(true);
+  fireEvent.click(screen.getByLabelText("Back to the live"));
+  expect(act.expand).toHaveBeenCalled();
+});
+
+it("asks a host before ending the live from the small window", () => {
+  const act = room(state({ host: true, role: "stage" }), "h", false, true, false, false, "none", true);
+  fireEvent.click(screen.getByLabelText("End live"));
+  expect(act.end).not.toHaveBeenCalled();
+  expect(act.leave).not.toHaveBeenCalled();
+  act.resize(false);
+  expect(screen.getByText("End this live?")).toBeInTheDocument();
 });

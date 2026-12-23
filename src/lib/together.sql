@@ -200,20 +200,45 @@ end $$;
 
 -- ===== Invites =====
 -- The table and wc72_invited() are in live.sql, because deciding who can watch depends on them.
+-- An invite is also a pass to go up on the panel. The host stays in charge: they can turn joining off, and anyone taken off needs the host to come back.
+create or replace function public.wc72_may_step_up(p_user uuid, p_live uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.wc72_invites i join public.wc70_lives l on l.id = i.live_id and l.ended_at is null
+    where i.live_id = p_live and i.user_id = p_user and i.status = 'yes' and i.stage and (l.allow_ask or i.by_id = l.host_id)
+      and not exists (select 1 from public.wc70_people x where x.live_id = p_live and ((x.user_id = p_user and x.benched) or (x.user_id = i.by_id and x.role = 'removed'))))
+    and public.wc70_can_talk(p_user, p_live);
+$$;
+create or replace function public.wc72_step_up(p_live uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare me uuid := auth.uid();
+begin
+  perform public.wc61_assert_active();
+  perform 1 from public.wc70_lives where id = p_live and ended_at is null for update;
+  if not found then raise exception 'This live is over'; end if;
+  if not public.wc72_may_step_up(me, p_live) then raise exception 'You can''t go up right now. Ask the host to let you in'; end if;
+  if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage' and user_id <> me) >= 4 then raise exception 'Four people are up already. Try again when somebody steps off'; end if;
+  if exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and public.wc67_blocked(x.user_id, me)) then raise exception 'You can''t go up with the people on right now'; end if;
+  update public.wc70_people set role = 'stage', muted = false, sent = '[]'::jsonb where live_id = p_live and user_id = me and role in ('watching', 'asking');
+end $$;
 create or replace function public.wc72_invite(p_live uuid, p_user uuid) returns text
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare me uuid := auth.uid(); l public.wc70_lives; answer text;
+declare me uuid := auth.uid(); l public.wc70_lives; answer text; back boolean := false;
 begin
   perform public.wc61_assert_active();
   select * into l from public.wc70_lives where id = p_live and ended_at is null;
   if not found or not public.wc70_can_watch(me, p_live) or not exists (select 1 from public.wc70_people where live_id = p_live and user_id = me and role <> 'removed') then raise exception 'Join the live first'; end if;
   if p_user in (me, l.host_id) or not public.wc72_ok(me, p_user) or public.wc67_blocked(p_user, l.host_id) or exists (select 1 from public.wc70_people where live_id = p_live and user_id = p_user and role = 'removed') then raise exception 'You can''t invite them to this one'; end if;
   if (select count(*) from public.wc72_invites where by_id = me and created_at > now() - interval '1 hour') >= 20 then raise exception 'That''s a lot of invites. Try again later'; end if;
+  if l.host_id = me then
+    update public.wc70_people set benched = false where live_id = p_live and user_id = p_user and benched;
+    back := found;
+  elsif exists (select 1 from public.wc70_people where live_id = p_live and user_id = p_user and benched) then raise exception 'Only the host can bring them back up'; end if;
   answer := case when l.is_public or l.host_id = me or public.wc3_mutual(p_user, l.host_id) then 'yes' else 'wait' end;
-  insert into public.wc72_invites (live_id, user_id, by_id, status) values (p_live, p_user, me, answer) on conflict do nothing;
+  insert into public.wc72_invites as i (live_id, user_id, by_id, status, stage) values (p_live, p_user, me, answer, true)
+    on conflict (live_id, user_id) do update set stage = true, by_id = me, status = 'yes' where back or (i.status = 'yes' and not i.stage) or (l.host_id = me and i.status <> 'yes');
   if not found then raise exception 'They''ve already been invited'; end if;
-  if answer = 'yes' then perform public.wc72_note(array[p_user], me, 'invite', p_live::text, 'invited you to a live', '/live/' || p_live::text); end if;
-  return answer;
+  if answer = 'yes' then perform public.wc72_note(array[p_user], me, 'invite', p_live::text, 'invited you up on a live', '/live/' || p_live::text); end if;
+  return case when answer = 'yes' and l.is_public and not public.wc70_is_adult(p_user) then 'watch' else answer end;
 end $$;
 create or replace function public.wc72_invite_answer(p_live uuid, p_user uuid, p_yes boolean) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -222,15 +247,15 @@ begin
   perform public.wc61_assert_active();
   if not exists (select 1 from public.wc70_lives where id = p_live and host_id = auth.uid() and ended_at is null) then raise exception 'Only the host can do that'; end if;
   update public.wc72_invites set status = case when p_yes then 'yes' else 'no' end where live_id = p_live and user_id = p_user and status = 'wait' returning by_id into who;
-  if who is not null and p_yes then perform public.wc72_note(array[p_user], who, 'invite', p_live::text, 'invited you to a live', '/live/' || p_live::text); end if;
+  if who is not null and p_yes then perform public.wc72_note(array[p_user], who, 'invite', p_live::text, 'invited you up on a live', '/live/' || p_live::text); end if;
 end $$;
 -- Who you could invite: people you follow, or anyone by username.
 create or replace function public.wc72_invite_find(p_live uuid, p_text text) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(jsonb_agg(public.wc72_person(q.id) || jsonb_build_object('invited', exists (select 1 from public.wc72_invites i where i.live_id = p_live and i.user_id = q.id)) order by q.username), '[]'::jsonb)
+  select coalesce(jsonb_agg(public.wc72_person(q.id) || jsonb_build_object('invited', exists (select 1 from public.wc72_invites i where i.live_id = p_live and i.user_id = q.id and i.stage and not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.user_id = q.id and x.benched))) order by q.username), '[]'::jsonb)
   from (select p.id, p.username from public.profiles p
     where p.id <> auth.uid() and public.wc70_can_watch(auth.uid(), p_live) and public.wc72_ok(auth.uid(), p.id)
-      and not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.user_id = p.id and (x.role = 'removed' or x.beat_at > now() - interval '30 seconds'))
+      and not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.user_id = p.id and (x.role in ('removed', 'stage') or (x.benched and not exists (select 1 from public.wc70_lives l where l.id = p_live and l.host_id = auth.uid()))))
       and case when btrim(coalesce(p_text, '')) = '' then exists (select 1 from public.user_follows f where f.follower_id = auth.uid() and f.following_id = p.id)
         else starts_with(p.username, lower(ltrim(btrim(p_text), '@'))) end
     order by p.username limit 30) q;
@@ -440,7 +465,7 @@ do $$ declare t text; f record; begin
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc72\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname in ('wc72_helper', 'wc72_invite', 'wc72_invite_answer', 'wc72_invite_find') then execute format('grant execute on function %s to authenticated', f.sig);
+    if f.proname in ('wc72_helper', 'wc72_step_up', 'wc72_invite', 'wc72_invite_answer', 'wc72_invite_find') then execute format('grant execute on function %s to authenticated', f.sig);
     else execute format('grant execute on function %s to service_role', f.sig); end if;
   end loop;
 end $$;
