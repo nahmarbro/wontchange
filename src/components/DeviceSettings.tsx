@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BackgroundSettings } from "@/components/BackgroundSettings";
+import { BackgroundError, dress } from "@/lib/background";
 import { keyName, onComputer, setLivePrefs, useLivePrefs, type LivePrefs } from "@/lib/live-prefs";
 import { watchTalking } from "@/lib/talking";
 
@@ -51,7 +53,7 @@ function useTest(open: () => Promise<MediaStream>, live: MediaStream | null, res
   useEffect(() => () => test?.getTracks().forEach((t) => t.stop()), [test]);
   // A different device or option needs a fresh test.
   useEffect(() => { setTest(null); }, [reset]);
-  return { stream: live ?? test, testing: !!test, error, start: () => { setError(null); open().then(setTest, () => setError("Couldn't open it. Check that this site is allowed to use it in your browser.")); }, stop: () => setTest(null) };
+  return { stream: live ?? test, testing: !!test, error, start: () => { setError(null); open().then(setTest, (e: unknown) => setError(e instanceof BackgroundError ? e.message : "Couldn't open it. Check that this site is allowed to use it in your browser.")); }, stop: () => setTest(null) };
 }
 
 export const micOptions = (p: LivePrefs): MediaTrackConstraints => ({ echoCancellation: p.echo, noiseSuppression: p.noise, autoGainControl: p.autoGain, ...(p.mic ? { deviceId: { ideal: p.mic } } : {}) });
@@ -94,9 +96,9 @@ export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream
 
 export function CameraSettings({ live = null }: { live?: MediaStream | null }) {
   const p = useLivePrefs(), devices = useDevices(), video = useRef<HTMLVideoElement>(null);
-  const test = useTest(() => navigator.mediaDevices.getUserMedia({ video: p.camera ? { deviceId: { ideal: p.camera } } : true }).then((s) => { devices.refresh(); return s; }), live, p.camera);
+  const test = useTest(() => navigator.mediaDevices.getUserMedia({ video: p.camera ? { deviceId: { ideal: p.camera } } : true }).then(async (s) => { devices.refresh(); const plain = s.getVideoTracks()[0]!; return new MediaStream([await dress(plain)]); }), live, `${p.camera} ${p.background !== "off"}`);
   useEffect(() => { if (video.current) video.current.srcObject = test.stream; }, [test.stream]);
-  return <Block title="Camera">
+  return <><Block title="Camera">
     <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
       <video ref={video} autoPlay playsInline muted className={`size-full object-contain ${p.mirror ? "-scale-x-100" : ""}`} />
       {!test.stream && <button type="button" onClick={test.start} className="absolute inset-0 text-sm font-bold text-white">Check your camera</button>}
@@ -105,5 +107,6 @@ export function CameraSettings({ live = null }: { live?: MediaStream | null }) {
     {test.error && <p role="alert" className="text-sm">{test.error}</p>}
     <Pick label="Which camera" devices={devices.of("videoinput")} value={p.camera} onChange={(camera) => setLivePrefs({ camera })} />
     <Switch label="Mirror my camera" note="Only changes what you see" on={p.mirror} onChange={(mirror) => setLivePrefs({ mirror })} />
-  </Block>;
+  </Block>
+  <Block title="Background"><BackgroundSettings /></Block></>;
 }

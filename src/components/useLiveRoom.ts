@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { mayUseSound, shareOptions } from "@/lib/screen-share";
+import { BackgroundError, dress, realTrack } from "@/lib/background";
+import { steadyTimer } from "@/lib/steady-timer";
 import { LiveMedia, type LiveApi } from "@/lib/live-media";
 import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
 import { VoiceMixer } from "@/lib/live-mixer";
@@ -55,16 +57,20 @@ const picture = (facing: "user" | "environment") => ({ ...(facing === "user" && 
 
 async function openLens(facing: "user" | "environment") {
   const stream = await navigator.mediaDevices.getUserMedia({ video: picture(facing) }).catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
-  const track = stream.getVideoTracks()[0];
+  const plain = stream.getVideoTracks()[0], got = plain?.getSettings().facingMode;
+  const track = plain && await dress(plain);
   // Go by the camera we really got: a laptop asked for its back camera still opens the front one.
-  const got = track?.getSettings().facingMode;
   if (track && (got ? got === "environment" : facing === "environment" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))) rear.add(track);
   return track;
 }
 
 /** `off` starts with just your microphone. The phone's camera isn't touched until you turn it on. */
 export async function openCamera(voice: boolean, off = false) {
-  const stream = await openMedia(voice || off);
+  const stream = await openMedia(voice || off), plain = stream.getVideoTracks()[0];
+  if (plain) {
+    const track = await dress(plain).catch((e: unknown) => { stream.getTracks().forEach((t) => t.stop()); throw e; });
+    if (track !== plain) { stream.removeTrack(plain); stream.addTrack(track); }
+  }
   if (!voice && off) stream.addTrack(blankVideo());
   return stream;
 }
@@ -78,22 +84,6 @@ function openMedia(voice: boolean) {
 
 /** Phones can watch a shared screen but can't send theirs: their browsers either lack this or always refuse. */
 export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-
-/** A timer that keeps going when the app is in the background, where browsers slow ordinary ones to a crawl. */
-function steadyTimer() {
-  let worker: Worker | null = null, fallback: ReturnType<typeof setTimeout> | undefined, run = () => {}, turn = 0;
-  try {
-    const url = URL.createObjectURL(new Blob(["let t;onmessage=(e)=>{clearTimeout(t);if(e.data)t=setTimeout(()=>postMessage(e.data.n),e.data.ms)}"], { type: "text/javascript" }));
-    worker = new Worker(url);
-    URL.revokeObjectURL(url);
-    worker.onmessage = (e) => { if (e.data === turn) run(); };
-  } catch { worker = null; }
-  return {
-    set(work: () => void, ms: number) { run = work; turn += 1; if (worker) worker.postMessage({ n: turn, ms }); else { clearTimeout(fallback); fallback = setTimeout(work, ms); } },
-    clear() { turn += 1; clearTimeout(fallback); worker?.postMessage(0); },
-    end() { turn += 1; clearTimeout(fallback); worker?.terminate(); worker = null; },
-  };
-}
 
 type Screen = { video: MediaStreamTrack; tracks: MediaStreamTrack[]; source: MediaStreamAudioSourceNode | null };
 /** A silent sound track that goes out from the start on computers. A shared screen's sound is plugged into it, so nobody has to reconnect. */
@@ -237,7 +227,7 @@ export function useLiveRoom(liveId: string, userId: string) {
         // A phone in the background pauses the camera, and sometimes the microphone. Tell people instead of freezing.
         const reply = (await liveRpc("wc70_beat", {
           p_live: liveId, p_hearts: sent, p_quiet: quietRef.current || !!mic?.muted, p_screen: !!screen.current,
-          p_cam_off: camera.current ? !screen.current && (cameraOff(camera.current) || !!view?.muted) : null,
+          p_cam_off: camera.current ? !screen.current && (cameraOff(camera.current) || (!!view && realTrack(view).muted)) : null,
         })) as LiveBeat;
         if (!alive.current) return;
         misses = 0;
@@ -259,7 +249,7 @@ export function useLiveRoom(liveId: string, userId: string) {
     const recover = async () => {
       const now = camera.current;
       if (!now || document.visibilityState !== "visible") return;
-      const lost = (t?: MediaStreamTrack) => !!t && !blanks.has(t) && t !== screen.current?.video && (t.readyState === "ended" || t.muted);
+      const lost = (t?: MediaStreamTrack) => !!t && !blanks.has(t) && t !== screen.current?.video && (realTrack(t).readyState === "ended" || realTrack(t).muted);
       if (lost(now.getAudioTracks()[0])) {
         const track = (await navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current) })).getAudioTracks()[0];
         if (track) await swap(track);
@@ -284,6 +274,7 @@ export function useLiveRoom(liveId: string, userId: string) {
   }, [liveId, sync, swap, sendVoice, disconnect, dropCamera]);
 
   // Settings changed during the live take effect right away. The first run is just the starting values.
+  const changedBackground = prefs.background !== "off";
   const { mic: micId, camera: cameraId, echo, noise, autoGain, micVolume, pushToTalk, talkKey } = prefs;
   const first = useRef(true);
   useEffect(() => {
@@ -295,9 +286,9 @@ export function useLiveRoom(liveId: string, userId: string) {
   useEffect(() => {
     if (first.current || !camera.current || screen.current || cameraOff(camera.current)) return;
     let on = true;
-    openLens("user").then((track) => { if (track && on && camera.current && !screen.current && !cameraOff(camera.current)) return swap(track); track?.stop(); }).catch(() => setTrouble("Couldn't switch cameras. Pick another one in Settings."));
+    openLens(backCamera(camera.current) ? "environment" : "user").then((track) => { if (track && on && camera.current && !screen.current && !cameraOff(camera.current)) return swap(track); track?.stop(); }).catch((e: unknown) => { if (on) setTrouble(e instanceof BackgroundError ? e.message : "Couldn't switch cameras. Pick another one in Settings."); });
     return () => { on = false; };
-  }, [cameraId, swap]);
+  }, [cameraId, changedBackground, swap]);
   useEffect(() => { first.current = false; }, []);
   useEffect(sendVoice, [micVolume, sendVoice]);
   useEffect(() => {
