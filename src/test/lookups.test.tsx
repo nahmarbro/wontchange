@@ -35,8 +35,8 @@ it("opens every post's extra photos in one go, in order", async () => {
 });
 
 it("tells a missing verification logo from one that wouldn't open", async () => {
-  h.rows["wc63_verification_badges"] = [{ user_id: "a", storage_path: "logo" }, { user_id: "b", storage_path: "gone" }];
-  expect(await Promise.all([badgeLogo("a"), badgeLogo("b"), badgeLogo("c")])).toEqual(["https://cdn/logo", "failed", undefined]);
+  h.rows["wc63_verification_badges"] = [{ user_id: "a", storage_path: "logo" }, { user_id: "b", storage_path: "gone" }, { user_id: "d", storage_path: "off", hidden: true }, { user_id: "e", storage_path: null }];
+  expect(await Promise.all(["a", "b", "c", "d", "e"].map((id) => badgeLogo(id)))).toEqual(["https://cdn/logo", "failed", undefined, "basic", undefined]);
 });
 
 it("asks who is signed in once for the whole page, and again after signing out", async () => {

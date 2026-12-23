@@ -15,6 +15,7 @@ import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
+import { BadgeChoice } from "@/components/BadgeChoice";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
@@ -204,6 +205,7 @@ function Settings() {
               <Link to="/u/$username" params={{ username: p.username }} className="text-xs text-muted-foreground underline">View public profile</Link>
             </div>
           </div>
+          {p.verified && <BadgeChoice userId={p.id} />}
           {p.suspended && <p className="mt-4 border border-destructive p-3 text-sm">Your account is paused while our safety team reviews it.</p>}
           <label className="mt-5 flex items-center gap-3 rounded-full bg-muted px-4 py-3">
             <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -1,7 +1,8 @@
 // React-only; uses the host app's existing client. No provider keys or service calls.
 import React, { useEffect, useState } from 'react';
 import { badgeLogo } from '@/lib/post-lookups';
-const EVENT = 'wc63:badge-changed';
+import { BasicBadge } from './BasicBadge';
+export const BADGE_CHANGED = 'wc63:badge-changed';
 export async function validateBadgePng(file: File) {
   if (file.type !== 'image/png') throw new Error('Choose a PNG image.');
   if (!file.size || file.size > 1024 * 1024) throw new Error('Choose a PNG no larger than 1 MB.');
@@ -24,9 +25,11 @@ export function CustomVerificationBadge({ userId, fallback, initialUrl }: {
     };
     void load();
     const timer = setInterval(load, 3300000);
-    window.addEventListener(EVENT, load);
-    return () => { active = false; clearInterval(timer); window.removeEventListener(EVENT, load); };
+    window.addEventListener(BADGE_CHANGED, load);
+    return () => { active = false; clearInterval(timer); window.removeEventListener(BADGE_CHANGED, load); };
   }, [userId, initialUrl]);
+  // They switched back to the standard logo, so a staff symbol doesn't show either.
+  if (url === 'basic') return <BasicBadge className="size-full" />;
   return url ? <img src={url} alt="Verified" className="inline-block size-full shrink-0 object-contain" onError={() => setUrl('')} /> : <>{fallback}</>;
 }
 export function BadgeUploadPanel({ client, currentUserId, Button = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} /> }: {
@@ -56,7 +59,7 @@ export function BadgeUploadPanel({ client, currentUserId, Button = (props: React
       if (upload.error) throw new Error(upload.error.message);
       const result = await client.rpc('wc63_set_badge', { p_username: username.trim().replace(/^@/, '').toLowerCase(), p_path: path });
       if (result.error) throw new Error(result.error.message);
-      saved = true; window.dispatchEvent(new CustomEvent(EVENT)); setMessage('Verification logo saved.');
+      saved = true; window.dispatchEvent(new CustomEvent(BADGE_CHANGED)); setMessage('Verification logo saved.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Logo could not be saved.'); }
     finally {
       if (path && !saved) await client.storage.from('media').remove([path]).catch(() => {});

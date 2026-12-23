@@ -195,6 +195,9 @@ The friends lives checkbox now says 16 or older. It is a checkbox, not an age ch
 ## Claude update: leaked passwords (2026-12-23)
 Supabase's leaked password setting needs the Pro plan, and the owner stays on free. `leaked-password.ts` does the same check in the app when somebody joins or resets a password, and only warns people who sign in. It fails open. The Supabase advisor will keep showing its warning, and someone calling Supabase directly can still skip the check.
 
+## Claude update: basic or own verification logo (2026-12-23)
+`badge-choice.sql` adds `hidden` to `wc63_verification_badges`. Settings shows Basic / My own to anyone with a logo or staff symbol. "basic" beats both the picture and the staff symbol everywhere.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

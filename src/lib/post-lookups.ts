@@ -37,12 +37,12 @@ export const postPhotos = batcher(async (ids) => {
   return new Map([...groupBy(rows, "post_id")].map(([id, list]) => [id, list.flatMap((r) => signed.get(r.storage_path) ?? [])]));
 });
 
-/** A member's own verification logo, or nothing if they use the standard one. */
+/** A member's own verification logo, "basic" if they switched it off, or nothing if they never had one. */
 export const badgeLogo = batcher(async (ids) => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any).from("wc63_verification_badges").select("user_id, storage_path").in("user_id", ids);
+  const { data, error } = await (supabase as any).from("wc63_verification_badges").select("user_id, storage_path, hidden").in("user_id", ids);
   if (error) throw error;
-  const rows = (data ?? []) as { user_id: string; storage_path: string }[], signed = await links(supabase, [...new Set(rows.map((r) => r.storage_path))]);
+  const rows = (data ?? []) as { user_id: string; storage_path: string | null; hidden: boolean }[], signed = await links(supabase, [...new Set(rows.flatMap((r) => (r.hidden || !r.storage_path ? [] : [r.storage_path])))]);
   // A logo that exists but couldn't be opened is "failed", not "none", so the one on screen stays.
-  return new Map(rows.map((r) => [r.user_id, signed.get(r.storage_path) ?? "failed"]));
+  return new Map(rows.flatMap((r) => (r.hidden ? [[r.user_id, "basic"]] : r.storage_path ? [[r.user_id, signed.get(r.storage_path) ?? "failed"]] : []) as [string, string][]));
 });

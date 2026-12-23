@@ -12,7 +12,7 @@ export function phoneRecoveryEnabled(env: Record<string, string | undefined>) {
 export function validatePhoneReset(input: {phone: string; code: string; password: string}) {
   const phone = normalizeRecoveryPhone(input.phone);
   if (!/^\d{6,10}$/.test(input.code)) throw new Error("Enter the verification code from your text message.");
-  if (input.password.length < 8 || input.password.length > 128) throw new Error("Use a password between 8 and 128 characters.");
+  if (input.password.length < 7 || input.password.length > 128) throw new Error("Use a password between 7 and 128 characters.");
   return {phone, code: input.code, password: input.password};
 }
 type VerifiedUser = {id: string; phone?: string; phone_confirmed_at?: string};

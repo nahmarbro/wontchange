@@ -156,7 +156,8 @@ export const getProfileVerificationLogo = createServerFn({ method: "GET" })
     const { data: profile } = await db.from("profiles").select("verified, suspended").eq("id", data.userId).maybeSingle();
     if (!profile?.verified || profile.suspended) return null;
     const badgeDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
-    const { data: badge } = await badgeDb.from("wc63_verification_badges").select("storage_path").eq("user_id", data.userId).maybeSingle();
+    const { data: badge } = await badgeDb.from("wc63_verification_badges").select("storage_path, hidden").eq("user_id", data.userId).maybeSingle();
+    if (badge?.hidden) return "basic";
     if (!badge?.storage_path) return null;
     const { data: signed } = await db.storage.from("media").createSignedUrl(badge.storage_path, 3600);
     return signed?.signedUrl ?? null;
