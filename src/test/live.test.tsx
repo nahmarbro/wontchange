@@ -126,7 +126,7 @@ it("leaves the feed alone if lives can't load, and keeps public locked until app
   expect(await screen.findByRole("button", { name: /^Public/ })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Live title"), { target: { value: "hi" } });
   expect(screen.getByText("GO LIVE")).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("checkbox", { name: /won't show anyone/ }));
   expect(screen.getByText("GO LIVE")).toBeEnabled();
 });
 
