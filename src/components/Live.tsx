@@ -11,7 +11,7 @@ import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
-import { BackgroundError } from "@/lib/background";
+import { BackgroundError, redress } from "@/lib/background";
 import { useLivePrefs } from "@/lib/live-prefs";
 import { leaveLive, setHosting, useLiveDock } from "@/lib/live-dock";
 import type { LiveFound, LiveList, LiveStaffState } from "@/lib/live";
@@ -58,9 +58,21 @@ export function GoLive({ userId }: { userId: string }) {
   useEffect(() => () => { if (stream && handoff?.stream !== stream) stream.getTracks().forEach((t) => t.stop()); }, [stream]);
   const camera = useMutation({ mutationFn: () => openCamera(false), onSuccess: setStream, onError: problem });
   // A new camera, or a background switched on or off, needs the preview opened again.
-  const open1 = camera.mutate, showing = useRef(false);
-  showing.current = !!stream && !camOff;
-  useEffect(() => { if (showing.current) open1(); }, [background === "off", cameraId, open1]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open1 = camera.mutate;
+  const shown = useRef(stream); shown.current = stream;
+  const was = useRef({ background, cameraId }), turn = useRef(0);
+  useEffect(() => {
+    const before = was.current; was.current = { background, cameraId };
+    if (camOff || (before.background === background && before.cameraId === cameraId)) return;
+    const now = shown.current, video = now?.getVideoTracks()[0];
+    // Picking a background opens the camera, so you see it.
+    if (!now || !video || before.cameraId !== cameraId) { if (now || background !== "off") open1(); return; }
+    if ((before.background === "off") === (background === "off")) return;
+    const mine = ++turn.current;
+    redress(video).then((track) => { if (mine === turn.current && shown.current === now) setStream(new MediaStream([...now.getAudioTracks().map((t) => t.clone()), track])); else track.stop(); },
+      // Never leave your real room up when you asked for it to be hidden.
+      (e: unknown) => { if (mine === turn.current) setStream(null); problem(e); });
+  }, [background, cameraId, camOff, open1]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = useMutation({
     mutationFn: async () => {
       const media = stream ?? await openCamera(false, camOff);
@@ -90,7 +102,7 @@ export function GoLive({ userId }: { userId: string }) {
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>
           {!camOff && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
             <video ref={preview} autoPlay playsInline muted className={`size-full object-cover ${mirror ? "-scale-x-100" : ""}`} />
-            {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate()} className="absolute inset-0 text-sm font-bold">{camera.isPending ? "Starting…" : "Check your camera"}</button>}
+            {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate()} className="absolute inset-0 text-sm font-bold">{camera.isPending ? (background === "off" ? "Starting…" : "Getting your background ready…") : "Check your camera"}</button>}
           </div>}
           {!camOff && <details className="rounded-xl border border-border bg-card px-4"><summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Blur or change your background</summary><div className="pb-4"><BackgroundSettings /></div></details>}
           <input aria-label="Live title" maxLength={60} placeholder="What's this live about?" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-border bg-background p-3 text-base" />

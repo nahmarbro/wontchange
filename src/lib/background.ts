@@ -50,6 +50,21 @@ function person() {
 }
 let clock = 0;
 const needsPerson = (mode: string) => mode === "blur" || mode === "picture";
+const resize = (c: HTMLCanvasElement, w: number, h: number) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
+/** iPhones stop updating a video, and a picture made from a canvas, that isn't on the page. So both sit on it, too small and faint to see. */
+function onPage(...parts: HTMLElement[]) {
+  const box = document.createElement("div");
+  box.setAttribute("aria-hidden", "true");
+  box.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:2147483000";
+  for (const el of parts) { el.style.cssText = "position:absolute;left:0;top:0;width:2px;height:2px"; box.append(el); }
+  document.body.append(box);
+  return box;
+}
+/** The first real picture from the camera. */
+const firstPicture = (video: HTMLVideoElement) => new Promise<void>((done, fail) => {
+  const began = Date.now(), look = () => { if (video.videoWidth && video.readyState >= 2) done(); else if (Date.now() - began > 8000) fail(new BackgroundError("Your camera didn't send a picture. Close other apps that use it, then try again.")); else setTimeout(look, 50); };
+  look();
+});
 const canvas = (w = 1, h = 1) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
 type Dressed = { plain: MediaStreamTrack; match: () => string | null };
@@ -66,12 +81,18 @@ export const matchScreen = () => latest?.match() ?? null;
  */
 export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> {
   if (livePrefs().background === "off") return plain;
+  let box: HTMLElement | null = null;
   try {
     if (needsPerson(livePrefs().background)) await person();
     const video = document.createElement("video");
     video.muted = true; video.playsInline = true; video.srcObject = new MediaStream([plain]);
-    await video.play();
-    const out = canvas(video.videoWidth || 640, video.videoHeight || 480), ctx = out.getContext("2d")!;
+    const out = canvas(640, 480), ctx = out.getContext("2d")!;
+    box = onPage(video, out);
+    const held = box;
+    // Not waited for: on some phones this never answers, even though the picture arrives.
+    void video.play().catch(() => undefined);
+    await firstPicture(video);
+    resize(out, video.videoWidth, video.videoHeight);
     const cut = canvas(), cutCtx = cut.getContext("2d", { willReadFrequently: true })!, tiny = canvas(), tinyCtx = tiny.getContext("2d")!, mid = canvas(), midCtx = mid.getContext("2d")!;
     let mask: ImageData | null = null;
     ctx.fillRect(0, 0, out.width, out.height);
@@ -79,8 +100,8 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     const blurred = (w: number, h: number) => {
       // Shrinking and stretching is a blur every browser can do quickly.
       const by = 3 + livePrefs().blur * 0.42;
-      tiny.width = Math.max(4, Math.round(w / by)); tiny.height = Math.max(4, Math.round(h / by));
-      mid.width = Math.max(8, Math.round(w / Math.sqrt(by))); mid.height = Math.max(8, Math.round(h / Math.sqrt(by)));
+      resize(tiny, Math.max(4, Math.round(w / by)), Math.max(4, Math.round(h / by)));
+      resize(mid, Math.max(8, Math.round(w / Math.sqrt(by))), Math.max(8, Math.round(h / Math.sqrt(by))));
       for (const c of [tinyCtx, midCtx, ctx]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; }
       tinyCtx.drawImage(video, 0, 0, tiny.width, tiny.height); midCtx.drawImage(tiny, 0, 0, mid.width, mid.height); ctx.drawImage(mid, 0, 0, w, h);
     };
@@ -108,11 +129,12 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     };
     const draw = () => {
       const w = video.videoWidth, h = video.videoHeight, mode = livePrefs().background;
+      if (video.paused) void video.play().catch(() => undefined);
       if (!w || video.readyState < 2) return;
-      if (out.width !== w || out.height !== h) { out.width = w; out.height = h; }
+      resize(out, w, h);
       ctx.globalCompositeOperation = "copy";
       if (mode === "green") {
-        if (cut.width !== w || cut.height !== h) { cut.width = w; cut.height = h; }
+        resize(cut, w, h);
         mask = null;
         cutCtx.drawImage(video, 0, 0, w, h);
         const frame = cutCtx.getImageData(0, 0, w, h), { keyColor, keyStrength, keySoft } = livePrefs();
@@ -133,11 +155,11 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     };
     const timer = steadyTimer();
     let on = true;
-    const tick = () => { if (!on) return; const began = performance.now(); draw(); timer.set(tick, Math.max(8, 41 - (performance.now() - began))); };
+    const tick = () => { if (!on) return; const began = performance.now(); try { draw(); } catch (e) { console.error("[WONTCHANGE] background", e); } timer.set(tick, Math.max(8, 41 - (performance.now() - began))); };
     tick();
     const track = out.captureStream(24).getVideoTracks()[0]!, stop = track.stop.bind(track);
     // Whoever turns this off turns the camera off too.
-    track.stop = () => { on = false; timer.end(); stop(); plain.stop(); video.srcObject = null; if (latest === mine) latest = null; };
+    track.stop = () => { on = false; timer.end(); stop(); plain.stop(); video.srcObject = null; held.remove(); if (latest === mine) latest = null; };
     const mine: Dressed = { plain, match: () => {
       const w = video.videoWidth, h = video.videoHeight;
       if (!w) return null;
@@ -149,7 +171,11 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     dressed.set(track, mine); latest = mine;
     return track;
   } catch (e) {
-    plain.stop();
+    console.error("[WONTCHANGE] background", e);
+    box?.remove(); plain.stop();
     throw e instanceof BackgroundError ? e : new BackgroundError("Couldn't change your background. Turn it off in camera settings and try again.");
   }
 }
+
+/** The same camera with the background you've picked now. The camera isn't opened again: phones freeze the picture when it is. */
+export const redress = (track: MediaStreamTrack) => dress(realTrack(track).clone());

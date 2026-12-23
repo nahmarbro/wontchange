@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { mayUseSound, shareOptions } from "@/lib/screen-share";
-import { BackgroundError, dress, realTrack } from "@/lib/background";
+import { BackgroundError, dress, realTrack, redress } from "@/lib/background";
 import { steadyTimer } from "@/lib/steady-timer";
 import { LiveMedia, type LiveApi } from "@/lib/live-media";
 import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
@@ -278,7 +278,7 @@ export function useLiveRoom(liveId: string, userId: string) {
   // Settings changed during the live take effect right away. The first run is just the starting values.
   const changedBackground = prefs.background !== "off";
   const { mic: micId, camera: cameraId, echo, noise, autoGain, micVolume, pushToTalk, talkKey } = prefs;
-  const first = useRef(true);
+  const first = useRef(true), usedCamera = useRef(cameraId);
   useEffect(() => {
     if (first.current || !camera.current) return;
     let on = true;
@@ -288,7 +288,9 @@ export function useLiveRoom(liveId: string, userId: string) {
   useEffect(() => {
     if (first.current || !camera.current || screen.current || cameraOff(camera.current)) return;
     let on = true;
-    openLens(backCamera(camera.current) ? "environment" : "user").then((track) => { if (track && on && camera.current && !screen.current && !cameraOff(camera.current)) return swap(track); track?.stop(); }).catch((e: unknown) => { if (on) setTrouble(e instanceof BackgroundError ? e.message : "Couldn't switch cameras. Pick another one in Settings."); });
+    const now = camera.current.getVideoTracks()[0], back = backCamera(camera.current), same = usedCamera.current === cameraId;
+    usedCamera.current = cameraId;
+    (same && now && realTrack(now).readyState === "live" ? redress(now).then((track) => { if (back) rear.add(track); return track; }) : openLens(back ? "environment" : "user")).then((track) => { if (track && on && camera.current && !screen.current && !cameraOff(camera.current)) return swap(track); track?.stop(); }).catch((e: unknown) => { if (on) setTrouble(e instanceof BackgroundError ? e.message : "Couldn't switch cameras. Pick another one in Settings."); });
     return () => { on = false; };
   }, [cameraId, changedBackground, swap]);
   useEffect(() => { first.current = false; }, []);

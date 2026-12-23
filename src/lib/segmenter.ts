@@ -29,5 +29,6 @@ export async function openSegmenter(): Promise<ImageSegmenter> {
   const files = { wasmLoaderPath: loader.default, wasmBinaryPath: binary.default };
   // Each try gets its own copy, because the tool may keep the one it's given.
   const open = (delegate: "GPU" | "CPU") => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
-  return open("GPU").catch(() => open("CPU"));
+  // iPhones can give a broken outline on the graphics chip. The model is tiny, so the ordinary way is fast enough everywhere.
+  return open("CPU").catch(() => open("GPU"));
 }

@@ -47,13 +47,29 @@ function Meter({ stream }: { stream: MediaStream }) {
   return <div ref={bars} role="img" aria-label="Microphone level" className="flex h-6 gap-1">{Array.from({ length: 24 }, (_, i) => <span key={i} className={`flex-1 rounded-sm opacity-[0.18] ${i > 20 ? "bg-[#ff5a4f]" : i > 15 ? "bg-[#ffd23f]" : "bg-[#4be08a]"}`} />)}</div>;
 }
 /** Opens the microphone or camera just for a test, unless you're already on. */
-function useTest(open: () => Promise<MediaStream>, live: MediaStream | null, reset: string) {
+function useTest(open: () => Promise<MediaStream>, live: MediaStream | null, reset: string, again = false) {
   const [test, setTest] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => test?.getTracks().forEach((t) => t.stop()), [test]);
-  // A different device or option needs a fresh test.
-  useEffect(() => { setTest(null); }, [reset]);
-  return { stream: live ?? test, testing: !!test, error, start: () => { setError(null); open().then(setTest, (e: unknown) => setError(e instanceof BackgroundError ? e.message : "Couldn't open it. Check that this site is allowed to use it in your browser.")); }, stop: () => setTest(null) };
+  const [busy, setBusy] = useState(false), turn = useRef(0);
+  const start = () => {
+    const mine = ++turn.current;
+    setError(null); setBusy(true);
+    open().then((s) => { if (mine === turn.current) { setTest(s); setBusy(false); } else s.getTracks().forEach((t) => t.stop()); }, (e: unknown) => { if (mine !== turn.current) return; setBusy(false); setError(e instanceof BackgroundError ? e.message : "Couldn't open it. Check that this site is allowed to use it in your browser."); });
+  };
+  const stop = () => { turn.current += 1; setBusy(false); setTest(null); };
+  useEffect(() => () => { turn.current += 1; }, []);
+  // A different device or option needs a fresh test. Phones can only have one open at a time, so the old one goes first.
+  const last = useRef(reset);
+  useEffect(() => {
+    if (last.current === reset) return;
+    last.current = reset;
+    const on = !!test || busy;
+    test?.getTracks().forEach((t) => t.stop());
+    stop();
+    if (!live && (on || again)) start();
+  }, [reset]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { busy, stream: live ?? test, testing: !!test, error, start, stop };
 }
 
 export const micOptions = (p: LivePrefs): MediaTrackConstraints => ({ echoCancellation: p.echo, noiseSuppression: p.noise, autoGainControl: p.autoGain, ...(p.mic ? { deviceId: { ideal: p.mic } } : {}) });
@@ -96,12 +112,12 @@ export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream
 
 export function CameraSettings({ live = null }: { live?: MediaStream | null }) {
   const p = useLivePrefs(), devices = useDevices(), video = useRef<HTMLVideoElement>(null);
-  const test = useTest(() => navigator.mediaDevices.getUserMedia({ video: p.camera ? { deviceId: { ideal: p.camera } } : true }).then(async (s) => { devices.refresh(); const plain = s.getVideoTracks()[0]!; return new MediaStream([await dress(plain)]); }), live, `${p.camera} ${p.background !== "off"}`);
+  const test = useTest(() => navigator.mediaDevices.getUserMedia({ video: p.camera ? { deviceId: { ideal: p.camera } } : true }).then(async (s) => { devices.refresh(); const plain = s.getVideoTracks()[0]!; return new MediaStream([await dress(plain)]); }), live, `${p.camera} ${p.background !== "off"}`, p.background !== "off");
   useEffect(() => { if (video.current) video.current.srcObject = test.stream; }, [test.stream]);
   return <><Block title="Camera">
     <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
       <video ref={video} autoPlay playsInline muted className={`size-full object-contain ${p.mirror ? "-scale-x-100" : ""}`} />
-      {!test.stream && <button type="button" onClick={test.start} className="absolute inset-0 text-sm font-bold text-white">Check your camera</button>}
+      {!test.stream && <button type="button" onClick={test.start} className="absolute inset-0 text-sm font-bold text-white">{test.busy ? "Getting your camera ready…" : "Check your camera"}</button>}
     </div>
     {test.testing && !live && <button type="button" className={button} onClick={test.stop}>Turn it off</button>}
     {test.error && <p role="alert" className="text-sm">{test.error}</p>}
