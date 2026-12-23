@@ -412,7 +412,7 @@ begin
   if not found or not exists (select 1 from public.wc70_people where live_id = p_live and user_id = p_user) then raise exception 'You can only report a live you''ve been in'; end if;
   insert into public.wc70_reports (live_id, reporter_id, reason) values (p_live, p_user, left(btrim(p_reason), 300)) on conflict (live_id, reporter_id) do update set reason = excluded.reason;
   insert into public.reports (reporter_id, profile_id, reason) values (p_user, l.host_id, left('LIVE "' || l.title || '": ' || btrim(p_reason), 500));
-  stop := p_reason ~* '(child|minor|kid|underage|abuse|naked|nude|groom)' or (select count(*) from public.wc70_reports where live_id = p_live) >= 3;
+  stop := p_reason ~* '(child|minor|kid|underage|under 18|abuse|naked|nude|nudity|sexual|groom)' or (select count(*) from public.wc70_reports where live_id = p_live) >= 3;
   if stop then update public.wc70_lives set ended_at = now(), end_reason = 'reports' where id = p_live and ended_at is null; end if;
   begin
     select array_agg(distinct r.user_id) into who from public.user_roles r where public.is_staff(r.user_id) and exists (select 1 from public.wc65_push_subscriptions s where s.user_id = r.user_id);

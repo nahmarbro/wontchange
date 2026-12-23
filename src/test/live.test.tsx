@@ -27,7 +27,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { GoLive, LiveRow } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
-import type { LiveState } from "@/lib/live";
+import { REPORT_REASONS, type LiveState } from "@/lib/live";
+import { readFileSync } from "node:fs";
 import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive } from "@/lib/live.functions";
 
 const liveId = "33333333-3333-4333-8333-333333333333", personId = "44444444-4444-4444-8444-444444444444";
@@ -173,4 +174,9 @@ it("only says live is ready when Cloudflare accepts the keys, and never says wha
     const calls = net.mock.calls.length; await liveReady();
     expect(net.mock.calls.length).toBe(calls);
   } finally { vi.useRealTimers(); }
+});
+
+it("stops a live at once for the two most serious report buttons, and only those", () => {
+  const stops = new RegExp(readFileSync("src/lib/live.sql", "utf8").match(/p_reason ~\* '([^']+)'/)![1]!, "i");
+  expect(REPORT_REASONS.filter((r) => stops.test(r))).toEqual(["Someone looks under 18 and unsafe", "Nudity or sexual content"]);
 });
