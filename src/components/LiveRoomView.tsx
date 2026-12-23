@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Eye, Flag, Heart, Mic, MicOff, RefreshCw, Users, X } from "lucide-react";
+import { Eye, Flag, Heart, Mic, MicOff, RefreshCw, Users, Video, VideoOff, X } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileBits";
+import { watchTalking } from "@/lib/talking";
 import { REPORT_REASONS, type LiveState } from "@/lib/live";
 
 export type LiveActions = {
-  leave(): void; end(): void; ask(): void; stopAsking(): void; stepOff(): void;
+  leave(): void; end(): void; ask(cameraOff: boolean): void; setCamera(on: boolean): void; stopAsking(): void; stepOff(): void;
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
   setQuiet(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-11 shrink-0 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md disabled:opacity-40";
 const pill = "rounded-full px-3 py-2 text-xs font-bold disabled:opacity-40";
 
-function Tile({ name, avatar, stream, own, muted, quiet, voice, place, tag, onBlocked }: { name: string; avatar: string | null; stream: MediaStream | null; own: boolean; muted: boolean; quiet: boolean; voice: boolean; place: string; tag: string; onBlocked: (video: HTMLVideoElement) => void }) {
+function Tile({ name, avatar, stream, own, muted, quiet, off, place, tag, onBlocked }: { name: string; avatar: string | null; stream: MediaStream | null; own: boolean; muted: boolean; quiet: boolean; off: boolean; place: string; tag: string; onBlocked: (video: HTMLVideoElement) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const node = video.current;
@@ -20,13 +21,19 @@ function Tile({ name, avatar, stream, own, muted, quiet, voice, place, tag, onBl
     // Phones refuse sound until you've touched the page. The room then shows a "Tap for sound" button.
     if (stream) void node.play().catch((e: unknown) => { if (!own && e instanceof DOMException && e.name === "NotAllowedError") onBlocked(node); });
   }, [stream, own, onBlocked]);
-  const silent = muted || quiet;
+  const silent = muted || quiet, showing = !!stream && !off;
+  // Their picture moves with their voice while there's no camera to look at.
+  const face = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!stream || !off || silent) return;
+    return watchTalking(stream, (level) => face.current?.style.setProperty("--talk", String(level)));
+  }, [stream, off, silent]);
   return (
     <div className={`relative min-h-0 min-w-0 overflow-hidden bg-neutral-900 ${place}`}>
-      <video ref={video} data-live-video playsInline autoPlay muted={own || muted} className={`absolute inset-0 size-full object-cover ${voice || !stream ? "opacity-0" : ""} ${own ? "-scale-x-100" : ""}`} />
-      {(voice || !stream) && (
+      <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted={own || muted} className={`absolute inset-0 size-full object-cover ${showing ? "" : "opacity-0"} ${own ? "-scale-x-100" : ""}`} />
+      {!showing && (
         <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 text-white">
-          <ProfileAvatar src={avatar} name={name} className="size-20 text-2xl" />
+          <div ref={face} className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={name} className="relative size-24 text-3xl" /></div>
           {!stream && <p className="text-xs text-white/70">{own ? "Starting…" : "Connecting…"}</p>}
         </div>
       )}
@@ -51,8 +58,8 @@ function Floating({ total }: { total: number }) {
   return <div aria-hidden="true" className="pointer-events-none absolute bottom-20 right-3 z-10 h-64 w-16">{shown.map((h) => <Heart key={h.id} fill="currentColor" className="wc-live-heart absolute bottom-0 size-6 text-[#ff3b5c]" style={{ left: h.left, animationDelay: `${h.delay}ms` }} />)}</div>;
 }
 
-export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, busy, stageRef, act, resolveAvatar }: {
-  state: LiveState; userId: string; streams: Record<string, MediaStream>; mine: MediaStream | null; quiet: boolean; trouble: string | null; busy: boolean;
+export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, trouble, busy, stageRef, act, resolveAvatar }: {
+  state: LiveState; userId: string; streams: Record<string, MediaStream>; mine: MediaStream | null; quiet: boolean; camOff: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice } = state;
@@ -72,7 +79,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, bus
   return (
     <div className="dark fixed inset-0 z-[70] flex flex-col bg-black text-white">
       <div ref={stageRef} className={`absolute inset-0 grid gap-0.5 ${grid}`}>
-        {stage.map((p, i) => <Tile key={p.id} name={p.username} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} stream={p.user_id === userId ? mine : streams[p.id] ?? null} muted={p.muted} quiet={p.user_id === userId ? quiet : p.quiet} voice={voice} place={stage.length === 3 && i === 2 ? "col-span-2" : ""} tag={i === 0 || (stage.length > 2 && i === 1) ? "top-24" : stage.length === 2 ? "top-2 sm:top-24" : "top-2"} onBlocked={blocked} />)}
+        {stage.map((p, i) => <Tile key={p.id} name={p.username} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} stream={p.user_id === userId ? mine : streams[p.id] ?? null} muted={p.muted} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off)} place={stage.length === 3 && i === 2 ? "col-span-2" : ""} tag={i === 0 || (stage.length > 2 && i === 1) ? "top-24" : stage.length === 2 ? "top-2 sm:top-24" : "top-2"} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/70">Waiting for the host…</p>}
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
@@ -107,11 +114,15 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, bus
         </ul>
         <div className="flex flex-wrap gap-2">
           {me.host && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-black/50"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
-          {!me.host && me.can_talk && me.role === "watching" && <button type="button" disabled={busy} onClick={act.ask} className={`${pill} bg-white text-black`}>Ask to join</button>}
+          {!me.host && me.can_talk && me.role === "watching" && <>
+            <button type="button" disabled={busy} onClick={() => act.ask(false)} className={`${pill} bg-white text-black`}>Ask to join</button>
+            {!voice && <button type="button" disabled={busy} onClick={() => act.ask(true)} className={`${pill} bg-black/50`}>Join with camera off</button>}
+          </>}
           {me.role === "asking" && <button type="button" disabled={busy} onClick={act.stopAsking} className={`${pill} bg-black/50`}>Waiting for the host. Cancel</button>}
           {me.role === "stage" && <>
             <button type="button" aria-pressed={quiet} aria-label={quiet ? "Unmute yourself" : "Mute yourself"} onClick={() => act.setQuiet(!quiet)} className={round}>{quiet ? <MicOff aria-hidden className="size-5" /> : <Mic aria-hidden className="size-5" />}</button>
-            {!voice && <button type="button" aria-label="Flip camera" onClick={act.flip} className={round}><RefreshCw aria-hidden className="size-5" /></button>}
+            {!voice && <button type="button" aria-pressed={!camOff} aria-label={camOff ? "Turn camera on" : "Turn camera off"} disabled={busy} onClick={() => act.setCamera(camOff)} className={round}>{camOff ? <VideoOff aria-hidden className="size-5" /> : <Video aria-hidden className="size-5" />}</button>}
+            {!voice && !camOff && <button type="button" aria-label="Flip camera" onClick={act.flip} className={round}><RefreshCw aria-hidden className="size-5" /></button>}
             {!me.host && <button type="button" disabled={busy} onClick={act.stepOff} className={`${pill} bg-black/50`}>Step off</button>}
           </>}
           {!me.host && me.staff && <button type="button" disabled={busy} onClick={() => setPanel("leave")} className={`${pill} bg-[#e5173f]`}>End as moderator</button>}
@@ -146,7 +157,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, trouble, bus
                 {state.asking!.map((p) => <div key={p.user_id} className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={busy || stage.length >= 4} onClick={() => act.answer(p.user_id, true)} className={`${pill} bg-white text-black`}>Let in</button><button type="button" disabled={busy} onClick={() => act.answer(p.user_id, false)} className={`${pill} bg-white/15`}>Not now</button></div>)}
                 {stage.length >= 4 && <p className="text-white/75">Four people are on. Take someone off to let another in.</p>}
               </section>}
-              <section className="grid gap-3"><h2 className="font-bold">On {voice ? "the mic" : "camera"}</h2>
+              <section className="grid gap-3"><h2 className="font-bold">On the live</h2>
                 {stage.filter((p) => p.user_id !== userId).map((p) => <div key={p.id} className="grid gap-2"><span className="truncate">@{p.username}</span><div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} onClick={() => act.mute(p.user_id, !p.muted)} className={`${pill} bg-white/15`}>{p.muted ? "Unmute" : "Mute"}</button>
                   <button type="button" disabled={busy} onClick={() => act.takeOff(p.user_id)} className={`${pill} bg-white/15`}>Take off</button>

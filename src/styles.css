@@ -184,6 +184,11 @@
 /* Lives: the ring breathes and hearts float up. */
 .wc-live-ring { background: #e5173f; animation: wc-live-ring 2s ease-in-out infinite; }
 @keyframes wc-live-ring { 50% { box-shadow: 0 0 0 4px rgb(229 23 63 / 0.35); } }
+/* --talk (0 to 1) follows the person's voice. */
+.wc-live-talk { transform: scale(calc(1 + var(--talk, 0) * 0.12)); transition: transform 80ms linear; }
+.wc-live-talk::before, .wc-live-talk::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; transition: transform 90ms linear, opacity 160ms linear; }
+.wc-live-talk::before { background: rgb(255 255 255 / 0.35); opacity: calc(var(--talk, 0) * 2); transform: scale(calc(1 + var(--talk, 0) * 0.45)); }
+.wc-live-talk::after { border: 2px solid #fff; opacity: calc(var(--talk, 0) * 1.4); transform: scale(calc(1.06 + var(--talk, 0) * 0.85)); }
 .wc-live-heart { opacity: 0; animation: wc-live-heart 2.2s ease-out both; }
 @keyframes wc-live-heart { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-15rem) scale(1.1); } }
-@media (prefers-reduced-motion: reduce) { .wc-live-ring { animation: none; } .wc-live-heart { display: none; } }
+@media (prefers-reduced-motion: reduce) { .wc-live-ring { animation: none; } .wc-live-heart { display: none; } .wc-live-talk { transform: none; } .wc-live-talk::before { transform: scale(1.1); } .wc-live-talk::after { transform: scale(1.2); } }

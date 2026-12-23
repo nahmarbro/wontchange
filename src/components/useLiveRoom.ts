@@ -23,11 +23,35 @@ const serverApi = (liveId: string): LiveApi => ({
   stop: (mids) => stopReceiving({ data: { liveId, mids } }),
 });
 
-export function openCamera(voice: boolean, facing: "user" | "environment" = "user") {
+const blanks = new WeakSet<MediaStreamTrack>();
+/** A plain black picture sent while your camera is off. It keeps your place, so turning the camera back on never drops anyone. */
+function blankVideo() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  let n = 0;
+  const draw = () => { if (ctx) { ctx.fillStyle = n++ % 2 ? "#000" : "#020202"; ctx.fillRect(0, 0, 128, 128); } };
+  draw();
+  const track = canvas.captureStream(2).getVideoTracks()[0]!;
+  const timer = setInterval(() => { if (track.readyState === "ended") clearInterval(timer); else draw(); }, 500);
+  blanks.add(track);
+  return track;
+}
+export const cameraOff = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !track || blanks.has(track); };
+
+const picture = (facing: "user" | "environment") => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } });
+
+/** `off` starts with just your microphone. The phone's camera isn't touched until you turn it on. */
+export async function openCamera(voice: boolean, off = false) {
+  const stream = await openMedia(voice || off);
+  if (!voice && off) stream.addTrack(blankVideo());
+  return stream;
+}
+function openMedia(voice: boolean) {
   if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new Error("This browser can't use the camera or microphone."));
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
-    video: voice ? false : { facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } },
+    video: voice ? false : picture("user"),
   }).catch((e: unknown) => {
     const name = e instanceof DOMException ? e.name : "";
     throw new Error(name === "NotAllowedError" ? `Allow your ${voice ? "microphone" : "camera and microphone"} in your phone's settings, then try again.` : name === "NotFoundError" ? "No camera or microphone found." : "Couldn't start your camera or microphone. Another app may be using it.");
@@ -74,7 +98,13 @@ export function useLiveRoom(liveId: string, userId: string) {
     const others = s.stage.filter((p) => p.user_id !== userId);
     if (onStage && camera.current && !sending.current) {
       sending.current = true;
-      connect().send(camera.current).then(() => { setTrouble(null); wake.current(); }, () => {
+      const sent = camera.current, room = connect();
+      room.send(sent).then(() => {
+        // Turned the camera on or off, or flipped it, while still connecting: send the one they have now.
+        const now = camera.current?.getVideoTracks()[0];
+        if (now && camera.current !== sent) void room.replaceVideo(now);
+        setTrouble(null); wake.current();
+      }, () => {
         if (!alive.current) return;
         // Begin again on the next check-in instead of leaving a half-made connection behind.
         disconnect(); setTrouble("Having trouble connecting your camera. Trying again…");
@@ -94,7 +124,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       busy = true; clearTimeout(timer);
       const sent = hearts.current; hearts.current = 0;
       try {
-        const reply = (await liveRpc("wc70_beat", { p_live: liveId, p_hearts: sent, p_quiet: quietRef.current })) as LiveBeat;
+        const reply = (await liveRpc("wc70_beat", { p_live: liveId, p_hearts: sent, p_quiet: quietRef.current, p_cam_off: camera.current ? cameraOff(camera.current) : null })) as LiveBeat;
         if (!alive.current) return;
         misses = 0;
         if ("over" in reply) { setOver(reply.over); alive.current = false; disconnect(); dropCamera(); return; }
@@ -121,6 +151,16 @@ export function useLiveRoom(liveId: string, userId: string) {
 
   const takeCamera = useCallback((stream: MediaStream) => { camera.current = stream; sending.current = false; setMine(stream); quietRef.current = false; setQuiet(false); if (latest.current) sync(latest.current); }, [sync]);
 
+  /** Puts a different picture in your stream without reconnecting. */
+  const swap = async (track: MediaStreamTrack) => {
+    if (!camera.current) { track.stop(); return; }
+    camera.current.getVideoTracks().forEach((t) => t.stop());
+    const stream = new MediaStream([...camera.current.getAudioTracks(), track]);
+    camera.current = stream; setMine(stream);
+    await media.current?.replaceVideo(track);
+    wake.current();
+  };
+
   return {
     state, over, streams, mine, quiet, trouble, checkNo,
     refresh: () => wake.current(),
@@ -129,17 +169,20 @@ export function useLiveRoom(liveId: string, userId: string) {
     setQuiet: (on: boolean) => { quietRef.current = on; setQuiet(on); camera.current?.getAudioTracks().forEach((t) => { t.enabled = !on; }); wake.current(); },
     flip: async () => {
       const old = camera.current?.getVideoTracks()[0];
-      if (!old || !camera.current) return;
+      if (!old || !camera.current || blanks.has(old)) return;
       const facing = old.getSettings().facingMode === "environment" ? "user" : "environment";
       // Phones can only open one camera at a time.
       old.stop();
-      const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } } })
+      const next = await navigator.mediaDevices.getUserMedia({ video: picture(facing) })
         .catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
       const track = next.getVideoTracks()[0];
-      if (!track || !camera.current) { track?.stop(); return; }
-      const stream = new MediaStream([...camera.current.getAudioTracks(), track]);
-      camera.current = stream; setMine(stream);
-      await media.current?.replaceVideo(track);
+      if (track) await swap(track);
+    },
+    setCamera: async (on: boolean) => {
+      if (!camera.current || cameraOff(camera.current) !== on) return;
+      if (!on) return swap(blankVideo());
+      const track = (await navigator.mediaDevices.getUserMedia({ video: picture("user") })).getVideoTracks()[0];
+      if (track) await swap(track);
     },
   };
 }

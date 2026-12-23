@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
-import { liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
+import { cameraOff, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, takeOffLive } from "@/lib/live.functions";
 import type { LiveList, LiveStaffState } from "@/lib/live";
@@ -44,15 +44,16 @@ export function GoLive({ userId }: { userId: string }) {
   const [title, setTitle] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [camOff, setCamOff] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const preview = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (preview.current) preview.current.srcObject = stream; }, [stream]);
   useEffect(() => () => { if (stream && handoff?.stream !== stream) stream.getTracks().forEach((t) => t.stop()); }, [stream]);
-  const camera = useMutation({ mutationFn: (justVoice: boolean) => openCamera(justVoice), onSuccess: setStream, onError: problem });
+  const camera = useMutation({ mutationFn: () => openCamera(false), onSuccess: setStream, onError: problem });
   const go = useMutation({
     mutationFn: async () => {
-      const media = stream ?? await openCamera(voice);
+      const media = stream ?? await openCamera(voice, camOff);
       try { return { media, id: (await startLive({ data: { title: title.trim(), isPublic, voice, agreed: true } })).id }; }
       catch (e) { if (!stream) media.getTracks().forEach((t) => t.stop()); throw e; }
     },
@@ -72,14 +73,15 @@ export function GoLive({ userId }: { userId: string }) {
       {(lives.isError || (list && ready.data && !open)) && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">{lives.isError ? "Lives aren't available right now." : list && !list.on ? "Lives are paused right now." : "Live isn't set up yet."}</p>}
       {open && (
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>
-          {!voice && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
+          {!voice && !camOff && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
             <video ref={preview} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
-            {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate(false)} className="absolute inset-0 text-sm font-bold">{camera.isPending ? "Starting…" : "Check your camera"}</button>}
+            {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate()} className="absolute inset-0 text-sm font-bold">{camera.isPending ? "Starting…" : "Check your camera"}</button>}
           </div>}
+          {!voice && <button type="button" aria-pressed={camOff} onClick={() => { setStream(null); setCamOff(!camOff); }} className="justify-self-center text-sm underline">{camOff ? "Start with my camera on" : "Start with my camera off"}</button>}
           <input aria-label="Live title" maxLength={60} placeholder="What's this live about?" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-border bg-background p-3 text-base" />
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Video or voice">
-            <button type="button" aria-pressed={!voice} onClick={() => pick(false)} className={`${choice} ${!voice ? "border-primary" : "border-border"}`}><strong>Video</strong></button>
-            <button type="button" aria-pressed={voice} onClick={() => pick(true)} className={`${choice} ${voice ? "border-primary" : "border-border"}`}><strong>Voice only</strong></button>
+            <button type="button" aria-pressed={!voice} onClick={() => pick(false)} className={`${choice} ${!voice ? "border-primary" : "border-border"}`}><strong>Video</strong><span className="mt-1 block text-xs text-muted-foreground">Everyone picks camera on or off</span></button>
+            <button type="button" aria-pressed={voice} onClick={() => pick(true)} className={`${choice} ${voice ? "border-primary" : "border-border"}`}><strong>Voice only</strong><span className="mt-1 block text-xs text-muted-foreground">No cameras for anyone</span></button>
           </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Who can watch">
             <button type="button" aria-pressed={!isPublic} onClick={() => setIsPublic(false)} className={`${choice} ${!isPublic ? "border-primary" : "border-border"}`}><strong>Friends</strong><span className="mt-1 block text-xs text-muted-foreground">People you follow who follow you back</span></button>
@@ -124,14 +126,14 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     handoff = null;
     takeCamera(stream);
   }, [liveId, takeCamera]);
-  // The host opened the room without a camera (a refresh, say): turn it back on.
-  const hostNeedsCamera = !!state?.me.host && !room.mine, voice = !!state?.voice;
+  // The host opened the room without a camera (a refresh, say): turn it back on, unless they had it off.
+  const hostNeedsCamera = !!state?.me.host && !room.mine, voice = !!state?.voice, wasOff = !!state?.stage.find((p) => p.user_id === userId)?.cam_off;
   useEffect(() => {
     if (!hostNeedsCamera) return;
     let on = true;
-    openCamera(voice).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
+    openCamera(voice, wasOff).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
     return () => { on = false; };
-  }, [hostNeedsCamera, voice, takeCamera]);
+  }, [hostNeedsCamera, voice, wasOff, takeCamera]);
   useEffect(() => {
     if (!checkNo) return;
     const shot = picture(stage.current);
@@ -149,7 +151,7 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     leave,
     end: () => { done.current = state.me.host; work.mutate(() => endLive({ data: { liveId } })); },
     // Ask for the camera now, while they're tapping, so phones allow it. Nothing is sent until the host lets them in.
-    ask: () => work.mutate(async () => { const stream = await openCamera(state.voice); try { await liveRpc("wc70_ask", { p_live: liveId, p_on: true }); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } }),
+    ask: (off) => work.mutate(async () => { const stream = await openCamera(state.voice, off); try { await liveRpc("wc70_ask", { p_live: liveId, p_on: true }); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } }),
     stopAsking: () => work.mutate(async () => { await liveRpc("wc70_ask", { p_live: liveId, p_on: false }); dropCamera(); }),
     stepOff: () => work.mutate(() => takeOffLive({ data: { liveId } })),
     answer: (user, yes) => work.mutate(() => liveRpc("wc70_answer", { p_live: liveId, p_user: user, p_yes: yes })),
@@ -160,12 +162,13 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
       if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); }
     }),
     setQuiet: room.setQuiet,
+    setCamera: (on) => work.mutate(() => room.setCamera(on).catch(() => { throw new Error("Couldn't turn your camera on. Check that your browser is allowed to use it."); })),
     flip: () => { void room.flip().catch(() => problem(new Error("Couldn't switch cameras."))); },
     heart: room.heart,
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

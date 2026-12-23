@@ -1,4 +1,4 @@
-export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; kinds: ("audio" | "video")[]; key: string | null };
+export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; cam_off: boolean; kinds: ("audio" | "video")[]; key: string | null };
 export type LiveState = {
   title: string; is_public: boolean; voice: boolean; started_at: string; hearts: number; check: boolean; watching: number;
   me: { role: "watching" | "asking" | "stage" | "removed"; muted: boolean; host: boolean; staff: boolean; can_talk: boolean };

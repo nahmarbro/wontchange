@@ -141,6 +141,7 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 - `lives_on` starts false: only staff can host (friends lives), and their mutual followers can join, so it can be tried on the real app first. An admin opens it to everyone in Safety center > LIVES.
 - Public lives: off until an admin turns them on (Safety center > LIVES). Anyone signed in can watch. Hosting, chatting and going on camera need `wc70_adults`, a list staff approve by hand. The app has no ages, so never open these to everyone without real age checks.
 - Picture checks (public video only): one combined picture a minute, taken in turn by the host's and a viewer's browser. A bad one ends the live; four minutes without a passed check ends it too. 120 a day, about 2 hours of public video. Sound is never checked automatically.
+- Camera on/off: `wc70_people.cam_off`, sent with each `wc70_beat`. The camera is swapped for a blank canvas track with `replaceTrack`, so nobody reconnects and Cloudflare never sees an idle track. `talking.ts` measures loudness on the viewer's own phone to move the profile picture.
 - Reports: saved to `reports`, pushed to staff. Three reporters, or words about children or nudity, stop the live at once.
 - Free allowance: `wc70_usage` is an estimate, on the high side, and lives stop at 800 GB a month. Compare it with Cloudflare's own number now and then.
 - Tested with fake cameras against a stand-in for Cloudflare. NOT tested: the real Cloudflare service, real phones, or networks that block direct media (no TURN server yet).

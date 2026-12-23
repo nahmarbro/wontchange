@@ -52,6 +52,7 @@ create table if not exists public.wc70_people (
   beat_at timestamptz not null default now(),
   unique (live_id, user_id)
 );
+alter table public.wc70_people add column if not exists cam_off boolean not null default false; -- on the live with their camera off
 create index if not exists wc70_people_user on public.wc70_people (user_id);
 
 create table if not exists public.wc70_chat (
@@ -127,7 +128,8 @@ $$;
 -- ===== Called by the browser. auth.uid() decides who you are. =====
 
 -- One call every few seconds: says you're still here and returns everything the screen needs.
-create or replace function public.wc70_beat(p_live uuid, p_hearts int default 0, p_quiet boolean default false) returns jsonb
+drop function if exists public.wc70_beat(uuid, int, boolean);
+create or replace function public.wc70_beat(p_live uuid, p_hearts int default 0, p_quiet boolean default false, p_cam_off boolean default null) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams int; want_check boolean := false; host boolean; room int; result jsonb;
 begin
@@ -157,7 +159,7 @@ begin
     insert into public.wc70_usage (month, bytes) values (date_trunc('month', now() at time zone 'utc')::date, (secs * streams * case when l.voice then 8000 else 90000 end)::bigint)
       on conflict (month) do update set bytes = public.wc70_usage.bytes + excluded.bytes;
   end if;
-  update public.wc70_people set beat_at = now(), quiet = coalesce(p_quiet, false) where id = p.id;
+  update public.wc70_people set beat_at = now(), quiet = coalesce(p_quiet, false), cam_off = coalesce(p_cam_off, cam_off) where id = p.id;
 
   if host then
     if public.wc70_over_limit() then
@@ -177,10 +179,10 @@ begin
     update public.wc70_lives set check_at = now(), check_no = check_no + 1
       where id = p_live and ended_at is null and check_at < now() - interval '60 seconds'
         and (check_at < now() - interval '75 seconds' or (check_no % 2 = 0) = host)
-        and exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb)
+        and exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb and not x.cam_off)
       returning true into want_check;
     -- Nothing on camera yet means there is nothing to check.
-    if not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb) then
+    if not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb and not x.cam_off) then
       update public.wc70_lives set checked_at = now() where id = p_live;
     end if;
   end if;
@@ -195,7 +197,7 @@ begin
     'me', jsonb_build_object('role', p.role, 'muted', p.muted, 'host', host, 'staff', public.is_staff(me), 'can_talk', public.wc70_can_talk(me, p_live)),
     'host', (select jsonb_build_object('id', h.id, 'username', h.username, 'avatar_url', h.avatar_url) from public.profiles h where h.id = l.host_id),
     'watching', (select count(*) from public.wc70_people x where x.live_id = p_live and x.role in ('watching', 'asking') and x.beat_at > now() - interval '30 seconds'),
-    'stage', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'muted', x.muted, 'quiet', x.quiet,
+    'stage', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'muted', x.muted, 'quiet', x.quiet, 'cam_off', x.cam_off,
         'kinds', (select coalesce(jsonb_agg(t->>'kind'), '[]'::jsonb) from jsonb_array_elements(x.sent) t),
         -- Changes whenever they reconnect, without giving away the session itself.
         'key', case when x.sent <> '[]'::jsonb then md5(x.session_id || x.sent::text) end) order by (x.user_id = l.host_id) desc, x.joined_at)

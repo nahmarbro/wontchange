@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -128,11 +128,11 @@ it("leaves the feed alone if lives can't load, and keeps public locked until app
 const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): LiveState => ({
   title: "hang", is_public: false, voice: false, started_at: "", hearts: 0, check: false, watching: 3, chat: [], asking: null, people: null,
   me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
-  stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, kinds: ["audio", "video"], key: "k" }], ...extra,
+  stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
-const room = (s: LiveState, userId = "me") => {
-  const act = Object.fromEntries(["leave", "end", "ask", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
-  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
+const room = (s: LiveState, userId = "me", camOff = false) => {
+  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
   return act;
 };
 
@@ -147,7 +147,7 @@ it("gives people who can only watch no way to chat or join", () => {
 it("lets the host let people in, mute, and remove with a second tap", () => {
   const act = room(state({ host: true, role: "stage" }, {
     asking: [{ user_id: "d", username: "dex", avatar_url: null }], people: [{ user_id: "j", username: "juno" }],
-    stage: [...state({}).stage, { id: "p2", user_id: "z", username: "zed", avatar_url: null, muted: false, quiet: false, kinds: [], key: null }],
+    stage: [...state({}).stage, { id: "p2", user_id: "z", username: "zed", avatar_url: null, muted: false, quiet: false, cam_off: false, kinds: [], key: null }],
   }), "h");
   fireEvent.click(screen.getByText("1 wants to join"));
   fireEvent.click(screen.getByText("Let in"));
@@ -179,4 +179,24 @@ it("only says live is ready when Cloudflare accepts the keys, and never says wha
 it("stops a live at once for the two most serious report buttons, and only those", () => {
   const stops = new RegExp(readFileSync("src/lib/live.sql", "utf8").match(/p_reason ~\* '([^']+)'/)![1]!, "i");
   expect(REPORT_REASONS.filter((r) => stops.test(r))).toEqual(["Someone looks under 18 and unsafe", "Nudity or sexual content"]);
+});
+
+it("lets anyone on the live turn their camera on or off, but not in a voice live", () => {
+  const act = room(state({ host: true, role: "stage" }), "h", true);
+  fireEvent.click(screen.getByLabelText("Turn camera on"));
+  expect(act.setCamera).toHaveBeenCalledWith(true);
+  expect(screen.queryByLabelText("Flip camera")).toBeNull();
+  cleanup();
+  const on = room(state({ host: true, role: "stage" }), "h");
+  fireEvent.click(screen.getByLabelText("Turn camera off"));
+  expect(on.setCamera).toHaveBeenCalledWith(false);
+  cleanup();
+  room(state({ host: true, role: "stage" }, { voice: true }), "h");
+  expect(screen.queryByLabelText(/Turn camera/)).toBeNull();
+});
+
+it("lets people ask to join with their camera off", () => {
+  const act = room(state({}));
+  fireEvent.click(screen.getByText("Join with camera off"));
+  expect(act.ask).toHaveBeenCalledWith(true);
 });
