@@ -94,7 +94,7 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     await firstPicture(video);
     resize(out, video.videoWidth, video.videoHeight);
     const cut = canvas(), cutCtx = cut.getContext("2d", { willReadFrequently: true })!, tiny = canvas(), tinyCtx = tiny.getContext("2d")!, mid = canvas(), midCtx = mid.getContext("2d")!;
-    let mask: ImageData | null = null;
+    let mask: ImageData | null = null, told = false, seen = 0;
     ctx.fillRect(0, 0, out.width, out.height);
 
     const blurred = (w: number, h: number) => {
@@ -117,6 +117,7 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
       ready!.segmentForVideo(video, now, (result) => {
         // One layer means the person. Two mean the room, then the person.
         const got = result.confidenceMasks?.at(-1);
+        if (seen++ < 2) { const f = got?.getAsFloat32Array(); console.error("masks", result.confidenceMasks?.length, got?.width, got?.height, f?.length, f && Math.min(...f), f && Math.max(...f)); }
         if (!got) return;
         const sure = got.getAsFloat32Array();
         if (!mask || mask.width !== got.width || mask.height !== got.height) { mask = new ImageData(got.width, got.height); cut.width = got.width; cut.height = got.height; }
@@ -145,7 +146,7 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
       }
       if (mode === "off") { ctx.drawImage(video, 0, 0, w, h); return; }
       if (!ready) { void person().catch(() => undefined); blurred(w, h); return; }
-      try { find(); } catch { mask = null; }
+      try { find(); } catch (e) { mask = null; if (!told) { told = true; console.error("find", e); } }
       if (!mask) { blurred(w, h); return; }
       cutCtx.putImageData(mask, 0, 0);
       ctx.imageSmoothingEnabled = true; ctx.drawImage(cut, 0, 0, w, h);
