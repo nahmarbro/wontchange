@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NotificationSettings } from "@/components/NotificationSettings";
+import { TurnOnAlerts } from "@/components/TurnOnAlerts";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), prefs: null as unknown, readError: false }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -115,4 +116,29 @@ it("explains what to do on an iPhone that hasn't added the app to the Home Scree
   Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" });
   wrap();
   expect(await screen.findByText(/Add to Home Screen/)).toBeInTheDocument();
+});
+
+const card = () => render(<QueryClientProvider client={new QueryClient()}><TurnOnAlerts /></QueryClientProvider>);
+it("asks once on the feed, signs the device up, and stays away after", async () => {
+  localStorage.clear();
+  const first = card();
+  fireEvent.click(await screen.findByText("Turn on"));
+  await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("wc65_push_subscribe", expect.objectContaining({ p_endpoint: "https://push.example/abc" })));
+  await waitFor(() => expect(screen.queryByText("Turn on")).toBeNull());
+  first.unmount(); existing = null;
+  card();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.queryByText("Know when your friends go live")).toBeNull();
+});
+
+it("doesn't ask people who already have alerts on, and can be closed for good", async () => {
+  localStorage.clear(); existing = sub;
+  const on = card();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(on.container).toBeEmptyDOMElement();
+  on.unmount(); existing = null;
+  const off = card();
+  fireEvent.click(await screen.findByLabelText("Close"));
+  expect(off.container).toBeEmptyDOMElement();
+  expect(localStorage.getItem("wc-alerts-card")).toBe("closed");
 });

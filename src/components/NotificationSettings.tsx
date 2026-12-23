@@ -6,12 +6,27 @@ import { fetchPushPublicKey, pushSupport, urlBase64ToUint8Array, type PushSuppor
 type Prefs = { messages: boolean; posts: boolean };
 const DEFAULT_PREFS: Prefs = { messages: true, posts: true };
 
-const detect = (): PushSupport =>
+export const detect = (): PushSupport =>
   typeof window === "undefined" ? "unsupported" : pushSupport({ win: window as never, nav: navigator as never });
 
-async function currentSubscription(): Promise<PushSubscription | null> {
+export async function currentSubscription(): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.getRegistration("/");
   return reg ? reg.pushManager.getSubscription() : null;
+}
+
+/** Signs this device up. Call it only after the person has allowed notifications. */
+export async function registerDevice() {
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.ready;
+  const key = await fetchPushPublicKey(import.meta.env.VITE_SUPABASE_URL ?? "");
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) as BufferSource }));
+  const json = sub.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error("This device can't receive notifications.");
+  const saved = await supabase.rpc("wc65_push_subscribe", { p_endpoint: json.endpoint, p_p256dh: json.keys.p256dh, p_auth: json.keys.auth });
+  if (saved.error) {
+    await sub.unsubscribe().catch(() => undefined);
+    throw new Error(saved.error.message);
+  }
 }
 
 /** Settings > Notifications: turn push on for this device and choose what to be notified about. */
@@ -44,17 +59,7 @@ export function NotificationSettings({ userId }: { userId: string }) {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== "granted") throw new Error("Notifications are blocked. Allow them for this site in your browser or phone settings, then try again.");
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      const key = await fetchPushPublicKey(import.meta.env.VITE_SUPABASE_URL ?? "");
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) as BufferSource }));
-      const json = sub.toJSON();
-      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error("This device can't receive notifications.");
-      const saved = await supabase.rpc("wc65_push_subscribe", { p_endpoint: json.endpoint, p_p256dh: json.keys.p256dh, p_auth: json.keys.auth });
-      if (saved.error) {
-        await sub.unsubscribe().catch(() => undefined);
-        throw new Error(saved.error.message);
-      }
+      await registerDevice();
     },
     onMutate: () => setNote(""),
     onSuccess: () => { setNote("Notifications are on for this device."); void qc.invalidateQueries({ queryKey: ["push-device"] }); },

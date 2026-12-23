@@ -147,3 +147,11 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 - Reports: saved to `reports`, pushed to staff. Three reporters, or words about children or nudity, stop the live at once.
 - Free allowance: `wc70_usage` is an estimate, on the high side, and lives stop at 800 GB a month. Compare it with Cloudflare's own number now and then.
 - Tested with fake cameras against a stand-in for Cloudflare. NOT tested: the real Cloudflare service, real phones, or networks that block direct media (no TURN server yet).
+
+## Claude update: things to do in a live (2026-12-23)
+`src/lib/live-extras.sql` is applied to production as migration `wc71_live_extras`. When setting up from scratch, run it right after `live.sql`.
+- Votes: `wc71_votes` and `wc71_ballots`. One open vote per live. Fit checks last 60 seconds and only the person being rated can start one. Scores run from 6 to 10 on purpose. Ready-made questions are in `live-games.ts` and skip the safety check; a host's own poll goes through it.
+- `wc71_extras()` rides along inside `wc70_beat()`, so there are no extra requests.
+- Pins can only point at a message that is already in the chat (already checked). Slow chat is enforced in `wc70_say()`.
+- "Went live": trigger `wc71_on_live` adds `kind = 'live'` rows to `wc61_notifications` for followers who can watch, plus a phone alert. At most once an hour per host. Errors are swallowed so a live always starts.
+- `TurnOnAlerts` on the feed asks once per device. Closing it hides it for good on that device.
