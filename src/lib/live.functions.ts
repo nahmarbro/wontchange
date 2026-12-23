@@ -74,7 +74,18 @@ async function mySession(userId: string, liveId: string, sending: boolean) {
   return mine;
 }
 
-export const liveReady = createServerFn({ method: "GET" }).handler(async () => ({ ready: !!(await keys()) }));
+/** Having keys isn't enough: a mistyped one looks fine until somebody goes live. Asks Cloudflare once and remembers the answer. */
+let known: { ready: boolean; status: "ok" | "missing" | "refused"; until: number } | null = null;
+export const liveReady = createServerFn({ method: "GET" }).handler(async () => {
+  if (!known || known.until < Date.now()) {
+    if (!(await keys())) known = { ready: false, status: "missing", until: Date.now() + 15_000 };
+    else {
+      const ok = await cloudflare("POST", "sessions/new").then((r) => !!r.sessionId, () => false);
+      known = { ready: ok, status: ok ? "ok" : "refused", until: Date.now() + (ok ? 3_600_000 : 60_000) };
+    }
+  }
+  return { ready: known.ready, status: known.status };
+});
 
 export const startLive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

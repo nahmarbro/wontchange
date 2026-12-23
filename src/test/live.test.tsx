@@ -28,7 +28,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { GoLive, LiveRow } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import type { LiveState } from "@/lib/live";
-import { checkLivePicture, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive } from "@/lib/live.functions";
+import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive } from "@/lib/live.functions";
 
 const liveId = "33333333-3333-4333-8333-333333333333", personId = "44444444-4444-4444-8444-444444444444";
 const sdp = "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
@@ -156,4 +156,19 @@ it("lets the host let people in, mute, and remove with a second tap", () => {
   expect(act.remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Remove and block"));
   expect(act.remove).toHaveBeenCalledWith("j", true);
+});
+
+it("only says live is ready when Cloudflare accepts the keys, and never says what they are", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubEnv("REALTIME_APP_SECRET", "");
+    expect(await liveReady()).toEqual({ ready: false, status: "missing" });
+    vi.stubEnv("REALTIME_APP_SECRET", "wrong"); vi.advanceTimersByTime(20_000);
+    net.mockResolvedValue(reply({ errorCode: "unauthorized" }, false));
+    expect(await liveReady()).toEqual({ ready: false, status: "refused" });
+    vi.advanceTimersByTime(61_000); net.mockResolvedValue(reply({ sessionId: "x" }));
+    expect(await liveReady()).toEqual({ ready: true, status: "ok" });
+    const calls = net.mock.calls.length; await liveReady();
+    expect(net.mock.calls.length).toBe(calls);
+  } finally { vi.useRealTimers(); }
 });
