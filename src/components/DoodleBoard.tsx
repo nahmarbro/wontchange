@@ -26,19 +26,29 @@ export function DoodleBoard({ chatId, userId, canClear, pill }: { chatId: string
   const board = useTogether("doodle", userId, chatId);
   const { refresh, act } = useActs();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [under, setUnder] = useState<HTMLImageElement | null>(null);
+  // The picture on the canvas and which version of the board it is. Saving waits for the two to match, so nobody's drawing gets lost.
+  const [under, setUnder] = useState<{ version: number; image: HTMLImageElement | null } | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [color, setColor] = useState(COLORS[0]!);
   const [big, setBig] = useState(false);
   const [sure, setSure] = useState(false);
   const now = useRef<Stroke | null>(null);
   const d = board.data;
-  useEffect(() => { let on = true; if (!d?.photo) setUnder(null); else picture(d.photo).then((i) => { if (on) setUnder(i); }, problem); return () => { on = false; }; }, [d?.photo]);
-  useEffect(() => { const ctx = canvas.current?.getContext("2d"); if (ctx) paint(ctx, under, strokes); }, [under, strokes]);
+  const photo = d?.photo ?? null, version = d?.version;
+  useEffect(() => {
+    if (version === undefined) return;
+    let on = true;
+    if (!photo) setUnder({ version, image: null });
+    else picture(photo).then((image) => { if (on) setUnder({ version, image }); }, problem);
+    return () => { on = false; };
+  }, [photo, version]);
+  const ready = under !== null && under.version === version;
+  useEffect(() => { const ctx = canvas.current?.getContext("2d"); if (ctx) paint(ctx, under?.image ?? null, strokes); }, [under, strokes]);
   const at = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * SIZE, ((e.clientY - r.top) / r.height) * SIZE]; };
   const save = useMutation({
     mutationFn: async () => {
-      let base = d?.version ?? 0, back = under;
+      if (!under || !ready) throw new Error("The board is still loading. Try again.");
+      let base = under.version, back = under.image;
       for (let turn = 0; ; turn += 1) {
         const page = document.createElement("canvas"); page.width = page.height = SIZE;
         paint(page.getContext("2d")!, back, strokes);
@@ -70,7 +80,7 @@ export function DoodleBoard({ chatId, userId, canClear, pill }: { chatId: string
         <button type="button" aria-pressed={big} className={pill} onClick={() => setBig(!big)}>{big ? "Thick" : "Thin"}</button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || !strokes.length} className={`${pill} disabled:opacity-40`} onClick={() => save.mutate()}>{save.isPending ? "Checking…" : "Save to board"}</button>
+        <button type="button" disabled={busy || !ready || !strokes.length} className={`${pill} disabled:opacity-40`} onClick={() => save.mutate()}>{save.isPending ? "Checking…" : "Save to board"}</button>
         <button type="button" disabled={busy || !strokes.length} className={`${pill} disabled:opacity-40`} onClick={() => setStrokes((all) => all.slice(0, -1))}>Undo</button>
         {canClear && d.photo && (sure ? <button type="button" disabled={busy} className={pill} onClick={() => clear.mutate()}>Wipe it for everyone</button> : <button type="button" disabled={busy} className={pill} onClick={() => setSure(true)}>Clear board</button>)}
         {d.photo && d.by && d.by.id !== userId && <button type="button" disabled={act.isPending} className={pill} onClick={() => act.mutate({ act: "report", kind: "doodle", id: chatId, reason: "Not okay" })}>Report</button>}
