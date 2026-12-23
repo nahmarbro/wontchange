@@ -93,7 +93,7 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     void video.play().catch(() => undefined);
     await firstPicture(video);
     resize(out, video.videoWidth, video.videoHeight);
-    const cut = canvas(), cutCtx = cut.getContext("2d", { willReadFrequently: true })!, tiny = canvas(), tinyCtx = tiny.getContext("2d")!, mid = canvas(), midCtx = mid.getContext("2d")!;
+    const cut = canvas(), cutCtx = cut.getContext("2d", { willReadFrequently: true })!, me = canvas(), meCtx = me.getContext("2d")!, tiny = canvas(), tinyCtx = tiny.getContext("2d")!, mid = canvas(), midCtx = mid.getContext("2d")!;
     let mask: ImageData | null = null, told = false;
     ctx.fillRect(0, 0, out.width, out.height);
 
@@ -148,10 +148,14 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
       try { find(); } catch (e) { mask = null; if (!told) { told = true; console.error("[WONTCHANGE] background", e); } }
       if (!mask) { blurred(w, h); return; }
       cutCtx.putImageData(mask, 0, 0);
-      ctx.imageSmoothingEnabled = true; ctx.drawImage(cut, 0, 0, w, h);
-      ctx.globalCompositeOperation = "source-in"; ctx.drawImage(video, 0, 0, w, h);
-      ctx.globalCompositeOperation = "destination-over";
+      // Safari ignores blend modes when it draws straight from a video, which would put the whole room back.
+      // So the video is only ever copied plainly, and the cutting out happens between two canvases.
+      resize(me, w, h);
+      meCtx.globalCompositeOperation = "source-over"; meCtx.drawImage(video, 0, 0, w, h);
+      meCtx.globalCompositeOperation = "destination-in"; meCtx.imageSmoothingEnabled = true; meCtx.drawImage(cut, 0, 0, w, h);
+      ctx.globalCompositeOperation = "source-over";
       if (mode === "blur") blurred(w, h); else backdrop(w, h);
+      ctx.drawImage(me, 0, 0);
     };
     const timer = steadyTimer();
     let on = true;
