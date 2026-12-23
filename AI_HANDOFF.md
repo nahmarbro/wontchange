@@ -132,3 +132,14 @@ Branch `feature/prompt-stickers-duos`, merged to main with the owner's approval.
 - Daily question (`DailyQuestion.tsx`, `daily-question.ts`): 30 questions by UTC date, on the feed for signed-in people. The database returns other people's answers only after you answer. One a day, no editing.
 - Custom reactions (`Stickers.tsx`, `stickers.functions.ts`): up to 12 pictures per group, reusing the private `group-pictures` bucket and its frame-by-frame safety check. Any member can add; the maker, creator and moderators can remove.
 - Duos (`Duos.tsx`, `DuoPage.tsx`, `/duo/$id`): mutual followers only, one duo each, nothing public until the second person accepts, either can leave. Hidden if either is paused or blocks the other. Requests show on your profile and in Notifications.
+
+## Claude update: lives (2026-12-23)
+Branch `feature/live`, not merged. `src/lib/live.sql` (additive: 7 tables) is NOT applied to production. Needs two Worker secrets: `REALTIME_APP_ID` and `REALTIME_APP_SECRET` (Cloudflare dashboard, Realtime > Serverless SFU). Until both exist, the feed row is hidden or the page says live isn't set up.
+- Media: Cloudflare Realtime SFU. `live-media.ts` is the browser connection (one RTCPeerConnection for sending and receiving, every step queued). `live.functions.ts` asks the database, then calls Cloudflare. Session ids and the key never reach the browser.
+- Browsers poll `wc70_beat()` on Supabase every 3 seconds instead of the Worker, because the free Worker plan has a daily request limit for the whole app.
+- Friends lives: mutual followers only. Up to 4 on camera, 50 in the room, 10 lives at once. Blocks are checked everywhere with `wc67_blocked()`.
+- Public lives: off until an admin turns them on (Safety center > LIVES). Anyone signed in can watch. Hosting, chatting and going on camera need `wc70_adults`, a list staff approve by hand. The app has no ages, so never open these to everyone without real age checks.
+- Picture checks (public video only): one combined picture a minute, taken in turn by the host's and a viewer's browser. A bad one ends the live; four minutes without a passed check ends it too. 120 a day, about 2 hours of public video. Sound is never checked automatically.
+- Reports: saved to `reports`, pushed to staff. Three reporters, or words about children or nudity, stop the live at once.
+- Free allowance: `wc70_usage` is an estimate, on the high side, and lives stop at 800 GB a month. Compare it with Cloudflare's own number now and then.
+- Tested with fake cameras against a stand-in for Cloudflare. NOT tested: the real Cloudflare service, real phones, or networks that block direct media (no TURN server yet).

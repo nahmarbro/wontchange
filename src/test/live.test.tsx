@@ -1,0 +1,159 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({ admin: vi.fn(), client: vi.fn(), moderate: vi.fn(), flag: vi.fn(), navigate: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => {
+    let validate = (v: unknown) => v;
+    const b: Record<string, unknown> = {};
+    b.middleware = () => b;
+    b.inputValidator = (fn: typeof validate) => { validate = fn; return b; };
+    b.handler = (fn: (o: unknown) => unknown) => async (o: { data?: unknown } = {}) => fn({ data: validate(o.data), context: { userId: "11111111-1111-4111-8111-111111111111" } });
+    return b;
+  },
+}));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { rpc: h.admin, from: () => ({ insert: h.flag, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { host_id: "h", title: "t" } }) }) }) }) },
+}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.client, storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://cdn/${p}` } }) }) } } }));
+vi.mock("@/lib/moderation.server", () => ({ moderate: h.moderate }));
+vi.mock("@/lib/minds.functions", () => ({ getProfileMinds: vi.fn(), savePin: vi.fn() }));
+vi.mock("@/components/ProfileBits", () => ({ ProfileAvatar: () => null }));
+vi.mock("@tanstack/react-router", () => ({ Link: ({ children, ...p }: { children: React.ReactNode }) => <a href="/" aria-label={(p as Record<string, string>)["aria-label"]}>{children}</a>, useNavigate: () => h.navigate }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { GoLive, LiveRow } from "@/components/Live";
+import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
+import type { LiveState } from "@/lib/live";
+import { checkLivePicture, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive } from "@/lib/live.functions";
+
+const liveId = "33333333-3333-4333-8333-333333333333", personId = "44444444-4444-4444-8444-444444444444";
+const sdp = "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+let answers: Record<string, unknown>;
+const net = vi.fn();
+const reply = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 400, json: async () => body });
+const ok = { allowed: true, needsReview: false, categories: [], severity: "none", reason: "" };
+beforeEach(() => {
+  vi.stubEnv("REALTIME_APP_ID", "app"); vi.stubEnv("REALTIME_APP_SECRET", "shh");
+  vi.stubGlobal("fetch", net); net.mockReset(); h.flag.mockReset().mockResolvedValue({ error: null });
+  h.moderate.mockReset().mockResolvedValue(ok); answers = {};
+  h.admin.mockReset().mockImplementation(async (fn: string) => ({ data: fn in answers ? answers[fn] : null, error: null }));
+  h.client.mockReset().mockImplementation(async (fn: string) => ({ data: answers[fn] ?? null, error: null }));
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
+
+it("asks the database before opening a session, and never sends ids or the key to the browser", async () => {
+  answers.wc70_can_watch = false;
+  await expect(openLiveSession({ data: { liveId } })).rejects.toThrow("This live is over.");
+  expect(net).not.toHaveBeenCalled();
+  answers.wc70_can_watch = true; net.mockResolvedValue(reply({ sessionId: "secret-session" }));
+  expect(await openLiveSession({ data: { liveId } })).toEqual({ ok: true });
+  expect(net.mock.calls[0]![0]).toBe("https://rtc.live.cloudflare.com/v1/apps/app/sessions/new");
+  expect(net.mock.calls[0]![1].headers.authorization).toBe("Bearer shh");
+});
+
+it("only lets people on camera send, keeps voice lives voice only, and cuts off anyone taken off while connecting", async () => {
+  await expect(sendLiveTracks({ data: { liveId, sdp, tracks: [{ mid: "0", kind: "audio" }] } })).rejects.toThrow("You're not on camera.");
+  answers.wc70_session = { session: "s", voice: true };
+  await expect(sendLiveTracks({ data: { liveId, sdp, tracks: [{ mid: "0", kind: "video" }] } })).rejects.toThrow("voice only");
+  await expect(sendLiveTracks({ data: { liveId, sdp: `${sdp}m=video 9 UDP/TLS/RTP/SAVPF 96\r\n`, tracks: [{ mid: "0", kind: "audio" }] } })).rejects.toThrow("voice only");
+  expect(net).not.toHaveBeenCalled();
+  net.mockResolvedValue(reply({ sessionDescription: { type: "answer", sdp: "answer" } }));
+  answers.wc70_sent = false;
+  await expect(sendLiveTracks({ data: { liveId, sdp, tracks: [{ mid: "0", kind: "audio" }] } })).rejects.toThrow("You're not on camera.");
+  expect(net.mock.calls[1]![0]).toContain("tracks/close");
+  expect(JSON.parse(net.mock.calls[1]![1].body)).toEqual({ tracks: [{ mid: "0" }], force: true });
+  answers.wc70_sent = true;
+  expect(await sendLiveTracks({ data: { liveId, sdp, tracks: [{ mid: "0", kind: "audio" }] } })).toEqual({ sdp: "answer" });
+});
+
+it("won't connect you to someone the database says you can't see", async () => {
+  answers.wc70_session = { session: "mine", voice: false };
+  await expect(receiveLiveTracks({ data: { liveId, personId } })).rejects.toThrow("They're not on camera.");
+  expect(net).not.toHaveBeenCalled();
+  answers.wc70_source = { session: "theirs", tracks: [{ mid: "0", name: "audio-x", kind: "audio" }] };
+  net.mockResolvedValue(reply({ sessionDescription: { type: "offer", sdp: "offer" }, tracks: [{ mid: "7", trackName: "audio-x" }] }));
+  const got = await receiveLiveTracks({ data: { liveId, personId } });
+  expect(got).toEqual({ sdp: "offer", tracks: [{ mid: "7", kind: "audio" }] });
+  expect(JSON.stringify(got)).not.toContain("theirs");
+  net.mockResolvedValue(reply({ tracks: [{ errorCode: "nope" }] }));
+  await expect(receiveLiveTracks({ data: { liveId, personId } })).rejects.toThrow("The live connection had a problem");
+});
+
+it("stops a public live when a picture breaks the rules, but not when the check couldn't run", async () => {
+  const picture = "data:image/jpeg;base64,/9j/AAAA";
+  answers.wc70_check_start = true; answers.wc70_cutoff = [{ session: "s", mids: ["0"] }]; net.mockResolvedValue(reply({}));
+  h.moderate.mockResolvedValueOnce({ ...ok, allowed: false, needsReview: true });
+  await checkLivePicture({ data: { liveId, picture } });
+  expect(h.admin).not.toHaveBeenCalledWith("wc70_check_done", expect.anything());
+  h.moderate.mockResolvedValueOnce({ ...ok, allowed: false, severity: "high", categories: ["sexual"] });
+  await checkLivePicture({ data: { liveId, picture } });
+  expect(h.admin).toHaveBeenCalledWith("wc70_check_done", { p_live: liveId, p_ok: false });
+  expect(net.mock.calls[0]![0]).toContain("tracks/close");
+  expect(h.flag).toHaveBeenCalled();
+  await expect(checkLivePicture({ data: { liveId, picture: "data:text/html;base64,AAAA" } })).rejects.toThrow();
+});
+
+it("says live isn't set up when the keys are missing, and checks the title", async () => {
+  h.moderate.mockResolvedValueOnce({ ...ok, allowed: false, severity: "high", categories: ["hate"] });
+  await expect(startLive({ data: { title: "bad", isPublic: false, voice: false, agreed: true } })).rejects.toThrow();
+  vi.stubEnv("REALTIME_APP_SECRET", "");
+  await expect(startLive({ data: { title: "hi", isPublic: false, voice: false, agreed: true } })).rejects.toThrow("Live isn't set up yet.");
+  await expect(startLive({ data: { title: "hi", isPublic: false, voice: false, agreed: false as true } })).rejects.toThrow();
+  expect(h.admin).not.toHaveBeenCalledWith("wc70_start", expect.anything());
+});
+
+it("leaves the feed alone if lives can't load, and keeps public locked until approved", async () => {
+  h.client.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
+  const row = wrap(<LiveRow userId="me" />);
+  await waitFor(() => expect(h.client).toHaveBeenCalled());
+  await new Promise((r) => setTimeout(r, 20));
+  expect(row.container).toBeEmptyDOMElement();
+  row.unmount();
+  h.client.mockResolvedValue({ data: { can_public: false, on: true, lives: [] }, error: null });
+  wrap(<GoLive userId="me" />);
+  expect(await screen.findByRole("button", { name: /^Public/ })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Live title"), { target: { value: "hi" } });
+  expect(screen.getByText("GO LIVE")).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(screen.getByText("GO LIVE")).toBeEnabled();
+});
+
+const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): LiveState => ({
+  title: "hang", is_public: false, voice: false, started_at: "", hearts: 0, check: false, watching: 3, chat: [], asking: null, people: null,
+  me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
+  stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, kinds: ["audio", "video"], key: "k" }], ...extra,
+});
+const room = (s: LiveState, userId = "me") => {
+  const act = Object.fromEntries(["leave", "end", "ask", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
+  return act;
+};
+
+it("gives people who can only watch no way to chat or join", () => {
+  room(state({ can_talk: false }, { is_public: true }));
+  expect(screen.queryByLabelText("Say something")).toBeNull();
+  expect(screen.queryByText("Ask to join")).toBeNull();
+  expect(screen.queryByText("People")).toBeNull();
+  expect(screen.getByLabelText("Report this live")).toBeInTheDocument();
+});
+
+it("lets the host let people in, mute, and remove with a second tap", () => {
+  const act = room(state({ host: true, role: "stage" }, {
+    asking: [{ user_id: "d", username: "dex", avatar_url: null }], people: [{ user_id: "j", username: "juno" }],
+    stage: [...state({}).stage, { id: "p2", user_id: "z", username: "zed", avatar_url: null, muted: false, quiet: false, kinds: [], key: null }],
+  }), "h");
+  fireEvent.click(screen.getByText("1 wants to join"));
+  fireEvent.click(screen.getByText("Let in"));
+  expect(act.answer).toHaveBeenCalledWith("d", true);
+  fireEvent.click(screen.getByText("Mute"));
+  expect(act.mute).toHaveBeenCalledWith("z", true);
+  fireEvent.click(screen.getAllByText("Remove")[1]!);
+  expect(act.remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Remove and block"));
+  expect(act.remove).toHaveBeenCalledWith("j", true);
+});

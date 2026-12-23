@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Radio } from "lucide-react";
+import { toast } from "sonner";
+import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
+import { ProfileAvatar } from "@/components/ProfileBits";
+import { smallButton } from "@/components/ProfileMinds";
+import { liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
+import { supabase } from "@/integrations/supabase/client";
+import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, takeOffLive } from "@/lib/live.functions";
+import type { LiveList, LiveStaffState } from "@/lib/live";
+
+const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
+const livesQuery = (userId: string) => ({ queryKey: ["lives", userId], queryFn: () => liveRpc("wc70_list") as Promise<LiveList>, staleTime: 10_000, refetchInterval: 30_000, retry: false }) as const;
+
+// Your camera from the "go live" screen, handed to the room so it doesn't switch off and on again.
+let handoff: { id: string; stream: MediaStream } | null = null;
+
+/** Rings at the top of the feed for lives you can join. */
+export function LiveRow({ userId }: { userId: string }) {
+  const lives = useQuery(livesQuery(userId));
+  // The feed should never depend on this loading.
+  if (!lives.data) return null;
+  return (
+    <section aria-label="Live now" className="mt-8 flex gap-4 overflow-x-auto pb-1">
+      {lives.data.on && <Link to="/live" className="grid w-16 shrink-0 justify-items-center gap-1.5 text-center text-xs"><span className="grid size-16 place-items-center rounded-full border border-dashed border-border bg-card"><Radio aria-hidden className="size-6" /></span>Go live</Link>}
+      {lives.data.lives.map((l) => (
+        <Link key={l.id} to="/live/$id" params={{ id: l.id }} aria-label={`@${l.username} is live: ${l.title}`} className="grid w-16 shrink-0 justify-items-center gap-1.5 text-center text-xs">
+          <span className="wc-live-ring relative rounded-full p-[3px]"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-[58px] border-2 border-background text-lg" /><span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-[#e5173f] px-1.5 text-[9px] font-bold text-white">{l.reports ? "REPORTED" : "LIVE"}</span></span>
+          <span className="w-full truncate">{l.username}</span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+const choice = "rounded-xl border p-3 text-left text-sm disabled:opacity-50";
+
+export function GoLive({ userId }: { userId: string }) {
+  const navigate = useNavigate();
+  const lives = useQuery(livesQuery(userId));
+  const ready = useQuery({ queryKey: ["live-ready"], queryFn: () => liveReady(), staleTime: 60_000, retry: false });
+  const [title, setTitle] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
+  const [voice, setVoice] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const preview = useRef<HTMLVideoElement>(null);
+  useEffect(() => { if (preview.current) preview.current.srcObject = stream; }, [stream]);
+  useEffect(() => () => { if (stream && handoff?.stream !== stream) stream.getTracks().forEach((t) => t.stop()); }, [stream]);
+  const camera = useMutation({ mutationFn: (justVoice: boolean) => openCamera(justVoice), onSuccess: setStream, onError: problem });
+  const go = useMutation({
+    mutationFn: async () => {
+      const media = stream ?? await openCamera(voice);
+      try { return { media, id: (await startLive({ data: { title: title.trim(), isPublic, voice, agreed: true } })).id }; }
+      catch (e) { if (!stream) media.getTracks().forEach((t) => t.stop()); throw e; }
+    },
+    onSuccess: ({ id, media }) => { handoff = { id, stream: media }; void navigate({ to: "/live/$id", params: { id } }); },
+    onError: problem,
+  });
+  const pick = (justVoice: boolean) => { if (justVoice !== voice) { setStream(null); setVoice(justVoice); } };
+  const list = lives.data;
+  const open = !!list?.on && !!ready.data?.ready;
+  return (
+    <div className="grid gap-8">
+      {list && list.lives.length > 0 && (
+        <section className="grid gap-3"><h2 className="font-display text-sm font-bold">On now</h2>
+          {list.lives.map((l) => <Link key={l.id} to="/live/$id" params={{ id: l.id }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-11" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{l.title}</span><span className="block truncate text-xs text-muted-foreground">@{l.username}, {l.is_public ? "public" : "friends"}, {l.watching} watching</span></span>{l.reports > 0 && <span className="text-xs font-bold text-destructive">{l.reports} reported</span>}</Link>)}
+        </section>
+      )}
+      {(lives.isError || (list && ready.data && !open)) && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">{lives.isError ? "Lives aren't available right now." : list && !list.on ? "Lives are paused right now." : "Live isn't set up yet."}</p>}
+      {open && (
+        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>
+          {!voice && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
+            <video ref={preview} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
+            {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate(false)} className="absolute inset-0 text-sm font-bold">{camera.isPending ? "Starting…" : "Check your camera"}</button>}
+          </div>}
+          <input aria-label="Live title" maxLength={60} placeholder="What's this live about?" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-border bg-background p-3 text-base" />
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Video or voice">
+            <button type="button" aria-pressed={!voice} onClick={() => pick(false)} className={`${choice} ${!voice ? "border-primary" : "border-border"}`}><strong>Video</strong></button>
+            <button type="button" aria-pressed={voice} onClick={() => pick(true)} className={`${choice} ${voice ? "border-primary" : "border-border"}`}><strong>Voice only</strong></button>
+          </div>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Who can watch">
+            <button type="button" aria-pressed={!isPublic} onClick={() => setIsPublic(false)} className={`${choice} ${!isPublic ? "border-primary" : "border-border"}`}><strong>Friends</strong><span className="mt-1 block text-xs text-muted-foreground">People you follow who follow you back</span></button>
+            <button type="button" aria-pressed={isPublic} disabled={!list?.can_public} onClick={() => setIsPublic(true)} className={`${choice} ${isPublic ? "border-primary" : "border-border"}`}><strong>Public</strong><span className="mt-1 block text-xs text-muted-foreground">{list?.can_public ? "Anyone signed in can watch" : "For members approved as 18+"}</span></button>
+          </div>
+          <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" /><span>{isPublic ? "I'm 18 or older" : "I'm 13 or older"}, and I won't show anyone who doesn't want to be on.{isPublic && !voice && " I know pictures from this live get safety-checked."}</span></label>
+          <button type="submit" disabled={go.isPending || !title.trim() || !agreed} className="bg-primary px-5 py-4 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">{go.isPending ? "STARTING…" : "GO LIVE"}</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** Everyone on camera, side by side in one small picture. */
+function picture(stage: HTMLElement | null) {
+  const videos = [...(stage?.querySelectorAll<HTMLVideoElement>("video[data-live-video]") ?? [])].filter((v) => v.videoWidth);
+  if (!videos.length) return null;
+  const size = 512, across = videos.length > 1 ? 2 : 1, down = Math.ceil(videos.length / across), canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  videos.forEach((v, i) => {
+    const w = size / across, h = size / down, scale = Math.min(w / v.videoWidth, h / v.videoHeight), dw = v.videoWidth * scale, dh = v.videoHeight * scale;
+    ctx.drawImage(v, (i % across) * w + (w - dw) / 2, Math.floor(i / across) * h + (h - dh) / 2, dw, dh);
+  });
+  return canvas.toDataURL("image/jpeg", 0.7);
+}
+
+export function LiveRoom({ liveId, userId }: { liveId: string; userId: string }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const room = useLiveRoom(liveId, userId);
+  const { state, over, checkNo, refresh, takeCamera, dropCamera } = room;
+  const stage = useRef<HTMLDivElement>(null);
+  const done = useRef(false);
+  const leave = () => { void qc.invalidateQueries({ queryKey: ["lives", userId] }); void navigate({ to: "/" }); };
+  const work = useMutation({ mutationFn: (job: () => Promise<unknown>) => job(), onSuccess: refresh, onError: problem });
+
+  useEffect(() => {
+    if (handoff?.id !== liveId) return;
+    const { stream } = handoff;
+    handoff = null;
+    takeCamera(stream);
+  }, [liveId, takeCamera]);
+  // The host opened the room without a camera (a refresh, say): turn it back on.
+  const hostNeedsCamera = !!state?.me.host && !room.mine, voice = !!state?.voice;
+  useEffect(() => {
+    if (!hostNeedsCamera) return;
+    let on = true;
+    openCamera(voice).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
+    return () => { on = false; };
+  }, [hostNeedsCamera, voice, takeCamera]);
+  useEffect(() => {
+    if (!checkNo) return;
+    const shot = picture(stage.current);
+    if (shot) void checkLivePicture({ data: { liveId, picture: shot } }).then(refresh, () => undefined);
+    // Only when the server hands out a new check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkNo, liveId]);
+
+  if (over) return (
+    <main className="mx-auto max-w-xl px-5 py-24 text-center"><h1 className="font-display text-3xl font-extrabold">{done.current ? "Your live is over." : over}</h1><button type="button" onClick={leave} className="mt-6 text-sm underline">Back to the feed</button></main>
+  );
+  if (!state) return <main className="mx-auto max-w-xl px-5 py-24 text-center text-sm text-muted-foreground">{room.trouble ?? "Joining…"}</main>;
+
+  const act: LiveActions = {
+    leave,
+    end: () => { done.current = state.me.host; work.mutate(() => endLive({ data: { liveId } })); },
+    // Ask for the camera now, while they're tapping, so phones allow it. Nothing is sent until the host lets them in.
+    ask: () => work.mutate(async () => { const stream = await openCamera(state.voice); try { await liveRpc("wc70_ask", { p_live: liveId, p_on: true }); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } }),
+    stopAsking: () => work.mutate(async () => { await liveRpc("wc70_ask", { p_live: liveId, p_on: false }); dropCamera(); }),
+    stepOff: () => work.mutate(() => takeOffLive({ data: { liveId } })),
+    answer: (user, yes) => work.mutate(() => liveRpc("wc70_answer", { p_live: liveId, p_user: user, p_yes: yes })),
+    mute: (user, on) => work.mutate(() => liveRpc("wc70_mute", { p_live: liveId, p_user: user, p_on: on })),
+    takeOff: (user) => work.mutate(() => takeOffLive({ data: { liveId, userId: user } })),
+    remove: (user, block) => work.mutate(async () => {
+      await takeOffLive({ data: { liveId, userId: user, remove: true } });
+      if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); }
+    }),
+    setQuiet: room.setQuiet,
+    flip: () => { void room.flip().catch(() => problem(new Error("Couldn't switch cameras."))); },
+    heart: room.heart,
+    say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
+    report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
+  };
+  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+}
+
+/** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */
+export function LiveStaff({ userId }: { userId: string }) {
+  const qc = useQueryClient();
+  const key = ["live-staff", userId];
+  const staff = useQuery({ queryKey: key, queryFn: () => liveRpc("wc70_staff") as Promise<LiveStaffState | null>, retry: false });
+  const [name, setName] = useState("");
+  const [sure, setSure] = useState(false);
+  const work = useMutation({ mutationFn: (v: { fn: string; args: Record<string, unknown> }) => liveRpc(v.fn, v.args), onSuccess: () => { setName(""); setSure(false); void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["lives", userId] }); }, onError: problem });
+  if (!staff.data) return null;
+  const s = staff.data;
+  const flip = (pub: boolean, on: boolean) => work.mutate({ fn: "wc70_set_switch", args: { p_public: pub, p_lives: on } });
+  return (
+    <section aria-label="Lives" className="mt-8 grid gap-4 border border-border bg-card p-4 text-sm">
+      <h2 className="font-display text-lg font-bold">Lives</h2>
+      <p className="text-muted-foreground">About {s.used_gb} of {s.month_gb} GB used this month. {s.checks_left} picture checks left today.</p>
+      {s.admin && <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={work.isPending} onClick={() => flip(s.public_on, !s.lives_on)} className={smallButton}>{s.lives_on ? "TURN OFF ALL LIVES" : "TURN LIVES ON"}</button>
+        <button type="button" disabled={work.isPending} onClick={() => flip(!s.public_on, s.lives_on)} className={smallButton}>{s.public_on ? "TURN OFF PUBLIC LIVES" : "TURN ON PUBLIC LIVES"}</button>
+      </div>}
+      <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim() && sure) work.mutate({ fn: "wc70_set_adult", args: { p_username: name, p_on: true } }); }}>
+        <h3 className="font-bold">Approved as 18+</h3>
+        <p className="text-muted-foreground">They can host, chat and go on camera in public lives. Only approve people you know are 18 or older.</p>
+        <input aria-label="Username to approve" maxLength={25} placeholder="@username" autoCapitalize="none" value={name} onChange={(e) => setName(e.target.value)} className="w-full max-w-xs rounded-md border border-border bg-background p-2.5 text-base" />
+        <label className="flex items-center gap-2"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="size-4 accent-primary" />I know this person is 18 or older</label>
+        <button type="submit" disabled={work.isPending || !name.trim() || !sure} className={`${smallButton} w-fit`}>APPROVE</button>
+      </form>
+      {s.adults.length > 0 && <ul className="grid gap-2">{s.adults.map((a) => <li key={a.id} className="flex items-center justify-between gap-3">@{a.username}<button type="button" disabled={work.isPending} className="text-xs underline" onClick={() => work.mutate({ fn: "wc70_set_adult", args: { p_username: a.username, p_on: false } })}>Remove approval</button></li>)}</ul>}
+    </section>
+  );
+}

@@ -180,3 +180,10 @@
 .wc-disc[data-paused="true"] { animation-play-state: paused; }
 .wc-bars[data-paused="true"] > i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .wc-disc, .wc-bars > i { animation: none; } }
+
+/* Lives: the ring breathes and hearts float up. */
+.wc-live-ring { background: #e5173f; animation: wc-live-ring 2s ease-in-out infinite; }
+@keyframes wc-live-ring { 50% { box-shadow: 0 0 0 4px rgb(229 23 63 / 0.35); } }
+.wc-live-heart { opacity: 0; animation: wc-live-heart 2.2s ease-out both; }
+@keyframes wc-live-heart { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-15rem) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .wc-live-ring { animation: none; } .wc-live-heart { display: none; } }

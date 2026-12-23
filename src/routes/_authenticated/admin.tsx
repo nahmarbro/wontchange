@@ -6,6 +6,7 @@ import { ANNOUNCEMENT_MAX_CHARS, getModQueue, getRoles, modAction, publishAppAnn
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Button } from "@/components/ui/button";
+import { LiveStaff } from "@/components/Live";
 import { StaffDashboardPanel } from "@/components/wontchange-v5-staff";
 import { supabase } from "@/integrations/supabase/client";
 import { Caption, MusicBar, PostMedia } from "@/components/PostCard";
@@ -42,7 +43,7 @@ type Action =
   | "unverify"
   | "approve_song"
   | "reject_song";
-const TABS = ["REVIEW", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "COLORS", "ANNOUNCEMENTS"] as const;
+const TABS = ["REVIEW", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "LIVES", "COLORS", "ANNOUNCEMENTS"] as const;
 
 function Admin() {
   const { userId } = Route.useRouteContext();
@@ -137,6 +138,8 @@ function Admin() {
       </div>
 
       {tab === "ANNOUNCEMENTS" && announcementAccess.data === true && <AnnouncementForm />}
+
+      {tab === "LIVES" && <LiveStaff userId={userId} />}
 
       {tab === "COLORS" && (
         <div className="mt-6">

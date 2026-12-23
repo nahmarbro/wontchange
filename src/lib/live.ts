@@ -1,0 +1,17 @@
+export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; kinds: ("audio" | "video")[]; key: string | null };
+export type LiveState = {
+  title: string; is_public: boolean; voice: boolean; started_at: string; hearts: number; check: boolean; watching: number;
+  me: { role: "watching" | "asking" | "stage" | "removed"; muted: boolean; host: boolean; staff: boolean; can_talk: boolean };
+  host: { id: string; username: string; avatar_url: string | null };
+  stage: LivePerson[];
+  /** Host only. */
+  asking: { user_id: string; username: string; avatar_url: string | null }[] | null;
+  people: { user_id: string; username: string }[] | null;
+  chat: { id: string; user_id: string; username: string; body: string }[];
+};
+export type LiveBeat = LiveState | { over: string };
+export type LiveListing = { id: string; title: string; is_public: boolean; voice: boolean; mine: boolean; username: string; avatar_url: string | null; reports: number; watching: number };
+export type LiveList = { can_public: boolean; on: boolean; lives: LiveListing[] };
+export type LiveStaffState = { admin: boolean; lives_on: boolean; public_on: boolean; month_gb: number; used_gb: number; checks_left: number; adults: { id: string; username: string }[] };
+
+export const REPORT_REASONS = ["Someone looks under 18 and unsafe", "Nudity or sexual content", "Bullying or threats", "Drugs, weapons or danger", "Something else"] as const;

@@ -21,6 +21,7 @@ on:
       - fix/logo-and-readable-text
       - feature/cards-eras-quotes
       - feature/prompt-stickers-duos
+      - feature/live
   workflow_dispatch:
 
 permissions:
