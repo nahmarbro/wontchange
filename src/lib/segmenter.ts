@@ -27,24 +27,17 @@ export async function openSegmenter(): Promise<ImageSegmenter> {
     getModel(),
   ]);
   const files = { wasmLoaderPath: loader.default, wasmBinaryPath: binary.default };
-  // Each try gets its own copy, because the tool may keep the one it's given.
-  const open = (delegate: "GPU" | "CPU") => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
-  // iPhones can give a broken outline on the graphics chip. The model is tiny, so the ordinary way is fast enough everywhere.
-  return open("CPU").catch(() => open("GPU"));
-}
-
-export async function variants(say: (s: string) => void, img: HTMLCanvasElement) {
-  const [{ ImageSegmenter }, loader, binary, model] = await Promise.all([import("@mediapipe/tasks-vision"), import("@mediapipe/tasks-vision/vision_wasm_internal.js?url"), import("@mediapipe/tasks-vision/vision_wasm_internal.wasm?url"), getModel()]);
-  const t = document.createElement("canvas"), g = t.getContext("webgl2"); say(`webgl2 ${!!g} webgl ${!!document.createElement("canvas").getContext("webgl")} offscreen ${typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2")} ${g?.getParameter(g.VERSION)}`);
-  const files = { wasmLoaderPath: loader.default, wasmBinaryPath: binary.default };
-  for (const delegate of ["CPU", "GPU"] as const) for (const own of ["none", "canvas", "canvas+gl", "offscreen"]) for (const kind of ["canvas", "imagedata"]) {
-    const name = `${delegate}/${own}/${kind}`;
+  // Loading isn't proof it works, so each way has to get through one picture. Its own canvas on the page's side, because iPhones are unreliable with the hidden kind.
+  const open = async (delegate: "GPU" | "CPU") => {
+    const tool = await ImageSegmenter.createFromOptions(files, { canvas: document.createElement("canvas"), baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
     try {
-      const c = own === "none" ? undefined : own === "offscreen" ? new OffscreenCanvas(1, 1) : document.createElement("canvas"); if (own === "canvas+gl") (c as HTMLCanvasElement).getContext("webgl2");
-      const s = await ImageSegmenter.createFromOptions(files, { ...(c ? { canvas: c } : {}), baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
-      const input = kind === "canvas" ? img : img.getContext("2d")!.getImageData(0, 0, img.width, img.height); let res = "no callback", ms = 0;
-      for (let i = 1; i <= 5; i++) { const t0 = performance.now(); s.segmentForVideo(input, i * 50, (r) => { const m = r.confidenceMasks?.at(-1), f = m?.getAsFloat32Array(); res = `${r.confidenceMasks?.length} masks ${m?.width}x${m?.height} avg ${f && (f.reduce((a, b) => a + b, 0) / f.length).toFixed(2)}`; }); ms = performance.now() - t0; }
-      say(`OK ${name}: ${res} ${ms.toFixed(0)}ms`); s.close();
-    } catch (e) { say(`BAD ${name}: ${e instanceof Error ? e.message.slice(0, 150) : e}`); }
-  }
+      const blank = document.createElement("canvas"); blank.width = blank.height = 64; blank.getContext("2d")!.fillRect(0, 0, 64, 64);
+      let worked = false;
+      tool.segmentForVideo(blank, 1, (result) => { worked = !!result.confidenceMasks?.at(-1)?.getAsFloat32Array().length; });
+      if (!worked) throw new Error(`no outline from ${delegate}`);
+      return tool;
+    } catch (e) { tool.close(); throw e; }
+  };
+  // The model is tiny, so the ordinary way is fast enough, and phones agree on it more than on the graphics chip.
+  return open("CPU").catch((e: unknown) => { console.error("[WONTCHANGE] background", e); return open("GPU"); });
 }
