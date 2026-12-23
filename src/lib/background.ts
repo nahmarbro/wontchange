@@ -46,7 +46,7 @@ export function keyOut(px: Uint8ClampedArray, color: string, strength: number, s
 let opening: Promise<ImageSegmenter> | null = null, ready: ImageSegmenter | null = null;
 function person() {
   opening ??= import("./segmenter").then((m) => m.openSegmenter()).then((s) => (ready = s));
-  return opening.catch((e: unknown) => { console.error("[WONTCHANGE] background", e); opening = null; throw new BackgroundError("Couldn't load your background. Check your connection, or turn it off in camera settings."); });
+  return opening.catch((e: unknown) => { console.error("[WONTCHANGE] background", e); opening = null; throw new BackgroundError("Couldn't get your background ready on this device. Check your connection and try again, or use a green screen."); });
 }
 let clock = 0;
 const needsPerson = (mode: string) => mode === "blur" || mode === "picture";
@@ -94,7 +94,7 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
     await firstPicture(video);
     resize(out, video.videoWidth, video.videoHeight);
     const cut = canvas(), cutCtx = cut.getContext("2d", { willReadFrequently: true })!, tiny = canvas(), tinyCtx = tiny.getContext("2d")!, mid = canvas(), midCtx = mid.getContext("2d")!;
-    let mask: ImageData | null = null;
+    let mask: ImageData | null = null, told = false;
     ctx.fillRect(0, 0, out.width, out.height);
 
     const blurred = (w: number, h: number) => {
@@ -145,7 +145,7 @@ export async function dress(plain: MediaStreamTrack): Promise<MediaStreamTrack> 
       }
       if (mode === "off") { ctx.drawImage(video, 0, 0, w, h); return; }
       if (!ready) { void person().catch(() => undefined); blurred(w, h); return; }
-      try { find(); } catch { mask = null; }
+      try { find(); } catch (e) { mask = null; if (!told) { told = true; console.error("[WONTCHANGE] background", e); } }
       if (!mask) { blurred(w, h); return; }
       cutCtx.putImageData(mask, 0, 0);
       ctx.imageSmoothingEnabled = true; ctx.drawImage(cut, 0, 0, w, h);

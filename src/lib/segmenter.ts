@@ -27,8 +27,17 @@ export async function openSegmenter(): Promise<ImageSegmenter> {
     getModel(),
   ]);
   const files = { wasmLoaderPath: loader.default, wasmBinaryPath: binary.default };
-  // Each try gets its own copy, because the tool may keep the one it's given.
-  const open = (delegate: "GPU" | "CPU") => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
-  // iPhones can give a broken outline on the graphics chip. The model is tiny, so the ordinary way is fast enough everywhere.
-  return open("CPU").catch(() => open("GPU"));
+  // Loading isn't proof it works, so each way has to get through one picture. Its own canvas on the page's side, because iPhones are unreliable with the hidden kind.
+  const open = async (delegate: "GPU" | "CPU") => {
+    const tool = await ImageSegmenter.createFromOptions(files, { canvas: document.createElement("canvas"), baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
+    try {
+      const blank = document.createElement("canvas"); blank.width = blank.height = 64; blank.getContext("2d")!.fillRect(0, 0, 64, 64);
+      let worked = false;
+      tool.segmentForVideo(blank, 1, (result) => { worked = !!result.confidenceMasks?.at(-1)?.getAsFloat32Array().length; });
+      if (!worked) throw new Error(`no outline from ${delegate}`);
+      return tool;
+    } catch (e) { tool.close(); throw e; }
+  };
+  // The model is tiny, so the ordinary way is fast enough, and phones agree on it more than on the graphics chip.
+  return open("CPU").catch((e: unknown) => { console.error("[WONTCHANGE] background", e); return open("GPU"); });
 }
