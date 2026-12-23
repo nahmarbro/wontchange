@@ -1,13 +1,14 @@
-export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; cam_off: boolean; kinds: ("audio" | "video")[]; key: string | null };
+export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; cam_off: boolean; screen: boolean; share_muted: boolean; share_off: boolean; kinds: ("audio" | "video")[]; key: string | null };
 export type LiveState = {
   title: string; is_public: boolean; voice: boolean; started_at: string; hearts: number; check: boolean; watching: number;
+  allow: { ask: boolean; chat: boolean; share: boolean };
   me: { role: "watching" | "asking" | "stage" | "removed"; muted: boolean; host: boolean; staff: boolean; can_talk: boolean };
   host: { id: string; username: string; avatar_url: string | null };
   stage: LivePerson[];
   /** Host only. */
   asking: { user_id: string; username: string; avatar_url: string | null }[] | null;
   people: { user_id: string; username: string }[] | null;
-  chat: { id: string; user_id: string; username: string; body: string }[];
+  chat: { id: string; user_id: string; username: string; avatar_url: string | null; body: string }[];
 };
 export type LiveBeat = LiveState | { over: string };
 export type LiveListing = { id: string; title: string; is_public: boolean; voice: boolean; mine: boolean; username: string; avatar_url: string | null; reports: number; watching: number };

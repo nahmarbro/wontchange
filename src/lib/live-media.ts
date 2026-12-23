@@ -75,9 +75,9 @@ export class LiveMedia {
     });
   }
 
-  /** Swap the camera (front/back) without reconnecting. */
-  async replaceVideo(track: MediaStreamTrack) {
-    const sender = this.pc?.getSenders().find((s) => s.track?.kind === "video");
+  /** Swap what you're sending (camera, screen or sound) without reconnecting. */
+  async replace(track: MediaStreamTrack) {
+    const sender = this.pc?.getSenders().find((s) => s.track?.kind === track.kind);
     await sender?.replaceTrack(track);
   }
 

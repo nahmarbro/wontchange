@@ -126,13 +126,13 @@ it("leaves the feed alone if lives can't load, and keeps public locked until app
 });
 
 const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): LiveState => ({
-  title: "hang", is_public: false, voice: false, started_at: "", hearts: 0, check: false, watching: 3, chat: [], asking: null, people: null,
+  title: "hang", is_public: false, voice: false, started_at: "", hearts: 0, check: false, watching: 3, chat: [], asking: null, people: null, allow: { ask: true, chat: true, share: true },
   me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
-  stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
+  stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
-const room = (s: LiveState, userId = "me", camOff = false) => {
-  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
-  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
+const room = (s: LiveState, userId = "me", camOff = false, canShare = true) => {
+  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} sharing={false} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
   return act;
 };
 
@@ -147,7 +147,7 @@ it("gives people who can only watch no way to chat or join", () => {
 it("lets the host let people in, mute, and remove with a second tap", () => {
   const act = room(state({ host: true, role: "stage" }, {
     asking: [{ user_id: "d", username: "dex", avatar_url: null }], people: [{ user_id: "j", username: "juno" }],
-    stage: [...state({}).stage, { id: "p2", user_id: "z", username: "zed", avatar_url: null, muted: false, quiet: false, cam_off: false, kinds: [], key: null }],
+    stage: [...state({}).stage, { id: "p2", user_id: "z", username: "zed", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: [], key: null }],
   }), "h");
   fireEvent.click(screen.getByText("1 wants to join"));
   fireEvent.click(screen.getByText("Let in"));
@@ -199,4 +199,30 @@ it("lets people ask to join with their camera off", () => {
   const act = room(state({}));
   fireEvent.click(screen.getByText("Join with camera off"));
   expect(act.ask).toHaveBeenCalledWith(true);
+});
+
+it("gives the host a mute and a stop for somebody's shared screen", () => {
+  const act = room(state({ host: true, role: "stage" }, {
+    stage: [...state({}).stage, { id: "p2", user_id: "z", username: "zed", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: true, share_muted: false, share_off: false, kinds: [], key: null }],
+  }), "h");
+  fireEvent.click(screen.getByText("People"));
+  fireEvent.click(screen.getByText("Mute screen sound"));
+  expect(act.share).toHaveBeenCalledWith("z", true, false);
+  fireEvent.click(screen.getByText("Stop their screen share"));
+  expect(act.share).toHaveBeenLastCalledWith("z", false, true);
+});
+
+it("keeps the host's settings away from everyone else, and says why phones can't share", () => {
+  const host = room(state({ host: true, role: "stage" }), "h", false, false);
+  fireEvent.click(screen.getByLabelText("Settings"));
+  expect(screen.getByRole("switch", { name: "Share your screen" })).toBeDisabled();
+  expect(screen.getByText(/Phones can't share/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("switch", { name: "Let people chat" }));
+  expect(host.options).toHaveBeenCalledWith({ ask: true, chat: false, share: true });
+  cleanup();
+  room(state({}, { allow: { ask: false, chat: false, share: true } }));
+  expect(screen.queryByText("Ask to join")).toBeNull();
+  expect(screen.queryByLabelText("Say something")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Settings"));
+  expect(screen.queryByRole("switch", { name: "Let people chat" })).toBeNull();
 });

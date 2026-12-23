@@ -52,7 +52,15 @@ create table if not exists public.wc70_people (
   beat_at timestamptz not null default now(),
   unique (live_id, user_id)
 );
-alter table public.wc70_people add column if not exists cam_off boolean not null default false; -- on the live with their camera off
+alter table public.wc70_people
+  add column if not exists cam_off boolean not null default false,     -- on the live with their camera off
+  add column if not exists screen boolean not null default false,      -- showing their screen instead of a camera
+  add column if not exists share_muted boolean not null default false, -- the host muted the sound of their screen
+  add column if not exists share_off boolean not null default false;   -- the host stopped them from sharing
+alter table public.wc70_lives
+  add column if not exists allow_ask boolean not null default true,
+  add column if not exists allow_chat boolean not null default true,
+  add column if not exists allow_share boolean not null default true;
 create index if not exists wc70_people_user on public.wc70_people (user_id);
 
 create table if not exists public.wc70_chat (
@@ -107,7 +115,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     join public.profiles me on me.id = p_user and not me.suspended
     cross join public.wc70_settings s
     where l.id = p_live and l.ended_at is null and (s.lives_on or public.is_staff(l.host_id))
-      and (l.beat_at > now() - interval '45 seconds' or l.host_id = p_user)
+      and (l.beat_at > now() - interval '2 minutes' or l.host_id = p_user)
       and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'removed')
       and (l.host_id = p_user
         or (not public.wc67_blocked(p_user, l.host_id) and (
@@ -129,9 +137,9 @@ $$;
 
 -- One call every few seconds: says you're still here and returns everything the screen needs.
 drop function if exists public.wc70_beat(uuid, int, boolean);
-create or replace function public.wc70_beat(p_live uuid, p_hearts int default 0, p_quiet boolean default false, p_cam_off boolean default null) returns jsonb
+create or replace function public.wc70_beat(p_live uuid, p_hearts int default 0, p_quiet boolean default false, p_cam_off boolean default null, p_screen boolean default false) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams int; want_check boolean := false; host boolean; room int; result jsonb;
+declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams bigint; want_check boolean := false; host boolean; room int; result jsonb;
 begin
   perform public.wc61_assert_active();
   select * into l from public.wc70_lives where id = p_live;
@@ -141,7 +149,7 @@ begin
       when 'unchecked' then 'This live stopped because it couldn''t be safety-checked.' when 'reports' then 'This live was stopped after reports.' when 'staff' then 'A moderator ended this live.' else 'This live is over.' end);
   end if;
   if not public.wc70_can_watch(me, p_live) then
-    return jsonb_build_object('over', case when l.beat_at <= now() - interval '45 seconds' then 'This live is over.' else 'You can''t watch this live.' end);
+    return jsonb_build_object('over', case when l.beat_at <= now() - interval '2 minutes' then 'This live is over.' else 'You can''t watch this live.' end);
   end if;
   host := l.host_id = me;
   select * into p from public.wc70_people where live_id = p_live and user_id = me;
@@ -154,20 +162,20 @@ begin
 
   -- Rough, deliberately high estimate of what Cloudflare sends this person.
   secs := least(extract(epoch from now() - p.beat_at), 15);
-  select count(*) into streams from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.user_id <> me and x.sent <> '[]'::jsonb and x.beat_at > now() - interval '30 seconds';
+  select coalesce(sum(case when l.voice or (x.cam_off and not x.screen) then 10000 else 90000 end), 0) into streams from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.user_id <> me and x.sent <> '[]'::jsonb and x.beat_at > now() - interval '30 seconds';
   if streams > 0 and secs > 0 then
-    insert into public.wc70_usage (month, bytes) values (date_trunc('month', now() at time zone 'utc')::date, (secs * streams * case when l.voice then 8000 else 90000 end)::bigint)
+    insert into public.wc70_usage (month, bytes) values (date_trunc('month', now() at time zone 'utc')::date, (secs * streams)::bigint)
       on conflict (month) do update set bytes = public.wc70_usage.bytes + excluded.bytes;
   end if;
-  update public.wc70_people set beat_at = now(), quiet = coalesce(p_quiet, false), cam_off = coalesce(p_cam_off, cam_off) where id = p.id;
+  update public.wc70_people set beat_at = now(), quiet = coalesce(p_quiet, false), cam_off = coalesce(p_cam_off, cam_off), screen = coalesce(p_screen, false) where id = p.id;
 
   if host then
     if public.wc70_over_limit() then
       update public.wc70_lives set ended_at = now(), end_reason = 'limit' where id = p_live;
       return jsonb_build_object('over', 'Lives are paused until next month.');
     end if;
-    -- Someone who dropped off gives their spot back.
-    update public.wc70_people set role = 'watching', sent = '[]'::jsonb where live_id = p_live and user_id <> me and role in ('stage', 'asking') and beat_at < now() - interval '30 seconds';
+    -- Someone who dropped off gives their spot back. Two minutes, because phones pause the app when you leave it.
+    update public.wc70_people set role = 'watching', sent = '[]'::jsonb where live_id = p_live and user_id <> me and ((role = 'stage' and beat_at < now() - interval '2 minutes') or (role = 'asking' and beat_at < now() - interval '30 seconds'));
   end if;
 
   -- Public video: a picture is checked every minute, taken in turn by the host's phone and by somebody watching.
@@ -179,10 +187,10 @@ begin
     update public.wc70_lives set check_at = now(), check_no = check_no + 1
       where id = p_live and ended_at is null and check_at < now() - interval '60 seconds'
         and (check_at < now() - interval '75 seconds' or (check_no % 2 = 0) = host)
-        and exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb and not x.cam_off)
+        and exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb and (not x.cam_off or x.screen))
       returning true into want_check;
     -- Nothing on camera yet means there is nothing to check.
-    if not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb and not x.cam_off) then
+    if not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.sent <> '[]'::jsonb and (not x.cam_off or x.screen)) then
       update public.wc70_lives set checked_at = now() where id = p_live;
     end if;
   end if;
@@ -194,10 +202,11 @@ begin
     'title', l.title, 'is_public', l.is_public, 'voice', l.voice, 'started_at', l.started_at,
     'hearts', (select hearts from public.wc70_lives where id = p_live),
     'check', coalesce(want_check, false),
+    'allow', jsonb_build_object('ask', l.allow_ask, 'chat', l.allow_chat, 'share', l.allow_share),
     'me', jsonb_build_object('role', p.role, 'muted', p.muted, 'host', host, 'staff', public.is_staff(me), 'can_talk', public.wc70_can_talk(me, p_live)),
     'host', (select jsonb_build_object('id', h.id, 'username', h.username, 'avatar_url', h.avatar_url) from public.profiles h where h.id = l.host_id),
     'watching', (select count(*) from public.wc70_people x where x.live_id = p_live and x.role in ('watching', 'asking') and x.beat_at > now() - interval '30 seconds'),
-    'stage', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'muted', x.muted, 'quiet', x.quiet, 'cam_off', x.cam_off,
+    'stage', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'muted', x.muted, 'quiet', x.quiet, 'cam_off', x.cam_off, 'screen', x.screen, 'share_muted', x.share_muted, 'share_off', x.share_off,
         'kinds', (select coalesce(jsonb_agg(t->>'kind'), '[]'::jsonb) from jsonb_array_elements(x.sent) t),
         -- Changes whenever they reconnect, without giving away the session itself.
         'key', case when x.sent <> '[]'::jsonb then md5(x.session_id || x.sent::text) end) order by (x.user_id = l.host_id) desc, x.joined_at)
@@ -207,8 +216,8 @@ begin
       from public.wc70_people x join public.profiles u on u.id = x.user_id where x.live_id = p_live and x.role = 'asking'), '[]'::jsonb) end,
     'people', case when host then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username) order by u.username)
       from public.wc70_people x join public.profiles u on u.id = x.user_id where x.live_id = p_live and x.user_id <> me and x.role <> 'removed' and x.beat_at > now() - interval '30 seconds'), '[]'::jsonb) end,
-    'chat', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'user_id', c.user_id, 'username', c.username, 'body', c.body) order by c.created_at)
-      from (select k.*, u.username from public.wc70_chat k join public.profiles u on u.id = k.user_id and not u.suspended
+    'chat', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'user_id', c.user_id, 'username', c.username, 'avatar_url', c.avatar_url, 'body', c.body) order by c.created_at)
+      from (select k.*, u.username, u.avatar_url from public.wc70_chat k join public.profiles u on u.id = k.user_id and not u.suspended
             where k.live_id = p_live and (k.user_id = me or not public.wc67_blocked(me, k.user_id)) order by k.created_at desc limit 40) c), '[]'::jsonb)
   ) into result;
   return result;
@@ -225,7 +234,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
         'reports', case when public.is_staff(auth.uid()) then (select count(*) from public.wc70_reports r where r.live_id = x.id) else 0 end,
         'watching', (select count(*) from public.wc70_people w where w.live_id = x.id and w.role in ('watching', 'asking') and w.beat_at > now() - interval '30 seconds'))
         order by x.is_public, x.started_at desc)
-      from (select * from public.wc70_lives l where l.ended_at is null and l.beat_at > now() - interval '45 seconds' order by l.started_at desc limit 40) x
+      from (select * from public.wc70_lives l where l.ended_at is null and l.beat_at > now() - interval '2 minutes' order by l.started_at desc limit 40) x
       join public.profiles u on u.id = x.host_id
       where public.wc70_can_watch(auth.uid(), x.id)), '[]'::jsonb));
 $$;
@@ -236,6 +245,7 @@ declare me uuid := auth.uid();
 begin
   perform public.wc61_assert_active();
   if p_on and not public.wc70_can_talk(me, p_live) then raise exception 'You can''t join this one'; end if;
+  if p_on and not (select allow_ask from public.wc70_lives where id = p_live) then raise exception 'The host isn''t letting people join right now'; end if;
   update public.wc70_people set role = case when p_on then 'asking' else 'watching' end
     where live_id = p_live and user_id = me and role = case when p_on then 'watching' else 'asking' end;
 end $$;
@@ -262,6 +272,24 @@ begin
   perform public.wc61_assert_active();
   if not exists (select 1 from public.wc70_lives where id = p_live and host_id = auth.uid() and ended_at is null) then raise exception 'Only the host can do that'; end if;
   update public.wc70_people set muted = p_on where live_id = p_live and user_id = p_user and role = 'stage';
+end $$;
+
+-- The host's settings for this live.
+create or replace function public.wc70_options(p_live uuid, p_ask boolean, p_chat boolean, p_share boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.wc61_assert_active();
+  update public.wc70_lives set allow_ask = p_ask, allow_chat = p_chat, allow_share = p_share where id = p_live and host_id = auth.uid() and ended_at is null;
+  if not found then raise exception 'Only the host can do that'; end if;
+end $$;
+
+-- The host mutes the sound of somebody's screen, or stops them from sharing at all.
+create or replace function public.wc70_share(p_live uuid, p_user uuid, p_muted boolean, p_off boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.wc61_assert_active();
+  if not exists (select 1 from public.wc70_lives where id = p_live and host_id = auth.uid() and ended_at is null) then raise exception 'Only the host can do that'; end if;
+  update public.wc70_people set share_muted = p_muted, share_off = p_off where live_id = p_live and user_id = p_user;
 end $$;
 
 -- Staff page: the switch (admins only) and who is approved as 18+.
@@ -400,6 +428,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc67_assert_user(p_user);
   if not public.wc70_can_talk(p_user, p_live) then raise exception 'You can''t chat in this one'; end if;
+  if not exists (select 1 from public.wc70_lives where id = p_live and (allow_chat or host_id = p_user)) then raise exception 'The host turned chat off'; end if;
   if exists (select 1 from public.wc70_chat where live_id = p_live and user_id = p_user and created_at > now() - interval '1.5 seconds') then raise exception 'Slow down a little'; end if;
   insert into public.wc70_chat (live_id, user_id, body) values (p_live, p_user, btrim(p_body));
 end $$;
@@ -457,7 +486,7 @@ do $$ declare t text; f record; begin
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc70\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname in ('wc70_beat', 'wc70_list', 'wc70_ask', 'wc70_answer', 'wc70_mute', 'wc70_staff', 'wc70_set_switch', 'wc70_set_adult') then
+    if f.proname in ('wc70_beat', 'wc70_list', 'wc70_ask', 'wc70_answer', 'wc70_mute', 'wc70_options', 'wc70_share', 'wc70_staff', 'wc70_set_switch', 'wc70_set_adult') then
       execute format('grant execute on function %s to authenticated', f.sig);
     else
       execute format('grant execute on function %s to service_role', f.sig);

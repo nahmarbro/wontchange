@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
-import { cameraOff, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
+import { cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, takeOffLive } from "@/lib/live.functions";
 import type { LiveList, LiveStaffState } from "@/lib/live";
@@ -43,7 +43,6 @@ export function GoLive({ userId }: { userId: string }) {
   const ready = useQuery({ queryKey: ["live-ready"], queryFn: () => liveReady(), staleTime: 60_000, retry: false });
   const [title, setTitle] = useState("");
   const [isPublic, setIsPublic] = useState(false);
-  const [voice, setVoice] = useState(false);
   const [camOff, setCamOff] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -53,14 +52,18 @@ export function GoLive({ userId }: { userId: string }) {
   const camera = useMutation({ mutationFn: () => openCamera(false), onSuccess: setStream, onError: problem });
   const go = useMutation({
     mutationFn: async () => {
-      const media = stream ?? await openCamera(voice, camOff);
-      try { return { media, id: (await startLive({ data: { title: title.trim(), isPublic, voice, agreed: true } })).id }; }
-      catch (e) { if (!stream) media.getTracks().forEach((t) => t.stop()); throw e; }
+      const media = stream ?? await openCamera(false, camOff);
+      const start = (voice: boolean) => startLive({ data: { title: title.trim(), isPublic, voice, agreed: true } });
+      try {
+        // Once the day's picture checks run out, public lives can still go on, just without any cameras.
+        const live = await start(false).catch((e: unknown) => { if (camOff && e instanceof Error && e.message.startsWith("Public video is done")) return start(true); throw e; });
+        return { media, id: live.id };
+      } catch (e) { if (!stream) media.getTracks().forEach((t) => t.stop()); throw e; }
     },
     onSuccess: ({ id, media }) => { handoff = { id, stream: media }; void navigate({ to: "/live/$id", params: { id } }); },
     onError: problem,
   });
-  const pick = (justVoice: boolean) => { if (justVoice !== voice) { setStream(null); setVoice(justVoice); } };
+  const pick = (off: boolean) => { if (off !== camOff) { setStream(null); setCamOff(off); } };
   const list = lives.data;
   const open = !!list?.on && !!ready.data?.ready;
   return (
@@ -73,21 +76,20 @@ export function GoLive({ userId }: { userId: string }) {
       {(lives.isError || (list && ready.data && !open)) && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">{lives.isError ? "Lives aren't available right now." : list && !list.on ? "Lives are paused right now." : "Live isn't set up yet."}</p>}
       {open && (
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>
-          {!voice && !camOff && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
+          {!camOff && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
             <video ref={preview} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
             {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate()} className="absolute inset-0 text-sm font-bold">{camera.isPending ? "Starting…" : "Check your camera"}</button>}
           </div>}
-          {!voice && <button type="button" aria-pressed={camOff} onClick={() => { setStream(null); setCamOff(!camOff); }} className="justify-self-center text-sm underline">{camOff ? "Start with my camera on" : "Start with my camera off"}</button>}
           <input aria-label="Live title" maxLength={60} placeholder="What's this live about?" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-border bg-background p-3 text-base" />
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Video or voice">
-            <button type="button" aria-pressed={!voice} onClick={() => pick(false)} className={`${choice} ${!voice ? "border-primary" : "border-border"}`}><strong>Video</strong><span className="mt-1 block text-xs text-muted-foreground">Everyone picks camera on or off</span></button>
-            <button type="button" aria-pressed={voice} onClick={() => pick(true)} className={`${choice} ${voice ? "border-primary" : "border-border"}`}><strong>Voice only</strong><span className="mt-1 block text-xs text-muted-foreground">No cameras for anyone</span></button>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Camera or mic">
+            <button type="button" aria-pressed={!camOff} onClick={() => pick(false)} className={`${choice} ${!camOff ? "border-primary" : "border-border"}`}><strong>Camera on</strong></button>
+            <button type="button" aria-pressed={camOff} onClick={() => pick(true)} className={`${choice} ${camOff ? "border-primary" : "border-border"}`}><strong>Just my mic</strong><span className="mt-1 block text-xs text-muted-foreground">Turn your camera on any time</span></button>
           </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Who can watch">
             <button type="button" aria-pressed={!isPublic} onClick={() => setIsPublic(false)} className={`${choice} ${!isPublic ? "border-primary" : "border-border"}`}><strong>Friends</strong><span className="mt-1 block text-xs text-muted-foreground">People you follow who follow you back</span></button>
             <button type="button" aria-pressed={isPublic} disabled={!list?.can_public} onClick={() => setIsPublic(true)} className={`${choice} ${isPublic ? "border-primary" : "border-border"}`}><strong>Public</strong><span className="mt-1 block text-xs text-muted-foreground">{list?.can_public ? "Anyone signed in can watch" : "For members approved as 18+"}</span></button>
           </div>
-          <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" /><span>{isPublic ? "I'm 18 or older" : "I'm 13 or older"}, and I won't show anyone who doesn't want to be on.{isPublic && !voice && " I know pictures from this live get safety-checked."}</span></label>
+          <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" /><span>{isPublic ? "I'm 18 or older" : "I'm 13 or older"}, and I won't show anyone who doesn't want to be on.{isPublic && " I know pictures from this live get safety-checked."}</span></label>
           <button type="submit" disabled={go.isPending || !title.trim() || !agreed} className="bg-primary px-5 py-4 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">{go.isPending ? "STARTING…" : "GO LIVE"}</button>
         </form>
       )}
@@ -134,6 +136,14 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     openCamera(voice, wasOff).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
     return () => { on = false; };
   }, [hostNeedsCamera, voice, wasOff, takeCamera]);
+  // Shows the live on the lock screen, and tells the phone that sound is meant to keep playing.
+  const title = state?.title, host = state?.host.username;
+  useEffect(() => {
+    if (!title || !("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: `@${host}`, album: "WONTCHANGE Live" });
+    navigator.mediaSession.playbackState = "playing";
+    return () => { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = "none"; };
+  }, [title, host]);
   useEffect(() => {
     if (!checkNo) return;
     const shot = picture(stage.current);
@@ -162,13 +172,17 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
       if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); }
     }),
     setQuiet: room.setQuiet,
+    share: (user, muted, off) => work.mutate(() => liveRpc("wc70_share", { p_live: liveId, p_user: user, p_muted: muted, p_off: off })),
+    options: (next) => work.mutate(() => liveRpc("wc70_options", { p_live: liveId, p_ask: next.ask, p_chat: next.chat, p_share: next.share })),
+    // Closing the browser's "choose a screen" window isn't an error.
+    setSharing: (on) => work.mutate(() => room.setSharing(on).catch((e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") return; throw new Error("Couldn't share your screen. Try again."); })),
     setCamera: (on) => work.mutate(() => room.setCamera(on).catch(() => { throw new Error("Couldn't turn your camera on. Check that your browser is allowed to use it."); })),
     flip: () => { void room.flip().catch(() => problem(new Error("Couldn't switch cameras."))); },
     heart: room.heart,
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

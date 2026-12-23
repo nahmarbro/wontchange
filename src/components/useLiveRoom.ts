@@ -39,6 +39,7 @@ function blankVideo() {
 }
 export const cameraOff = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !track || blanks.has(track); };
 
+const MIC = { echoCancellation: true, noiseSuppression: true };
 const picture = (facing: "user" | "environment") => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } });
 
 /** `off` starts with just your microphone. The phone's camera isn't touched until you turn it on. */
@@ -49,26 +50,46 @@ export async function openCamera(voice: boolean, off = false) {
 }
 function openMedia(voice: boolean) {
   if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new Error("This browser can't use the camera or microphone."));
-  return navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true },
-    video: voice ? false : picture("user"),
-  }).catch((e: unknown) => {
+  return navigator.mediaDevices.getUserMedia({ audio: MIC, video: voice ? false : picture("user") }).catch((e: unknown) => {
     const name = e instanceof DOMException ? e.name : "";
     throw new Error(name === "NotAllowedError" ? `Allow your ${voice ? "microphone" : "camera and microphone"} in your phone's settings, then try again.` : name === "NotFoundError" ? "No camera or microphone found." : "Couldn't start your camera or microphone. Another app may be using it.");
   });
 }
 
-/** Keeps a live going: checks in every few seconds, connects to whoever is on camera, and sends yours when it's your turn. */
+/** Phones can watch a shared screen but can't send theirs: their browsers either lack this or always refuse. */
+export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+
+/** A timer that keeps going when the app is in the background, where browsers slow ordinary ones to a crawl. */
+function steadyTimer() {
+  let worker: Worker | null = null, fallback: ReturnType<typeof setTimeout> | undefined, run = () => {}, turn = 0;
+  try {
+    const url = URL.createObjectURL(new Blob(["let t;onmessage=(e)=>{clearTimeout(t);if(e.data)t=setTimeout(()=>postMessage(e.data.n),e.data.ms)}"], { type: "text/javascript" }));
+    worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    worker.onmessage = (e) => { if (e.data === turn) run(); };
+  } catch { worker = null; }
+  return {
+    set(work: () => void, ms: number) { run = work; turn += 1; if (worker) worker.postMessage({ n: turn, ms }); else { clearTimeout(fallback); fallback = setTimeout(work, ms); } },
+    clear() { turn += 1; clearTimeout(fallback); worker?.postMessage(0); },
+    end() { turn += 1; clearTimeout(fallback); worker?.terminate(); worker = null; },
+  };
+}
+
+type Screen = { video: MediaStreamTrack; tracks: MediaStreamTrack[]; ctx: AudioContext | null; sound: GainNode | null; mixed: MediaStreamTrack | null };
+
+/** Keeps a live going: checks in every few seconds, connects to whoever is on, and sends yours when it's your turn. */
 export function useLiveRoom(liveId: string, userId: string) {
   const [state, setState] = useState<LiveState | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
   const [mine, setMine] = useState<MediaStream | null>(null);
   const [quiet, setQuiet] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [checkNo, setCheckNo] = useState(0);
   const media = useRef<LiveMedia | null>(null);
   const camera = useRef<MediaStream | null>(null);
+  const screen = useRef<Screen | null>(null);
   const sending = useRef(false);
   const hearts = useRef(0);
   const quietRef = useRef(false);
@@ -76,11 +97,41 @@ export function useLiveRoom(liveId: string, userId: string) {
   const alive = useRef(true);
   const wake = useRef<() => void>(() => {});
 
+  const endScreen = useCallback(() => {
+    const s = screen.current;
+    if (!s) return;
+    screen.current = null; setSharing(false);
+    s.video.onended = null;
+    s.tracks.forEach((t) => t.stop());
+    void s.ctx?.close().catch(() => undefined);
+  }, []);
   const dropCamera = useCallback(() => {
+    endScreen();
     camera.current?.getTracks().forEach((t) => t.stop());
     camera.current = null; sending.current = false; setMine(null);
-  }, []);
+  }, [endScreen]);
   const disconnect = useCallback(() => { media.current?.close(); media.current = null; sending.current = false; }, []);
+
+  /** Puts a different picture or microphone in your stream without reconnecting. */
+  const swap = useCallback(async (track: MediaStreamTrack) => {
+    const now = camera.current;
+    if (!now) { track.stop(); return; }
+    const old = now.getTracks().filter((t) => t.kind === track.kind);
+    const stream = new MediaStream([...now.getTracks().filter((t) => t.kind !== track.kind), track]);
+    camera.current = stream; setMine(stream);
+    old.forEach((t) => { if (t !== track) t.stop(); });
+    // While a screen's sound is mixed in, that mix is what goes out, not the bare microphone.
+    if (track.kind === "video" || !screen.current?.mixed) await media.current?.replace(track);
+    wake.current();
+  }, []);
+
+  const stopShare = useCallback(async () => {
+    if (!screen.current) return;
+    const mixed = !!screen.current.mixed, mic = camera.current?.getAudioTracks()[0];
+    endScreen();
+    if (mixed && mic) await media.current?.replace(mic);
+    await swap(blankVideo());
+  }, [endScreen, swap]);
 
   const connect = useCallback(() => {
     if (media.current) return media.current;
@@ -98,33 +149,43 @@ export function useLiveRoom(liveId: string, userId: string) {
     const others = s.stage.filter((p) => p.user_id !== userId);
     if (onStage && camera.current && !sending.current) {
       sending.current = true;
-      const sent = camera.current, room = connect();
-      room.send(sent).then(() => {
-        // Turned the camera on or off, or flipped it, while still connecting: send the one they have now.
-        const now = camera.current?.getVideoTracks()[0];
-        if (now && camera.current !== sent) void room.replaceVideo(now);
+      const outgoing = () => { const now = camera.current?.getTracks() ?? [], mixed = screen.current?.mixed; return mixed ? [mixed, ...now.filter((t) => t.kind === "video")] : now; };
+      const sent = outgoing(), room = connect();
+      room.send(new MediaStream(s.voice ? sent.filter((t) => t.kind === "audio") : sent)).then(() => {
+        // Changed camera or microphone while still connecting: send the one they have now.
+        for (const track of outgoing()) if (!sent.includes(track)) void room.replace(track);
         setTrouble(null); wake.current();
       }, () => {
         if (!alive.current) return;
         // Begin again on the next check-in instead of leaving a half-made connection behind.
-        disconnect(); setTrouble("Having trouble connecting your camera. Trying again…");
+        disconnect(); setTrouble("Having trouble connecting you. Trying again…");
       });
     }
     if (!onStage && sending.current) { disconnect(); dropCamera(); }
     // Asked, then turned down or timed out: let go of the camera.
     if (s.me.role === "watching" && camera.current && latest.current && latest.current.me.role !== "watching") dropCamera();
+    // The host's rules for your screen.
+    const own = s.stage.find((p) => p.user_id === userId);
+    if (screen.current?.sound) screen.current.sound.gain.value = own?.share_muted ? 0 : 1;
+    if (screen.current && (own?.share_off || (!s.allow.share && !s.me.host))) { setTrouble("The host stopped your screen share."); setTimeout(() => setTrouble((t) => (t?.startsWith("The host") ? null : t)), 6000); void stopShare(); }
     if (others.some((p) => p.key) || media.current) connect().want(others);
-  }, [connect, disconnect, dropCamera, userId]);
+  }, [connect, disconnect, dropCamera, stopShare, userId]);
 
   useEffect(() => {
     alive.current = true;
-    let timer: ReturnType<typeof setTimeout> | undefined, busy = false, misses = 0;
+    const timer = steadyTimer();
+    let busy = false, misses = 0;
     const beat = async () => {
       if (busy || !alive.current) return;
-      busy = true; clearTimeout(timer);
+      busy = true; timer.clear();
       const sent = hearts.current; hearts.current = 0;
+      const mic = camera.current?.getAudioTracks()[0], view = camera.current?.getVideoTracks()[0];
       try {
-        const reply = (await liveRpc("wc70_beat", { p_live: liveId, p_hearts: sent, p_quiet: quietRef.current, p_cam_off: camera.current ? cameraOff(camera.current) : null })) as LiveBeat;
+        // A phone in the background pauses the camera, and sometimes the microphone. Tell people instead of freezing.
+        const reply = (await liveRpc("wc70_beat", {
+          p_live: liveId, p_hearts: sent, p_quiet: quietRef.current || !!mic?.muted, p_screen: !!screen.current,
+          p_cam_off: camera.current ? !screen.current && (cameraOff(camera.current) || !!view?.muted) : null,
+        })) as LiveBeat;
         if (!alive.current) return;
         misses = 0;
         if ("over" in reply) { setOver(reply.over); alive.current = false; disconnect(); dropCamera(); return; }
@@ -136,40 +197,49 @@ export function useLiveRoom(liveId: string, userId: string) {
         if (++misses === 4) setTrouble("Your connection is weak. Trying to get back in…");
       } finally {
         busy = false;
-        if (alive.current) { if (!misses) setTrouble((t) => (t?.startsWith("Your connection") ? null : t)); timer = setTimeout(() => void beat(), BEAT); }
+        if (alive.current) { if (!misses) setTrouble((t) => (t?.startsWith("Your connection") ? null : t)); timer.set(() => void beat(), BEAT); }
       }
     };
-    wake.current = () => { if (alive.current) { clearTimeout(timer); timer = setTimeout(() => void beat(), 150); } };
-    const back = () => { if (document.visibilityState === "visible") wake.current(); };
-    document.addEventListener("visibilitychange", back);
+    wake.current = () => { if (alive.current) timer.set(() => void beat(), 150); };
+    // Back from another app: if the phone took the microphone or camera away, get it back.
+    const recover = async () => {
+      const now = camera.current;
+      if (!now || document.visibilityState !== "visible") return;
+      const lost = (t?: MediaStreamTrack) => !!t && !blanks.has(t) && t !== screen.current?.video && (t.readyState === "ended" || t.muted);
+      if (lost(now.getAudioTracks()[0])) {
+        const track = (await navigator.mediaDevices.getUserMedia({ audio: MIC })).getAudioTracks()[0];
+        if (track) { track.enabled = !quietRef.current; await swap(track); }
+      }
+      if (lost(camera.current?.getVideoTracks()[0])) {
+        const track = (await navigator.mediaDevices.getUserMedia({ video: picture("user") })).getVideoTracks()[0];
+        if (track) await swap(track);
+      }
+    };
+    let returning: ReturnType<typeof setTimeout> | undefined;
+    const moved = () => {
+      wake.current();
+      clearTimeout(returning);
+      if (document.visibilityState === "visible") returning = setTimeout(() => void recover().catch(() => setTrouble("Your mic stopped. Tap the mic button twice, or leave and come back.")), 1200);
+    };
+    document.addEventListener("visibilitychange", moved);
     void beat();
     // Keep the screen on while the live is open, where phones allow it.
     let lock: { release(): Promise<void> } | undefined;
     void (navigator as Navigator & { wakeLock?: { request(kind: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").then((l) => { if (alive.current) lock = l; else void l.release(); }, () => undefined);
-    return () => { alive.current = false; clearTimeout(timer); document.removeEventListener("visibilitychange", back); disconnect(); dropCamera(); void lock?.release().catch(() => undefined); };
-  }, [liveId, sync, disconnect, dropCamera]);
+    return () => { alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); void lock?.release().catch(() => undefined); };
+  }, [liveId, sync, swap, disconnect, dropCamera]);
 
   const takeCamera = useCallback((stream: MediaStream) => { camera.current = stream; sending.current = false; setMine(stream); quietRef.current = false; setQuiet(false); if (latest.current) sync(latest.current); }, [sync]);
 
-  /** Puts a different picture in your stream without reconnecting. */
-  const swap = async (track: MediaStreamTrack) => {
-    if (!camera.current) { track.stop(); return; }
-    camera.current.getVideoTracks().forEach((t) => t.stop());
-    const stream = new MediaStream([...camera.current.getAudioTracks(), track]);
-    camera.current = stream; setMine(stream);
-    await media.current?.replaceVideo(track);
-    wake.current();
-  };
-
   return {
-    state, over, streams, mine, quiet, trouble, checkNo,
+    state, over, streams, mine, quiet, sharing, trouble, checkNo,
     refresh: () => wake.current(),
     heart: () => { hearts.current += 1; },
     takeCamera, dropCamera,
     setQuiet: (on: boolean) => { quietRef.current = on; setQuiet(on); camera.current?.getAudioTracks().forEach((t) => { t.enabled = !on; }); wake.current(); },
     flip: async () => {
       const old = camera.current?.getVideoTracks()[0];
-      if (!old || !camera.current || blanks.has(old)) return;
+      if (!old || blanks.has(old) || screen.current) return;
       const facing = old.getSettings().facingMode === "environment" ? "user" : "environment";
       // Phones can only open one camera at a time.
       old.stop();
@@ -179,10 +249,33 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (track) await swap(track);
     },
     setCamera: async (on: boolean) => {
-      if (!camera.current || cameraOff(camera.current) !== on) return;
+      if (!camera.current) return;
+      if (screen.current) await stopShare();
+      if (cameraOff(camera.current) !== on) return;
       if (!on) return swap(blankVideo());
       const track = (await navigator.mediaDevices.getUserMedia({ video: picture("user") })).getVideoTracks()[0];
       if (track) await swap(track);
+    },
+    setSharing: async (on: boolean) => {
+      if (!on) return stopShare();
+      if (!camera.current || screen.current) return;
+      const shown = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 12, max: 15 }, width: { max: 1280 } }, audio: true });
+      const video = shown.getVideoTracks()[0], mic = camera.current?.getAudioTracks()[0];
+      if (!video || !camera.current) { shown.getTracks().forEach((t) => t.stop()); return; }
+      video.contentHint = "detail";
+      const next: Screen = { video, tracks: shown.getTracks(), ctx: null, sound: null, mixed: null };
+      if (shown.getAudioTracks().length && mic) {
+        // One sound track goes out: your voice plus the screen's sound, which the host can turn down by itself.
+        const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), sound = ctx.createGain();
+        ctx.createMediaStreamSource(new MediaStream([mic])).connect(out);
+        ctx.createMediaStreamSource(new MediaStream(shown.getAudioTracks())).connect(sound).connect(out);
+        Object.assign(next, { ctx, sound, mixed: out.stream.getAudioTracks()[0]! });
+      }
+      // The browser's own "Stop sharing" button.
+      video.onended = () => void stopShare();
+      screen.current = next; setSharing(true);
+      if (next.mixed) await media.current?.replace(next.mixed);
+      await swap(video);
     },
   };
 }

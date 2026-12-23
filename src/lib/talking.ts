@@ -4,7 +4,7 @@ function context() {
   if (ctx) return ctx;
   ctx = new AudioContext();
   // Phones keep audio asleep until you touch the page.
-  const wake = () => { if (ctx?.state === "suspended") void ctx.resume().catch(() => undefined); };
+  const wake = () => { if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined); };
   document.addEventListener("pointerdown", wake);
   document.addEventListener("visibilitychange", wake);
   return ctx;
