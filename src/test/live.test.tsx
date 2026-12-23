@@ -433,3 +433,30 @@ it("shows your own sounds only if you're verified, and never one that's still wa
   expect(act.playSound).toHaveBeenCalledWith({ id: "a", url: "https://x/a" });
   expect(screen.queryByText("not yet")).toBeNull();
 });
+
+it("glows in the color each person picked, and shows your own pick at once", async () => {
+  const glows = () => [...document.querySelectorAll<HTMLElement>(".wc-live-tile")].map((t) => t.style.getPropertyValue("--glow"));
+  answers.wc71_my_glow = null;
+  room(state({ host: true, role: "stage" }, { stage: [...state({}).stage, { ...state({}).stage[0]!, id: "p2", user_id: "z", username: "zed" }], extras: { slow: 0, pinned: null, vote: null, glow: { z: "#22d3ff" } } }), "h");
+  expect(glows()).toEqual(["", "#22d3ff"]);
+  fireEvent.click(screen.getByLabelText("Settings"));
+  fireEvent.click(screen.getByText("Voice"));
+  await waitFor(() => expect(screen.getByLabelText("Pink")).toBeEnabled());
+  fireEvent.click(screen.getByLabelText("Pink"));
+  await waitFor(() => expect(glows()).toEqual(["#ff4f9a", "#22d3ff"]));
+  await waitFor(() => expect(h.client).toHaveBeenCalledWith("wc71_set_glow", { p_color: "#ff4f9a" }));
+});
+
+it("mutes the voices but not the shared screen, only while something is shared", () => {
+  const voices = () => [...document.querySelectorAll<HTMLAudioElement>("audio[data-voice]")].map((a) => a.muted);
+  room(state({}, shared()));
+  expect(voices()).toEqual([false, false]);
+  fireEvent.click(screen.getByText("Mute voices"));
+  expect(voices()).toEqual([true, true]);
+  expect([...document.querySelectorAll<HTMLAudioElement>("audio[data-screen-sound]")][1]!.muted).toBe(false);
+  fireEvent.click(screen.getByText("Unmute voices"));
+  expect(voices()).toEqual([false, false]);
+  cleanup();
+  room(state({}));
+  expect(screen.queryByText("Mute voices")).toBeNull();
+});

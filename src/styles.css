@@ -184,10 +184,10 @@
 /* Lives: the ring breathes and hearts float up. */
 .wc-live-ring { background: #e5173f; animation: wc-live-ring 2s ease-in-out infinite; }
 @keyframes wc-live-ring { 50% { box-shadow: 0 0 0 4px rgb(229 23 63 / 0.35); } }
-/* --talk (0 to 1) follows the person's voice: a soft shadow that swells out and sinks back in. */
-.wc-live-tile { box-shadow: 0 0 0 calc(var(--talk, 0) * 4px) rgb(255 255 255 / 0.75); transition: box-shadow 90ms linear; }
+/* --glow is the color that person picked. --talk (0 to 1) follows the person's voice: a soft shadow that swells out and sinks back in. */
+.wc-live-tile { box-shadow: 0 0 0 calc(var(--talk, 0) * 4px) color-mix(in srgb, var(--glow, #fff) 85%, transparent); transition: box-shadow 90ms linear; }
 .wc-live-talk { transform: scale(calc(1 + var(--talk, 0) * 0.08)); transition: transform 90ms linear; }
-.wc-live-talk::before, .wc-live-talk::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; background: #fff; transition: transform 110ms ease-out, opacity 180ms linear; }
+.wc-live-talk::before, .wc-live-talk::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; background: var(--glow, #fff); transition: transform 110ms ease-out, opacity 180ms linear; }
 .wc-live-talk::before { filter: blur(10px); opacity: calc(var(--talk, 0) * 1.6); transform: scale(calc(1 + var(--talk, 0) * 0.4)); }
 .wc-live-talk::after { filter: blur(26px); opacity: calc(var(--talk, 0) * 0.9); transform: scale(calc(1 + var(--talk, 0) * 1.1)); z-index: -1; }
 .wc-live-score { animation: wc-live-score 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
@@ -235,3 +235,8 @@
 .wc-mind-stamp { animation: wc-mind-stamp 300ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
 @keyframes wc-mind-stamp { from { opacity: 0; scale: 1.7; } }
 @media (prefers-reduced-motion: reduce) { .wc-mind-slab, .wc-mind-stamp { animation: none; } }
+/* The preview in settings breathes as if somebody were talking. */
+@property --talk { syntax: "<number>"; inherits: true; initial-value: 0; }
+.wc-glow-demo { --talk: 0.55; animation: wc-glow-demo 1.6s ease-in-out infinite; }
+@keyframes wc-glow-demo { 0%, 100% { --talk: 0.15; } 50% { --talk: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .wc-glow-demo { animation: none; } }

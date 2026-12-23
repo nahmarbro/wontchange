@@ -184,6 +184,8 @@ The friends lives checkbox now says 16 or older. It is a checkbox, not an age ch
 - `live-mixer.ts`: the plain microphone is sent unless a sound is playing or the mic volume isn't 100%. Don't mix all the time: phones put mixers to sleep in the background and the mic would go quiet.
 - `live-sounds.ts` makes every sound in the browser. No files. It works on phones too. A person the host muted is silent, sounds included. `wc70_lives.allow_sounds` is the host's switch, set with `wc71_sounds()`.
 - Custom sounds (`custom-sounds.sql`, `wc75_`): verified members only, 8 each, 5 seconds. The browser cuts the clip to one plain WAV format and the server accepts nothing else. There is no upload rule on the `soundboard` bucket on purpose. Sounds are not checked, by the owner's choice on 2026-12-23. To stop somebody's sounds, take away their badge.
+- "Mute voices" on a shared screen only mutes the voice tracks on that person's own device. The screen's sound is its own track. It resets when the sharing stops.
+- Talking glow: `wc71_glow` keeps one color per person, sent to everyone in `wc71_extras().glow` and used as `--glow` on the tile.
 - Connections (`connections.sql`, `wc74_`) are links people type in, not verified accounts. Spotify limits new apps to five users and Instagram has no sign-in for personal accounts, so a real sign-in isn't possible for everyone. Default audience is friends. Signed-out visitors see none.
 - Not tested: real microphones, headphones and cameras, or lives between real accounts.
 

@@ -18,6 +18,7 @@ import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
+import { GlowSettings } from "@/components/GlowSettings";
 import { CloseFriendsManager } from "@/components/CloseFriendsManager";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
@@ -321,7 +322,7 @@ function Settings() {
               </>
             )}
             {section === "connections" && <ConnectionsEditor userId={userId} />}
-            {section === "voice" && <><VoiceSettings /><CameraSettings /><CustomSoundSettings /></>}
+            {section === "voice" && <><VoiceSettings /><GlowSettings /><CameraSettings /><CustomSoundSettings /></>}
             {section === "notifications" && <NotificationSettings userId={userId} />}
             {section === "account" && (
               <>
