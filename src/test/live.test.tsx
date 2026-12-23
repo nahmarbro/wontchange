@@ -115,6 +115,7 @@ it("leaves the feed alone if lives can't load, and keeps public locked until app
   expect(row.container).toBeEmptyDOMElement();
   row.unmount();
   h.client.mockResolvedValue({ data: { can_public: false, on: true, lives: [] }, error: null });
+  net.mockResolvedValue(reply({ sessionId: "x" }));
   wrap(<GoLive userId="me" />);
   expect(await screen.findByRole("button", { name: /^Public/ })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Live title"), { target: { value: "hi" } });
@@ -159,7 +160,8 @@ it("lets the host let people in, mute, and remove with a second tap", () => {
 });
 
 it("only says live is ready when Cloudflare accepts the keys, and never says what they are", async () => {
-  vi.useFakeTimers();
+  // Later than any answer remembered from another test.
+  vi.useFakeTimers({ now: Date.now() + 7_200_000 });
   try {
     vi.stubEnv("REALTIME_APP_SECRET", "");
     expect(await liveReady()).toEqual({ ready: false, status: "missing" });
