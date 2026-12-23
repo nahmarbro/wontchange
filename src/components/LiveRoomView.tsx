@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Music2, Pin, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
+import { CustomSoundSettings, useMySounds } from "@/components/CustomSounds";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/live-prefs";
-import { SOUNDS, type SoundId } from "@/lib/live-sounds";
+import { SOUNDS, type Playable } from "@/lib/live-sounds";
 import { watchTalking } from "@/lib/talking";
 import { fitScore, GAMES, type Game } from "@/lib/live-games";
 import { REPORT_REASONS, type LiveFound, type LivePerson, type LiveState, type LiveVote } from "@/lib/live";
@@ -15,7 +16,7 @@ export type LiveActions = {
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
   find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
   helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
-  playSound(id: SoundId): void; stopSound(): void; allowSounds(on: boolean): void;
+  playSound(id: Playable): void; stopSound(): void; allowSounds(on: boolean): void;
   setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
@@ -215,9 +216,10 @@ function Play({ host, onStage, on, busy, act, close }: { host: boolean; onStage:
 }
 
 /** Sounds for everybody in the live, sent along with your voice. */
-function Soundboard({ allowed, muted, act }: { allowed: boolean; muted: boolean; act: LiveActions }) {
+function Soundboard({ allowed, muted, onAdd, act }: { onAdd: () => void; allowed: boolean; muted: boolean; act: LiveActions }) {
   const { soundVolume } = useLivePrefs(), computer = onComputer();
-  const [wait, setWait] = useState(false), play = useRef<(id: SoundId) => void>(() => undefined);
+  const own = useMySounds().data;
+  const [wait, setWait] = useState(false), play = useRef<(id: Playable) => void>(() => undefined);
   // A short rest between sounds, so nobody can hammer it.
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(false), 1200); return () => clearTimeout(t); }, [wait]);
   play.current = (id) => { if (!allowed || wait) return; setWait(true); act.playSound(id); };
@@ -231,6 +233,11 @@ function Soundboard({ allowed, muted, act }: { allowed: boolean; muted: boolean;
     <h2 className="text-lg font-bold">Soundboard</h2>
     {!allowed && <p className="text-white/75">{muted ? "The host muted you, so sounds are off too." : "The host turned the soundboard off."}</p>}
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{SOUNDS.map((s, i) => <button key={s.id} type="button" disabled={!allowed || wait} onClick={() => play.current(s.id)} className="flex min-h-20 flex-col justify-between rounded-2xl p-3 text-left font-bold text-black active:scale-95 disabled:opacity-50" style={{ background: s.color }}>{computer && <kbd aria-hidden className="font-sans text-xs opacity-75">{i + 1}</kbd>}<span className="mt-auto">{s.name}</span></button>)}</div>
+    {own && <><h3 className="font-bold">Your sounds</h3>
+      {!own.verified ? <p className="text-white/75">Your own sounds are for verified members.</p> : <>
+        {own.sounds.some((s) => !s.waiting && s.url) ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{own.sounds.filter((s) => !s.waiting && s.url).map((s) => <button key={s.id} type="button" disabled={!allowed || wait} onClick={() => play.current({ id: s.id, url: s.url! })} className="min-h-16 break-words rounded-2xl bg-white/15 p-3 text-left font-bold active:scale-95 disabled:opacity-50">{s.name}</button>)}</div> : <p className="text-white/75">{own.sounds.length ? "Yours are waiting for a moderator." : "None yet."}</p>}
+        <button type="button" onClick={onAdd} className={`${pill} w-fit bg-white/15`}>Add or delete sounds</button></>}
+    </>}
     <label className="grid grid-cols-[1fr_auto] gap-x-3"><span>Soundboard volume</span><span className="tabular-nums text-white/75">{soundVolume}%</span><input type="range" min={0} max={100} value={soundVolume} onChange={(e) => setLivePrefs({ soundVolume: Number(e.target.value) })} className="col-span-2 h-8 w-full accent-white" /></label>
     <button type="button" onClick={act.stopSound} className={`${pill} w-fit bg-white/15`}>Stop the sound</button>
   </>;
@@ -277,7 +284,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const runs = me.host || !!me.helper;
   const helps = (id: string) => !!state.people?.find((p) => p.user_id === id)?.helper;
   const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | "sounds" | null>(null);
-  const [page, setPage] = useState<"live" | "voice" | "camera">("live");
+  const [page, setPage] = useState<"live" | "voice" | "camera" | "sounds">("live");
   const { mirror, pushToTalk, talkKey } = useLivePrefs();
   const corner = useCorner();
   const [hideChat, setHideChat] = useState(false);
@@ -400,10 +407,11 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             {panel === "settings" && <>
               <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Settings</h2><button type="button" onClick={() => setPanel(null)} className={`${pill} bg-white/15`}>Done</button></div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
-              <nav aria-label="Settings pages" className="flex gap-1 sm:flex-col">{([["live", "This live"], ["voice", "Voice"], ["camera", "Camera"]] as const).map(([id, name]) => <button key={id} type="button" aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)} className={`min-h-11 flex-1 rounded-xl px-4 font-bold sm:flex-none sm:text-left ${page === id ? "bg-white text-black" : "hover:bg-white/10"}`}>{name}</button>)}</nav>
+              <nav aria-label="Settings pages" className="flex gap-1 sm:flex-col">{([["live", "This live"], ["voice", "Voice"], ["camera", "Camera"], ["sounds", "Sounds"]] as const).map(([id, name]) => <button key={id} type="button" aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)} className={`min-h-11 flex-1 rounded-xl px-2 font-bold sm:px-4 sm:flex-none sm:text-left ${page === id ? "bg-white text-black" : "hover:bg-white/10"}`}>{name}</button>)}</nav>
               <div className="min-w-0">
               {page === "voice" && <VoiceSettings live={mine} people={stage.filter((p) => p.user_id !== userId)} />}
               {page === "camera" && <CameraSettings live={mine && !camOff && !sharing ? mine : null} />}
+              {page === "sounds" && <CustomSoundSettings />}
               {page === "live" && <div className="grid grid-cols-1 gap-4">
               <Section title="You">
                 {me.role === "stage" && <>
@@ -426,7 +434,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               </div>
               </div>
             </>}
-            {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (me.host || extras.sounds !== false)} muted={me.muted} act={act} />}
+            {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (me.host || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
             {panel === "invite" && <Invite friendsOnly={!state.is_public && !me.host} act={act} resolveAvatar={resolveAvatar} />}
             {panel === "play" && <Play host={me.host} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
             {panel === "people" && runs && <>

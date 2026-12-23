@@ -37,13 +37,23 @@ const MAKE: Record<SoundId, [number, (c: Ctx) => void]> = {
   buzzer: [0.9, (c) => { for (const hz of [110, 116]) tone(c, "square", hz, hz, 0, 0.8, 0.3); }],
   boom: [2, (c) => { tone(c, "sine", 130, 32, 0, 1.8, 0.95); noise(c, 0, 0.5, 0.6, "lowpass", 400); }],
 };
-const made = new Map<SoundId, Promise<AudioBuffer>>();
-export function getSound(id: SoundId): Promise<AudioBuffer> {
-  const have = made.get(id);
-  if (have) return have;
-  const [seconds, draw] = MAKE[id], c = new OfflineAudioContext(1, Math.ceil(seconds * 44100), 44100);
+/** One of the built-in sounds, or a member's own clip. */
+export type Playable = SoundId | { id: string; url: string };
+async function render(sound: Playable): Promise<AudioBuffer> {
+  if (typeof sound !== "string") {
+    const file = await fetch(sound.url);
+    if (!file.ok) throw new Error("gone");
+    return new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer());
+  }
+  const [seconds, draw] = MAKE[sound], c = new OfflineAudioContext(1, Math.ceil(seconds * 44100), 44100);
   draw(c);
-  const sound = c.startRendering().then((buffer) => {
+  return c.startRendering();
+}
+const made = new Map<string, Promise<AudioBuffer>>();
+export function getSound(wanted: Playable): Promise<AudioBuffer> {
+  const id = typeof wanted === "string" ? wanted : wanted.id, have = made.get(id);
+  if (have) return have;
+  const sound = render(wanted).then((buffer) => {
     // The same peak for every sound, so none of them jumps out at people.
     const data = buffer.getChannelData(0);
     let peak = 0;

@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LiveMedia, type LiveApi } from "@/lib/live-media";
 import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
 import { VoiceMixer } from "@/lib/live-mixer";
-import type { SoundId } from "@/lib/live-sounds";
+import type { Playable } from "@/lib/live-sounds";
 import { micOptions } from "@/components/DeviceSettings";
 import { finishReceiving, openLiveSession, receiveLiveTracks, sendLiveTracks, stopReceiving } from "@/lib/live.functions";
 import type { LiveBeat, LiveState } from "@/lib/live";
@@ -316,7 +316,7 @@ export function useLiveRoom(liveId: string, userId: string) {
     heart: () => { hearts.current += 1; },
     takeCamera, dropCamera,
     setQuiet: (on: boolean) => { quietRef.current = on; setQuiet(on); gate(); wake.current(); },
-    playSound: (id: SoundId) => mixer.current?.play(id) ?? Promise.resolve(),
+    playSound: (id: Playable) => mixer.current?.play(id) ?? Promise.resolve(),
     stopSound: () => mixer.current?.stop(),
     flip: async () => {
       const old = camera.current?.getVideoTracks()[0];

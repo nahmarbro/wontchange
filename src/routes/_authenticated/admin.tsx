@@ -6,6 +6,7 @@ import { ANNOUNCEMENT_MAX_CHARS, getModQueue, getRoles, modAction, publishAppAnn
 import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { Button } from "@/components/ui/button";
+import { SoundReview } from "@/components/CustomSounds";
 import { LiveStaff } from "@/components/Live";
 import { StaffDashboardPanel } from "@/components/wontchange-v5-staff";
 import { supabase } from "@/integrations/supabase/client";
@@ -139,7 +140,7 @@ function Admin() {
 
       {tab === "ANNOUNCEMENTS" && announcementAccess.data === true && <AnnouncementForm />}
 
-      {tab === "LIVES" && <LiveStaff userId={userId} />}
+      {tab === "LIVES" && <><LiveStaff userId={userId} /><SoundReview /></>}
 
       {tab === "COLORS" && (
         <div className="mt-6">

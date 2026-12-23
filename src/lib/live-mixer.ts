@@ -1,5 +1,5 @@
 import { livePrefs, onComputer } from "./live-prefs";
-import { getSound, type SoundId } from "./live-sounds";
+import { getSound, type Playable } from "./live-sounds";
 
 /**
  * Mixes the soundboard into your voice, and turns your microphone up or down.
@@ -38,7 +38,7 @@ export class VoiceMixer {
     this.gain!.gain.value = loud;
     return this.out!.stream.getAudioTracks()[0]!;
   }
-  async play(id: SoundId) {
+  async play(id: Playable) {
     const ctx = this.open();
     void ctx.resume().catch(() => undefined);
     const buffer = await getSound(id);

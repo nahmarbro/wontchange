@@ -17,6 +17,7 @@ import { NotificationSettings } from "@/components/NotificationSettings";
 import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
+import { CustomSoundSettings } from "@/components/CustomSounds";
 import { CloseFriendsManager } from "@/components/CloseFriendsManager";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
@@ -170,7 +171,7 @@ function Settings() {
     { id: "profile", group: "Your account", label: "Edit profile", hint: "Picture, name, bio and profile song", icon: <User className="size-6" aria-hidden="true" /> },
     { id: "appearance", group: "Your account", label: "Colors & background", hint: "Themes, colors and a background picture", icon: <Palette className="size-6" aria-hidden="true" /> },
     { id: "connections", group: "Your account", label: "Connections", hint: "Spotify, SoundCloud and Instagram on your profile", icon: <Link2 className="size-6" aria-hidden="true" /> },
-    { id: "voice", group: "How you use WONTCHANGE", label: "Voice & video", hint: "Microphone, speakers, camera and push to talk", icon: <Mic className="size-6" aria-hidden="true" /> },
+    { id: "voice", group: "How you use WONTCHANGE", label: "Voice & video", hint: "Microphone, camera, push to talk and your sounds", icon: <Mic className="size-6" aria-hidden="true" /> },
     { id: "account", group: "Your account", label: "Account, messaging & support", hint: "Password, privacy, blocking, deleting", icon: <ShieldCheck className="size-6" aria-hidden="true" /> },
     { id: "boards", group: "How you use WONTCHANGE", label: "Saved boards", hint: "Posts you saved", icon: <Bookmark className="size-6" aria-hidden="true" />, to: "/boards" },
     { id: "posts", group: "How you use WONTCHANGE", label: "Your posts & stories", hint: "See and delete your posts", icon: <LayoutGrid className="size-6" aria-hidden="true" /> },
@@ -320,7 +321,7 @@ function Settings() {
               </>
             )}
             {section === "connections" && <ConnectionsEditor userId={userId} />}
-            {section === "voice" && <><VoiceSettings /><CameraSettings /></>}
+            {section === "voice" && <><VoiceSettings /><CameraSettings /><CustomSoundSettings /></>}
             {section === "notifications" && <NotificationSettings userId={userId} />}
             {section === "account" && (
               <>

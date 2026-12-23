@@ -182,7 +182,8 @@ The friends lives checkbox now says 16 or older. It is a checkbox, not an age ch
 ## Claude update: voice and video settings, soundboard, connections (2026-12-23)
 - `live-prefs.ts` keeps voice and video choices on the device (localStorage). `DeviceSettings.tsx` is used in the live's Settings and in Settings > Voice & video. Microphone volume, volumes per person and push to talk are for computers. Push to talk only works while the tab is in front.
 - `live-mixer.ts`: the plain microphone is sent unless a sound is playing or the mic volume isn't 100%. Don't mix all the time: phones put mixers to sleep in the background and the mic would go quiet.
-- `live-sounds.ts` makes every sound in the browser. No files, no uploads. Uploaded sounds would need a safety check first. A person the host muted is silent, sounds included. `wc70_lives.allow_sounds` is the host's switch, set with `wc71_sounds()`.
+- `live-sounds.ts` makes every sound in the browser. No files. It works on phones too. A person the host muted is silent, sounds included. `wc70_lives.allow_sounds` is the host's switch, set with `wc71_sounds()`.
+- Custom sounds (`custom-sounds.sql`, `wc75_`): verified members only, 8 each, 5 seconds. The browser cuts the clip to one plain WAV format and the server accepts nothing else. There is no upload rule on the `soundboard` bucket on purpose. The automatic check often can't read media on this app, so a clip it couldn't hear waits in Safety center > LIVES until staff listen to it.
 - Connections (`connections.sql`, `wc74_`) are links people type in, not verified accounts. Spotify limits new apps to five users and Instagram has no sign-in for personal accounts, so a real sign-in isn't possible for everyone. Default audience is friends. Signed-out visitors see none.
 - Not tested: real microphones, headphones and cameras, or lives between real accounts.
 

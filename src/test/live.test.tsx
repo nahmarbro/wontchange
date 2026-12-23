@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ admin: vi.fn(), client: vi.fn(), moderate: vi.fn(), flag: vi.fn(), navigate: vi.fn() }));
+const h = vi.hoisted(() => ({ admin: vi.fn(), client: vi.fn(), moderate: vi.fn(), flag: vi.fn(), navigate: vi.fn(), sounds: vi.fn(async () => ({ verified: false, sounds: [] as unknown[] })) }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validate = (v: unknown) => v;
@@ -22,6 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.client, st
 vi.mock("@/lib/moderation.server", () => ({ moderate: h.moderate }));
 vi.mock("@/lib/minds.functions", () => ({ getProfileMinds: vi.fn(), savePin: vi.fn() }));
 vi.mock("@/lib/together.functions", () => ({ readTogether: async () => ({ json: "[]" }), saveTogether: vi.fn(), doTogether: vi.fn() }));
+vi.mock("@/lib/custom-sounds.functions", () => ({ getMySounds: h.sounds, addMySound: vi.fn(), removeSound: vi.fn(), getWaitingSounds: vi.fn(), approveSound: vi.fn() }));
 vi.mock("@/components/ProfileBits", () => ({ ProfileAvatar: () => null }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children, ...p }: { children: React.ReactNode }) => <a href="/" aria-label={(p as Record<string, string>)["aria-label"]}>{children}</a>, useNavigate: () => h.navigate }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -135,7 +136,8 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none", mini = false) => {
   const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "playSound", "stopSound", "allowSounds", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
   act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
-  const view = (small: boolean) => <LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = (small: boolean) => <QueryClientProvider client={client}><LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} /></QueryClientProvider>;
   const shown = render(view(mini));
   return Object.assign(act, { resize: (small: boolean) => shown.rerender(view(small)) });
 };
@@ -417,4 +419,17 @@ it("gives phones the soundboard too", () => {
   fireEvent.click(screen.getByLabelText("Soundboard"));
   fireEvent.click(screen.getByText("Boom"));
   expect(act.playSound).toHaveBeenCalledWith("boom");
+});
+
+it("shows your own sounds only if you're verified, and never one that's still waiting", async () => {
+  room(state({ role: "stage" }));
+  fireEvent.click(screen.getByLabelText("Soundboard"));
+  expect(await screen.findByText("Your own sounds are for verified members.")).toBeInTheDocument();
+  cleanup();
+  h.sounds.mockResolvedValueOnce({ verified: true, sounds: [{ id: "a", name: "my laugh", waiting: false, url: "https://x/a" }, { id: "b", name: "not yet", waiting: true, url: "https://x/b" }] });
+  const act = room(state({ role: "stage" }));
+  fireEvent.click(screen.getByLabelText("Soundboard"));
+  fireEvent.click(await screen.findByText("my laugh"));
+  expect(act.playSound).toHaveBeenCalledWith({ id: "a", url: "https://x/a" });
+  expect(screen.queryByText("not yet")).toBeNull();
 });
