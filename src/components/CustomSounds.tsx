@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { addMySound, approveSound, getMySounds, getWaitingSounds, removeSound } from "@/lib/custom-sounds.functions";
+import { addMySound, getMySounds, removeSound } from "@/lib/custom-sounds.functions";
 import { MAX_SECONDS, toBase64, toWav, WAV_RATE } from "@/lib/wav";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
@@ -42,7 +42,7 @@ function Add({ full }: { full: boolean }) {
   const read = useMutation({ mutationFn: open, onSuccess: (s, file) => { setSound(s); setStart(0); setName(file.name.replace(/\.[^.]*$/, "").slice(0, 20)); }, onError: problem });
   const add = useMutation({
     mutationFn: () => addMySound({ data: { name: name.trim(), wav: toBase64(clip!.wav) } }),
-    onSuccess: (r) => { toast.success(r.waiting ? "Sent. A moderator will listen before you can use it." : "Added to your soundboard."); setSound(null); setName(""); void qc.invalidateQueries({ queryKey: ["my-sounds"] }); },
+    onSuccess: () => { toast.success("Added to your soundboard."); setSound(null); setName(""); void qc.invalidateQueries({ queryKey: ["my-sounds"] }); },
     onError: problem,
   });
   if (full) return <p className="text-sm text-foreground/75">You have 8 sounds. Delete one to add another.</p>;
@@ -53,7 +53,7 @@ function Add({ full }: { full: boolean }) {
       {last > 0.1 && <label className="grid grid-cols-[1fr_auto]"><span>Start at</span><span className="tabular-nums">{start.toFixed(1)}s</span><input type="range" min={0} max={last} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} className="col-span-2 h-8 w-full accent-foreground" /></label>}
       {clip && <audio controls src={clip.url} aria-label="Listen to your clip" className="h-11 w-full" />}
       <p className="text-xs text-foreground/75">Clips are {MAX_SECONDS} seconds at most. Only use sounds you're allowed to share.</p>
-      <div className="flex items-center gap-4"><button type="submit" disabled={!clip || !name.trim() || add.isPending} className={button}>{add.isPending ? "Checking…" : "Add it"}</button><button type="button" disabled={add.isPending} onClick={() => setSound(null)} className="min-h-11 underline">Never mind</button></div>
+      <div className="flex items-center gap-4"><button type="submit" disabled={!clip || !name.trim() || add.isPending} className={button}>{add.isPending ? "Adding…" : "Add it"}</button><button type="button" disabled={add.isPending} onClick={() => setSound(null)} className="min-h-11 underline">Never mind</button></div>
     </form>
   );
 }
@@ -70,26 +70,12 @@ export function CustomSoundSettings() {
         : !mine.data.verified ? <p className="text-sm text-foreground/75">Your own sounds are for verified members. Everyone on the panel can use the built-in ones.</p> : <>
           {!mine.data.sounds.length && <p className="text-sm text-foreground/75">None yet. Add up to 8 for your lives.</p>}
           <ul className="grid grid-cols-1 gap-3">{mine.data.sounds.map((s) => <li key={s.id} className="grid grid-cols-1 gap-2 text-sm">
-            <div className="flex min-h-11 items-center gap-3"><span className="min-w-0 flex-1 truncate"><strong>{s.name}</strong>{s.waiting && <span className="text-foreground/75"> waiting for a moderator</span>}</span>
+            <div className="flex min-h-11 items-center gap-3"><span className="min-w-0 flex-1 truncate"><strong>{s.name}</strong></span>
               {sure === s.id ? <><button type="button" disabled={remove.isPending} onClick={() => remove.mutate(s.id)} className="min-h-11 underline">Delete it</button><button type="button" onClick={() => setSure(null)} className="min-h-11 underline">Keep</button></> : <button type="button" aria-label={`Delete ${s.name}`} onClick={() => setSure(s.id)} className="min-h-11 underline">Delete</button>}</div>
             {s.url && <audio controls preload="none" src={s.url} aria-label={`Listen to ${s.name}`} className="h-10 w-full" />}
           </li>)}</ul>
           <Add full={mine.data.sounds.length >= 8} />
         </>}
-    </section>
-  );
-}
-
-/** Safety center: sounds the automatic check couldn't hear. */
-export function SoundReview() {
-  const qc = useQueryClient(), waiting = useQuery({ queryKey: ["waiting-sounds"], queryFn: () => getWaitingSounds(), retry: false });
-  const work = useMutation({ mutationFn: ({ id, yes }: { id: string; yes: boolean }) => (yes ? approveSound({ data: { id } }) : removeSound({ data: { id } })), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["waiting-sounds"] }); void qc.invalidateQueries({ queryKey: ["my-sounds"] }); }, onError: problem });
-  if (!waiting.data) return null;
-  return (
-    <section aria-label="Soundboard sounds" className="mt-8 grid gap-4 border border-border bg-card p-4 text-sm">
-      <h2 className="font-display text-lg font-bold">Soundboard sounds</h2>
-      {!waiting.data.length && <p className="text-muted-foreground">Nothing waiting.</p>}
-      <ul className="grid gap-4">{waiting.data.map((s) => <li key={s.id} className="grid grid-cols-1 gap-2"><p><strong>{s.name}</strong> from @{s.username}</p>{s.url && <audio controls src={s.url} aria-label={`Listen to ${s.name}`} className="h-11 w-full max-w-md" />}<div className="flex gap-3"><button type="button" disabled={work.isPending} onClick={() => work.mutate({ id: s.id, yes: true })} className={button}>Approve</button><button type="button" disabled={work.isPending} onClick={() => work.mutate({ id: s.id, yes: false })} className={button}>Delete</button></div></li>)}</ul>
     </section>
   );
 }

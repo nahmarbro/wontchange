@@ -22,7 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.client, st
 vi.mock("@/lib/moderation.server", () => ({ moderate: h.moderate }));
 vi.mock("@/lib/minds.functions", () => ({ getProfileMinds: vi.fn(), savePin: vi.fn() }));
 vi.mock("@/lib/together.functions", () => ({ readTogether: async () => ({ json: "[]" }), saveTogether: vi.fn(), doTogether: vi.fn() }));
-vi.mock("@/lib/custom-sounds.functions", () => ({ getMySounds: h.sounds, addMySound: vi.fn(), removeSound: vi.fn(), getWaitingSounds: vi.fn(), approveSound: vi.fn() }));
+vi.mock("@/lib/custom-sounds.functions", () => ({ getMySounds: h.sounds, addMySound: vi.fn(), removeSound: vi.fn() }));
 vi.mock("@/components/ProfileBits", () => ({ ProfileAvatar: () => null }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children, ...p }: { children: React.ReactNode }) => <a href="/" aria-label={(p as Record<string, string>)["aria-label"]}>{children}</a>, useNavigate: () => h.navigate }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

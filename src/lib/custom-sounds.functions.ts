@@ -2,12 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { blockedMessage } from "./moderation";
 import { fromBase64, isOurWav } from "./wav";
 
 export type CustomSound = { id: string; name: string; waiting: boolean; url: string | null };
 export type MySounds = { verified: boolean; sounds: CustomSound[] };
-export type WaitingSound = { id: string; name: string; username: string; mine: boolean; url: string | null };
 
 const BUCKET = "soundboard";
 async function admin() {
@@ -41,17 +39,13 @@ export const addMySound = createServerFn({ method: "POST" })
     await rpc("wc75_can_add", { p_user: context.userId }, "Couldn't add that. Try again.");
     const bytes = fromBase64(data.wav);
     if (!isOurWav(bytes)) throw new Error("That sound didn't work. Try a different file.");
-    const { moderate } = await import("./moderation.server");
-    const words = await moderate(data.name);
-    if (!words.allowed || words.needsReview) throw new Error(blockedMessage(words));
-    const heard = await moderate(`A short soundboard clip named: ${data.name}`, [{ kind: "audio", dataUrl: `data:audio/wav;base64,${data.wav}`, filename: "sound.wav" }], { requireMediaReview: true });
-    if (!heard.allowed && !heard.needsReview) throw new Error(blockedMessage(heard));
+    // No safety check, by the owner's choice: only verified members can add sounds, and what people say on their mic isn't checked either.
     const path = `${context.userId}/${crypto.randomUUID()}.wav`, files = (await admin()).storage.from(BUCKET);
     const sent = await files.upload(path, bytes, { contentType: "audio/wav" });
     if (sent.error) throw new Error("Couldn't add that. Try again.");
-    try { await rpc("wc75_sound_add", { p_user: context.userId, p_name: data.name, p_path: path, p_ok: heard.allowed }, "Couldn't add that. Try again."); }
+    try { await rpc("wc75_sound_add", { p_user: context.userId, p_name: data.name, p_path: path, p_ok: true }, "Couldn't add that. Try again."); }
     catch (e) { await files.remove([path]).catch(() => undefined); throw e; }
-    return { waiting: !heard.allowed };
+    return { ok: true as const };
   });
 
 export const removeSound = createServerFn({ method: "POST" })
@@ -62,12 +56,3 @@ export const removeSound = createServerFn({ method: "POST" })
     await (await admin()).storage.from(BUCKET).remove([path]).catch(() => undefined);
     return { ok: true as const };
   });
-
-/** For staff. Nobody else gets anything back. */
-export const getWaitingSounds = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<WaitingSound[]> => withLinks((await rpc<(Omit<WaitingSound, "url"> & { path: string })[] | null>("wc75_sound_waiting", { p_user: context.userId }, "Couldn't load sounds.")) ?? []));
-export const approveSound = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => id.parse(d))
-  .handler(async ({ data, context }) => { await rpc("wc75_sound_approve", { p_user: context.userId, p_id: data.id }, "Couldn't approve that. Try again."); return { ok: true as const }; });

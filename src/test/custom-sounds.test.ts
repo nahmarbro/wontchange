@@ -36,16 +36,10 @@ it("turns away anyone who isn't verified before doing anything else", async () =
   expect(h.moderate).not.toHaveBeenCalled(); expect(h.upload).not.toHaveBeenCalled();
 });
 
-it("blocks a bad sound, and holds one it couldn't hear for a moderator", async () => {
-  h.moderate.mockResolvedValueOnce(ok).mockResolvedValueOnce({ ...ok, allowed: false, severity: "high", categories: ["hate"] });
-  await expect(addMySound({ data })).rejects.toThrow();
-  expect(h.upload).not.toHaveBeenCalled();
-  h.moderate.mockResolvedValueOnce(ok).mockResolvedValueOnce({ ...ok, allowed: false, needsReview: true });
-  expect(await addMySound({ data })).toEqual({ waiting: true });
-  expect(added()).toMatchObject({ p_ok: false, p_name: "my laugh" });
-  h.rpc.mockClear();
-  expect(await addMySound({ data })).toEqual({ waiting: false });
-  expect(added()).toMatchObject({ p_ok: true });
+it("has a verified member's sound ready right away", async () => {
+  expect(await addMySound({ data })).toEqual({ ok: true });
+  expect(added()).toMatchObject({ p_ok: true, p_name: "my laugh" });
+  expect(h.moderate).not.toHaveBeenCalled();
 });
 
 it("deletes the file if it couldn't be saved", async () => {
