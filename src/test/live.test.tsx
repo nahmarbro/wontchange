@@ -410,3 +410,11 @@ it("has voice and camera pages in settings, with a volume for each person", () =
   fireEvent.click(screen.getAllByText("Camera").at(-1)!);
   expect(screen.getByRole("switch", { name: "Mirror my camera" })).toBeInTheDocument();
 });
+
+it("gives phones the soundboard too", () => {
+  vi.stubGlobal("navigator", Object.create(navigator, { userAgent: { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Mobile Safari" } }));
+  const act = room(state({ role: "stage" }));
+  fireEvent.click(screen.getByLabelText("Soundboard"));
+  fireEvent.click(screen.getByText("Boom"));
+  expect(act.playSound).toHaveBeenCalledWith("boom");
+});

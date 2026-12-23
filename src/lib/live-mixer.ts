@@ -12,7 +12,13 @@ export class VoiceMixer {
   private source: MediaStreamAudioSourceNode | null = null;
   private mic: MediaStreamTrack | null = null;
   private playing: AudioBufferSourceNode | null = null;
-  constructor(private changed: () => void) {}
+  constructor(private changed: () => void) { document.addEventListener("visibilitychange", this.away); }
+  /** Leaving the app on a phone puts the mixer to sleep, so drop the sound and go straight back to the plain microphone. */
+  private away = () => {
+    if (document.visibilityState === "visible" || onComputer() || !this.playing) return;
+    const sound = this.playing;
+    this.playing = null; sound.stop(); this.changed();
+  };
 
   private open() {
     if (this.ctx) return this.ctx;
@@ -36,7 +42,7 @@ export class VoiceMixer {
     const ctx = this.open();
     void ctx.resume().catch(() => undefined);
     const buffer = await getSound(id);
-    if (this.ctx !== ctx) return;
+    if (this.ctx !== ctx || (document.visibilityState !== "visible" && !onComputer())) return;
     this.playing?.stop();
     const sound = ctx.createBufferSource(), level = ctx.createGain();
     sound.buffer = buffer; level.gain.value = livePrefs().soundVolume / 100;
@@ -49,5 +55,5 @@ export class VoiceMixer {
     sound.start(ctx.currentTime + 0.05);
   }
   stop() { this.playing?.stop(); }
-  close() { this.playing = null; void this.ctx?.close().catch(() => undefined); this.ctx = null; this.mic = null; }
+  close() { document.removeEventListener("visibilitychange", this.away); this.playing = null; void this.ctx?.close().catch(() => undefined); this.ctx = null; this.mic = null; }
 }
