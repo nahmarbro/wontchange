@@ -259,3 +259,14 @@
   }
 }
 @media (prefers-reduced-motion: reduce) { .wc-feed-wait, .wc-like-pop { animation: none; } .wc-like-burst { display: none; } }
+
+/* Movie night: velvet curtains hold for a moment, then part. */
+.wc-curtain { position: absolute; top: 0; bottom: 0; width: 51%; background: linear-gradient(to bottom, rgb(0 0 0 / 0.35), transparent 30%, transparent 65%, rgb(0 0 0 / 0.55)), repeating-linear-gradient(90deg, #4d0208 0, #a10d18 14px, #d3202c 24px, #a10d18 34px, #4d0208 48px); box-shadow: 0 0 40px rgb(0 0 0 / 0.7); transform-origin: left; animation: wc-curtain 2.3s 1.7s cubic-bezier(0.65, 0, 0.25, 1) forwards; }
+.wc-curtain-right { transform-origin: right; }
+/* The folds bunch up as they're pulled aside. */
+@keyframes wc-curtain { to { transform: scaleX(0); } }
+.wc-curtain-top { position: absolute; inset: 0 0 auto; height: calc(5rem + env(safe-area-inset-top)); background: radial-gradient(circle at 50% -8px, #c41824 0 58px, #e2b04a 59px 63px, transparent 64px) 50% 100% / 104px 72px repeat-x, linear-gradient(#7d0710, #a10d18) top / 100% calc(100% - 66px) no-repeat; filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.5)); animation: wc-curtain-top 900ms 3.3s ease-in forwards; }
+@keyframes wc-curtain-top { to { transform: translateY(-110%); } }
+.wc-curtain-title { color: #ffd98a; text-shadow: 0 3px 18px rgb(0 0 0 / 0.75), 0 1px 2px rgb(0 0 0 / 0.9); animation: wc-curtain-title 1.9s ease-out forwards; }
+@keyframes wc-curtain-title { 0% { opacity: 0; scale: 0.92; } 25%, 75% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wc-curtain, .wc-curtain-top { animation: none; } .wc-curtain-title { animation: none; } .wc-curtains { animation: wc-curtains-fade 900ms 2s ease-out forwards; } @keyframes wc-curtains-fade { to { opacity: 0; } } }

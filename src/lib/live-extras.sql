@@ -33,10 +33,12 @@ create table if not exists public.wc71_glow (
 
 -- Everything extra the live screen needs. Part of wc70_beat(), which has already checked that this person may watch.
 -- Results stay up for 12 seconds after a vote closes. Nobody can see who picked what.
+alter table public.wc70_lives add column if not exists movie_night boolean not null default false;
+
 create or replace function public.wc71_extras(p_user uuid, p_live uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
-    'slow', l.slow_seconds, 'sounds', l.allow_sounds,
+    'slow', l.slow_seconds, 'sounds', l.allow_sounds, 'movie', l.movie_night,
     'glow', (select jsonb_object_agg(g.user_id, g.color) from public.wc70_people x join public.wc71_glow g on g.user_id = x.user_id where x.live_id = l.id and x.role = 'stage'),
     -- Who invited you up, while you can still go.
     'up', case when public.wc72_may_step_up(p_user, l.id) and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'stage')
@@ -113,6 +115,15 @@ begin
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
+-- Movie night: red curtains open for everyone who comes in.
+create or replace function public.wc71_movie_night(p_live uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.wc61_assert_active();
+  update public.wc70_lives set movie_night = coalesce(p_on, false) where id = p_live and host_id = auth.uid() and ended_at is null;
+  if not found then raise exception 'Only the host can do that'; end if;
+end $$;
+
 create or replace function public.wc71_sounds(p_live uuid, p_on boolean) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -176,7 +187,7 @@ do $$ declare t text; f record; begin
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc71\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname in ('wc71_vote', 'wc71_end_vote', 'wc71_pin', 'wc71_slow', 'wc71_sounds', 'wc71_my_glow', 'wc71_set_glow') then execute format('grant execute on function %s to authenticated', f.sig);
+    if f.proname in ('wc71_vote', 'wc71_end_vote', 'wc71_pin', 'wc71_slow', 'wc71_movie_night', 'wc71_sounds', 'wc71_my_glow', 'wc71_set_glow') then execute format('grant execute on function %s to authenticated', f.sig);
     elsif f.proname = 'wc71_start_vote' then execute format('grant execute on function %s to service_role', f.sig); end if;
   end loop;
 end $$;

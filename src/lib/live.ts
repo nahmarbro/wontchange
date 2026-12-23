@@ -2,7 +2,7 @@ export type LivePerson = { id: string; user_id: string; username: string; avatar
 export type LiveVote = { id: string; kind: "poll" | "fit"; question: string; options: string[]; by: string; username: string; open: boolean; seconds: number; mine: number | null; counts: number[] };
 export type LiveInvite = { user_id: string; username: string; avatar_url: string | null; by: string };
 export type LiveFound = { id: string; username: string; avatar_url: string | null; invited: boolean };
-export type LiveExtras = { slow: number; /** Who invited you up on the panel. */ up?: string | null; invites?: LiveInvite[] | null; pinned: { id: string; username: string; body: string } | null; vote: LiveVote | null; /** Whether the soundboard is allowed. Missing means yes. */ sounds?: boolean; /** Glow colors by user id. */ glow?: Record<string, string> | null };
+export type LiveExtras = { slow: number; /** Who invited you up on the panel. */ up?: string | null; invites?: LiveInvite[] | null; pinned: { id: string; username: string; body: string } | null; vote: LiveVote | null; /** Whether the soundboard is allowed. Missing means yes. */ sounds?: boolean; /** Movie night: curtains open when you join. */ movie?: boolean; /** Glow colors by user id. */ glow?: Record<string, string> | null };
 export type LiveState = {
   title: string; is_public: boolean; voice: boolean; started_at: string; hearts: number; check: boolean; watching: number;
   allow: { ask: boolean; chat: boolean; share: boolean };

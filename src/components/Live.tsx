@@ -51,6 +51,7 @@ export function GoLive({ userId }: { userId: string }) {
   const [isPublic, setIsPublic] = useState(false);
   const [camOff, setCamOff] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [movie, setMovie] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const { mirror, background, camera: cameraId } = useLivePrefs();
   const preview = useRef<HTMLVideoElement>(null);
@@ -80,6 +81,8 @@ export function GoLive({ userId }: { userId: string }) {
       try {
         // Once the day's picture checks run out, public lives can still go on, just without any cameras.
         const live = await start(false).catch((e: unknown) => { if (camOff && e instanceof Error && e.message.startsWith("Public video is done")) return start(true); throw e; });
+        // The live still goes on if only the curtains didn't work. They can be turned on inside too.
+        if (movie) await liveRpc("wc71_movie_night", { p_live: live.id, p_on: true }).catch(problem);
         return { media, id: live.id };
       } catch (e) { if (!stream) media.getTracks().forEach((t) => t.stop()); throw e; }
     },
@@ -114,6 +117,7 @@ export function GoLive({ userId }: { userId: string }) {
             <button type="button" aria-pressed={!isPublic} onClick={() => setIsPublic(false)} className={`${choice} ${!isPublic ? "border-primary" : "border-border"}`}><strong>Friends</strong><span className="mt-1 block text-xs text-muted-foreground">People you follow who follow you back</span></button>
             <button type="button" aria-pressed={isPublic} disabled={!list?.can_public} onClick={() => setIsPublic(true)} className={`${choice} ${isPublic ? "border-primary" : "border-border"}`}><strong>Public</strong><span className="mt-1 block text-xs text-muted-foreground">{list?.can_public ? "Anyone signed in can watch" : "For members approved as 18+"}</span></button>
           </div>
+          <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={movie} onChange={(e) => setMovie(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" /><span><strong>Movie night</strong><span className="block text-xs text-muted-foreground">Red curtains open for everyone who comes in</span></span></label>
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" /><span>{isPublic ? "I'm 18 or older" : "I'm 16 or older"} and I won't show anyone who doesn't want to be on the lives{isPublic && ". I know pictures from this live get safety-checked."}</span></label>
           <button type="submit" disabled={go.isPending || !title.trim() || !agreed} className="bg-primary px-5 py-4 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">{go.isPending ? "STARTING…" : "GO LIVE"}</button>
         </form>
@@ -216,6 +220,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     vote: (id, choice) => work.mutate(() => liveRpc("wc71_vote", { p_vote: id, p_choice: choice })),
     endVote: (id) => work.mutate(() => liveRpc("wc71_end_vote", { p_vote: id })),
     pin: (id) => work.mutate(() => liveRpc("wc71_pin", { p_live: liveId, p_chat: id })),
+    movieNight: (on) => work.mutate(() => liveRpc("wc71_movie_night", { p_live: liveId, p_on: on })),
     slow: (seconds) => work.mutate(() => liveRpc("wc71_slow", { p_live: liveId, p_seconds: seconds })),
     find: (text) => liveRpc("wc72_invite_find", { p_live: liveId, p_text: text }) as Promise<LiveFound[]>,
     invite: (user) => liveRpc("wc72_invite", { p_live: liveId, p_user: user }).then((r) => { toast.success(r === "wait" ? "Sent to the host to approve." : r === "watch" ? "Invited to watch. Only members approved as 18+ can go up in a public live." : "Invited. They can go up whenever they want."); return true; }, (e: unknown) => { problem(e); return false; }),

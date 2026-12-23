@@ -136,7 +136,7 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none", mini = false) => {
-  const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "playSound", "stopSound", "allowSounds", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "movieNight", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "playSound", "stopSound", "allowSounds", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
   act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = (small: boolean) => <QueryClientProvider client={client}><LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} /></QueryClientProvider>;
@@ -495,4 +495,12 @@ it("sends smaller pictures as the panel fills, so a big one costs about the same
   const sql = readFileSync("src/lib/live.sql", "utf8") + readFileSync("src/lib/together.sql", "utf8");
   expect(sql.match(/>= 19 then raise exception 'The panel is full/g)).toHaveLength(2);
   expect(PANEL).toBe(19);
+});
+
+it("opens a movie night with curtains once, and lets you skip them", () => {
+  const act = room(state({}, { extras: { slow: 0, pinned: null, vote: null, movie: true } }));
+  fireEvent.click(screen.getByLabelText("Skip the curtains"));
+  expect(screen.queryByLabelText("Skip the curtains")).toBeNull();
+  act.resize(true); act.resize(false);
+  expect(screen.getAllByText("hang")).toHaveLength(1);
 });

@@ -203,6 +203,10 @@ Supabase's leaked password setting needs the Pro plan, and the owner stays on fr
 - `front-door.ts`: people who aren't signed in go from `/` to `/auth`. A small script in the page head does it before anything is drawn. Other links (profiles, tags, Explore) still open without an account.
 - `PolkaDots.tsx` is the sign in page's background. Dots only pop outside `data-dots-stop`.
 
+## Claude update: movie night and live chat words (2026-12-23)
+- `Curtains.tsx` plays once per visit when the host turns movie night on (`wc70_lives.movie_night`, `wc71_movie_night()`). It's separate from movie mode, which is about screen share sound.
+- The owner wants swearing and the casual "-a" n-word allowed in live chat only. `liveChatText()` and the `LIVE_CHAT` note in `moderation.server.ts` do it. The hard R, other slurs, hate and threats stay blocked, and nothing changed outside live chat.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

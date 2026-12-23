@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Music2, Pin, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings, useMySounds } from "@/components/CustomSounds";
+import { Curtains } from "@/components/Curtains";
 import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/live-prefs";
@@ -12,7 +13,7 @@ import { PANEL, REPORT_REASONS, type LiveFound, type LivePerson, type LiveState,
 
 export type VoteAsk = { kind: "fit" } | { kind: "game"; game: Game; n: number } | { kind: "poll"; question: string; options: string[] };
 export type LiveActions = {
-  startVote(ask: VoteAsk): void; vote(id: string, choice: number): void; endVote(id: string): void; pin(chatId: string | null): void; slow(seconds: number): void;
+  startVote(ask: VoteAsk): void; vote(id: string, choice: number): void; endVote(id: string): void; pin(chatId: string | null): void; slow(seconds: number): void; movieNight(on: boolean): void;
   leave(): void; end(): void; minimize(): void; expand(): void; stepUp(cameraOff: boolean): void; ask(cameraOff: boolean): void; stopAsking(): void; stepOff(): void;
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
   find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
@@ -409,6 +410,9 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} onClick={() => { if (me.host) { setPanel("leave"); act.expand(); } else act.leave(); }} className={small}><X aria-hidden className="size-5" /></button>
       </div>}
 
+      {/* Always here, so shrinking the live and coming back doesn't play them again. */}
+      <Curtains on={!!extras.movie && !mini} title={state.title} />
+
       {panel && !mini && (
         <div className="absolute inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard", share: "Share your screen" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
@@ -444,6 +448,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               {me.host && <Section title="Everyone else">
                 <Toggle label="Let people ask to join" note="When this is off, only people you invite can come up." on={allow.ask} disabled={busy} onChange={(ask) => act.options({ ...allow, ask })} />
                 <Toggle label="Let people chat" on={allow.chat} disabled={busy} onChange={(chatOn) => act.options({ ...allow, chat: chatOn })} />
+                <Toggle label="Movie night" note="Red curtains open for everyone who comes in" on={!!extras.movie} disabled={busy} onChange={act.movieNight} />
                 <Toggle label="Slow chat" note="One message every 10 seconds each" on={extras.slow > 0} disabled={busy} onChange={(on) => act.slow(on ? 10 : 0)} />
                 <Toggle label="Let people share their screen" on={allow.share} disabled={busy} onChange={(share) => act.options({ ...allow, share })} />
                 <Toggle label="Let people use the soundboard" note="You can always use it" on={extras.sounds !== false} disabled={busy} onChange={act.allowSounds} />
