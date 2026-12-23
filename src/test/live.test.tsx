@@ -30,6 +30,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { GoLive, LiveRow } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { REPORT_REASONS, type LiveState } from "@/lib/live";
+import { mayUseSound, shareOptions } from "@/lib/screen-share";
 import { readFileSync } from "node:fs";
 import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive, startVote } from "@/lib/live.functions";
 
@@ -459,4 +460,21 @@ it("mutes the voices but not the shared screen, only while something is shared",
   cleanup();
   room(state({}));
   expect(screen.queryByText("Mute voices")).toBeNull();
+});
+
+it("offers movie mode, which never takes the whole computer's sound", () => {
+  const act = room(state({ host: true, role: "stage" }), "h");
+  fireEvent.click(screen.getByLabelText("Share your screen"));
+  expect(act.setSharing).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Movie mode"));
+  expect(act.setSharing).toHaveBeenCalledWith(true, true);
+  expect(shareOptions(true)).toMatchObject({ systemAudio: "exclude", windowAudio: "window", monitorTypeSurfaces: "exclude" });
+  expect(shareOptions(false)).toMatchObject({ systemAudio: "include", windowAudio: "system" });
+  expect(mayUseSound(true, "monitor")).toBe(false);
+  expect(mayUseSound(true, "browser")).toBe(true);
+  expect(mayUseSound(false, "monitor")).toBe(true);
+  cleanup();
+  const on = room(state({ host: true, role: "stage" }), "h", false, true, false, true, "on");
+  fireEvent.click(screen.getByLabelText("Stop sharing your screen"));
+  expect(on.setSharing).toHaveBeenCalledWith(false);
 });

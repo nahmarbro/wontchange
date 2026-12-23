@@ -18,7 +18,7 @@ export type LiveActions = {
   find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
   helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
   playSound(id: Playable): void; stopSound(): void; allowSounds(on: boolean): void;
-  setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
+  setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean, movie?: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
 const small = "grid size-11 shrink-0 place-items-center rounded-full";
@@ -254,7 +254,7 @@ function layout(stage: LivePerson[], shown: LivePerson | undefined) {
 }
 
 /** Sharers can't hear their own screen, so say so when no sound is going out. */
-const noSound = () => (/Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? "Your screen has no sound. This browser can't share it, so use Chrome or Edge." : "Your screen has no sound. To add it, share again, pick a tab, and turn on \"Also share tab audio\".");
+const noSound = (movie: boolean) => (movie && !/Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? "Movie mode has no sound yet. Share again, pick the tab that's playing, and turn on \"Also share tab audio\"." : /Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? "Your screen has no sound. This browser can't share it, so use Chrome or Edge." : "Your screen has no sound. To add it, share again, pick a tab, and turn on \"Also share tab audio\".");
 
 /** The small window can be dragged to any corner. */
 function useCorner() {
@@ -277,15 +277,15 @@ function useCorner() {
   };
 }
 
-export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar }: {
-  mini?: boolean; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
+export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar }: {
+  mini?: boolean; movie?: boolean; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice, allow, extras } = state;
   // Helpers can mute and remove people, but only the host lets people in or ends the live.
   const runs = me.host || !!me.helper;
   const helps = (id: string) => !!state.people?.find((p) => p.user_id === id)?.helper;
-  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | "sounds" | null>(null);
+  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | "sounds" | "share" | null>(null);
   const [page, setPage] = useState<"live" | "voice" | "camera" | "sounds">("live");
   const { mirror, pushToTalk, talkKey } = useLivePrefs();
   const corner = useCorner();
@@ -333,7 +333,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && (trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
       {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
 
-      {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound()}</p>}
+      {!mini && sharing && movie && shareSound !== "none" && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Movie mode is on</p>}
+      {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
       <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : "mx-3 mt-3 gap-2"} ${grid}`}>
         {people.map((p, i) => <Tile key={p.id} mini={mini} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
@@ -359,7 +360,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             <button type="button" aria-pressed={quiet} aria-label={quiet ? "Unmute yourself" : "Mute yourself"} onClick={() => act.setQuiet(!quiet)} className={`${round} ${quiet ? "bg-white text-black" : ""}`}>{quiet ? <MicOff aria-hidden className="size-5" /> : <Mic aria-hidden className="size-5" />}</button>
             {!voice && <button type="button" aria-pressed={!camOff && !sharing} aria-label={camOff || sharing ? "Turn camera on" : "Turn camera off"} disabled={busy} onClick={() => act.setCamera(camOff || sharing)} className={`${round} ${camOff ? "bg-white text-black" : ""}`}>{camOff || sharing ? <VideoOff aria-hidden className="size-5" /> : <Video aria-hidden className="size-5" />}</button>}
             {!voice && !camOff && !sharing && <button type="button" aria-label="Flip camera" onClick={act.flip} className={round}><RefreshCw aria-hidden className="size-5" /></button>}
-            {!voice && canShare && !shareStopped && <button type="button" aria-pressed={sharing} aria-label={sharing ? "Stop sharing your screen" : "Share your screen"} disabled={busy} onClick={() => act.setSharing(!sharing)} className={`${round} ${sharing ? "bg-white text-black" : ""}`}><MonitorUp aria-hidden className="size-5" /></button>}
+            {!voice && canShare && !shareStopped && <button type="button" aria-pressed={sharing} aria-label={sharing ? "Stop sharing your screen" : "Share your screen"} disabled={busy} onClick={() => (sharing ? act.setSharing(false) : setPanel("share"))} className={`${round} ${sharing ? "bg-white text-black" : ""}`}><MonitorUp aria-hidden className="size-5" /></button>}
             {!me.host && <button type="button" disabled={busy} onClick={act.stepOff} className={`${pill} bg-white/12`}>Step off</button>}
           </>}
           {me.role === "stage" && <button type="button" aria-label="Play" onClick={() => setPanel("play")} className={round}><Trophy aria-hidden className="size-5" /></button>}
@@ -400,7 +401,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
 
       {panel && !mini && (
         <div className="absolute inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
+          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard", share: "Share your screen" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
             {panel === "leave" && <>
               <h2 className="text-lg font-bold">End this live?</h2>
               <p className="text-white/75">It stops for everyone. Nothing was recorded.</p>
@@ -424,7 +425,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                 {me.role === "stage" && <>
                   <Toggle label="Microphone" on={!quiet} onChange={(on) => act.setQuiet(!on)} />
                   {!voice && <Toggle label="Camera" on={!camOff && !sharing} disabled={busy} onChange={act.setCamera} />}
-                  {!voice && <Toggle label="Share your screen" note={!canShare ? "Phones can't share a screen from a web app. It works on a computer." : shareStopped ? "The host turned this off." : undefined} on={sharing} disabled={busy || !canShare || (shareStopped && !sharing)} onChange={act.setSharing} />}
+                  {!voice && <Toggle label="Share your screen" note={!canShare ? "Phones can't share a screen from a web app. It works on a computer." : shareStopped ? "The host turned this off." : undefined} on={sharing} disabled={busy || !canShare || (shareStopped && !sharing)} onChange={(on) => (on ? setPanel("share") : act.setSharing(false))} />}
                   {sharing && shareSound !== "none" && <Toggle label="Your screen's sound" on={shareSound === "on"} onChange={act.setShareSound} />}
                   {homeScreenApp && <p className="py-2 text-xs text-white/70">iPhones cut the mic when you leave a Home Screen app. Open Wontchange in Safari to keep talking while you use other apps. Your spot is held for 2 minutes either way.</p>}
                 </>}
@@ -440,6 +441,12 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               </div>}
               </div>
               </div>
+            </>}
+            {panel === "share" && <>
+              <h2 className="text-lg font-bold">Share your screen</h2>
+              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Movie mode</strong><span className="mt-1 block">Only the sound of the tab or window you pick. No voices, notifications or other apps get in.</span></button>
+              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, false); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Everything</strong><span className="mt-1 block text-white/75">Any screen, with all the sound your computer plays.</span></button>
+              <p className="text-white/75">For movie mode, play it in its own browser tab and turn on "Also share tab audio". Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
             </>}
             {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (me.host || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
             {panel === "invite" && <Invite friendsOnly={!state.is_public && !me.host} act={act} resolveAvatar={resolveAvatar} />}
