@@ -2,7 +2,9 @@
  * The camera and voice connection for a live. One connection both sends and receives, through Cloudflare Realtime.
  * Every step goes through `api` (the app's own server), which checks who is allowed before talking to Cloudflare.
  */
-export type SentTrack = { mid: string; kind: "audio" | "video" };
+/** "screen" is the sound of a shared screen. It travels apart from the voice, so either can be muted alone. */
+export type TrackKind = "audio" | "video" | "screen";
+export type SentTrack = { mid: string; kind: TrackKind };
 export type LiveApi = {
   open(): Promise<unknown>;
   send(sdp: string, tracks: SentTrack[]): Promise<{ sdp: string }>;
@@ -10,9 +12,11 @@ export type LiveApi = {
   finish(sdp: string): Promise<unknown>;
   stop(mids: string[]): Promise<unknown>;
 };
-type Handlers = { onStream(personId: string, stream: MediaStream | null): void; onLost(): void };
+type Handlers = { onStream(personId: string, stream: MediaStream | null, screenSound?: MediaStream | null): void; onLost(): void };
 
 const VIDEO_BITRATE = 500_000;
+/** A shared screen needs more, or words turn to mush. */
+const SCREEN_BITRATE = 2_000_000;
 
 /** Gives the browser a moment to find its network addresses, so they travel inside the description itself. */
 function gathered(pc: RTCPeerConnection, ms = 1500) {
@@ -28,6 +32,7 @@ function gathered(pc: RTCPeerConnection, ms = 1500) {
 export class LiveMedia {
   private pc: RTCPeerConnection | null = null;
   private opening: Promise<RTCPeerConnection> | null = null;
+  private senders = new Map<TrackKind, RTCRtpSender>();
   /** Offers and answers must never overlap, so every step waits for the one before it. */
   private queue: Promise<unknown> = Promise.resolve();
   private receiving = new Map<string, { key: string; mids: string[] }>();
@@ -60,14 +65,17 @@ export class LiveMedia {
     return this.opening;
   }
 
-  /** Start sending your camera and microphone (or just the microphone). */
-  send(stream: MediaStream) {
+  /** Start sending your camera and microphone (or just the microphone). `screenSound` is a silent track kept ready for sharing a screen. */
+  send(stream: MediaStream, screenSound?: MediaStreamTrack | null) {
     return this.step(async () => {
       const pc = await this.ready();
-      const sending = stream.getTracks().map((track) => ({
-        kind: track.kind as "audio" | "video",
+      const tracks: { kind: TrackKind; track: MediaStreamTrack }[] = stream.getTracks().map((track) => ({ kind: track.kind as TrackKind, track }));
+      if (screenSound) tracks.push({ kind: "screen", track: screenSound });
+      const sending = tracks.map(({ kind, track }) => ({
+        kind,
         via: pc.addTransceiver(track, { direction: "sendonly", ...(track.kind === "video" ? { sendEncodings: [{ maxBitrate: VIDEO_BITRATE }] } : {}) }),
       }));
+      for (const s of sending) this.senders.set(s.kind, s.via.sender);
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc);
       const answer = await this.api.send(pc.localDescription!.sdp, sending.map((s) => ({ mid: s.via.mid!, kind: s.kind })));
@@ -75,10 +83,14 @@ export class LiveMedia {
     });
   }
 
-  /** Swap what you're sending (camera, screen or sound) without reconnecting. */
-  async replace(track: MediaStreamTrack) {
-    const sender = this.pc?.getSenders().find((s) => s.track?.kind === track.kind);
-    await sender?.replaceTrack(track);
+  /** Swap what you're sending (camera, screen or microphone) without reconnecting. */
+  async replace(track: MediaStreamTrack, screen = false) {
+    const sender = this.senders.get(track.kind as TrackKind);
+    if (!sender) return;
+    await sender.replaceTrack(track);
+    if (track.kind !== "video") return;
+    const settings = sender.getParameters();
+    if (settings.encodings[0]) { settings.encodings[0].maxBitrate = screen ? SCREEN_BITRATE : VIDEO_BITRATE; await sender.setParameters(settings).catch(() => undefined); }
   }
 
   /** Match what we receive to who is on camera now. `key` changes when somebody reconnects. */
@@ -115,8 +127,10 @@ export class LiveMedia {
       await this.api.finish(pc.localDescription!.sdp);
     }
     if (this.receiving.get(id) !== entry) { await this.api.stop(entry.mids); return; }
-    const tracks = pc.getTransceivers().filter((t) => t.mid !== null && entry.mids.includes(t.mid)).map((t) => t.receiver.track);
-    this.on.onStream(id, new MediaStream(tracks));
+    const sound = new Set(offer.tracks.filter((t) => t.kind === "screen").map((t) => t.mid));
+    const mine = pc.getTransceivers().filter((t) => t.mid !== null && entry.mids.includes(t.mid));
+    const pick = (screen: boolean) => mine.filter((t) => sound.has(t.mid!) === screen).map((t) => t.receiver.track);
+    this.on.onStream(id, new MediaStream(pick(false)), sound.size ? new MediaStream(pick(true)) : null);
   }
 
   close() {

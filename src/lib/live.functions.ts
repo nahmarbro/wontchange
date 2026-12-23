@@ -9,7 +9,7 @@ const NOT_READY = "Live isn't set up yet.";
 const TROUBLE = "The live connection had a problem. Try again.";
 const liveInput = z.object({ liveId: z.string().uuid() });
 const sdp = z.string().min(20).max(200_000);
-const kind = z.enum(["audio", "video"]);
+const kind = z.enum(["audio", "video", "screen"]);
 const mid = z.string().regex(/^[\w-]{1,32}$/);
 type Kind = z.infer<typeof kind>;
 type Track = { mid: string; name: string; kind: Kind };
@@ -113,10 +113,10 @@ export const openLiveSession = createServerFn({ method: "POST" })
 
 export const sendLiveTracks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => liveInput.extend({ sdp, tracks: z.array(z.object({ mid, kind })).min(1).max(2) }).parse(d))
+  .inputValidator((d) => liveInput.extend({ sdp, tracks: z.array(z.object({ mid, kind })).min(1).max(3) }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, true);
-    if (mine.voice && (data.tracks.some((t) => t.kind === "video") || /^m=video [1-9]/m.test(data.sdp))) throw new Error("This live is voice only.");
+    if (mine.voice && (data.tracks.some((t) => t.kind !== "audio") || /^m=video [1-9]/m.test(data.sdp))) throw new Error("This live is voice only.");
     const tracks: Track[] = data.tracks.map((t) => ({ ...t, name: `${t.kind}-${crypto.randomUUID()}` }));
     const reply = await cloudflare("POST", inSession(mine.session, "tracks/new"), {
       sessionDescription: { type: "offer", sdp: data.sdp },

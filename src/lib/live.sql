@@ -107,6 +107,24 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.wc70_adults where user_id = p_user);
 $$;
 
+-- Anyone in a live can invite anyone. In a friends live, the host says yes first when it isn't one of their friends.
+create table if not exists public.wc72_invites (
+  id uuid primary key default gen_random_uuid(),
+  live_id uuid not null references public.wc70_lives(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  by_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null check (status in ('yes', 'wait', 'no')),
+  created_at timestamptz not null default now(),
+  unique (live_id, user_id)
+);
+create index if not exists wc72_invites_user on public.wc72_invites (user_id);
+create index if not exists wc72_invites_by on public.wc72_invites (by_id);
+
+create or replace function public.wc72_invited(p_user uuid, p_live uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.wc72_invites where live_id = p_live and user_id = p_user and status = 'yes');
+$$;
+
 create or replace function public.wc70_can_watch(p_user uuid, p_live uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
@@ -119,7 +137,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
       and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'removed')
       and (l.host_id = p_user
         or (not public.wc67_blocked(p_user, l.host_id) and (
-          case when l.is_public then s.public_on else public.wc3_mutual(p_user, l.host_id) end
+          case when l.is_public then s.public_on else public.wc3_mutual(p_user, l.host_id) or public.wc72_invited(p_user, l.id) end
           -- Staff can step into any public live, and into a friends live once somebody has reported it.
           or (public.is_staff(p_user) and exists (select 1 from public.wc70_reports r where r.live_id = l.id)))))
   );
@@ -130,7 +148,7 @@ create or replace function public.wc70_can_talk(p_user uuid, p_live uuid) return
 language sql stable security definer set search_path = public, pg_temp as $$
   select public.wc70_can_watch(p_user, p_live)
     and exists (select 1 from public.wc70_lives l where l.id = p_live
-      and case when l.is_public then public.wc70_is_adult(p_user) else l.host_id = p_user or public.wc3_mutual(p_user, l.host_id) end);
+      and case when l.is_public then public.wc70_is_adult(p_user) else l.host_id = p_user or public.wc3_mutual(p_user, l.host_id) or public.wc72_invited(p_user, l.id) end);
 $$;
 
 -- ===== Called by the browser. auth.uid() decides who you are. =====
@@ -162,7 +180,7 @@ begin
 
   -- Rough, deliberately high estimate of what Cloudflare sends this person.
   secs := least(extract(epoch from now() - p.beat_at), 15);
-  select coalesce(sum(case when l.voice or (x.cam_off and not x.screen) then 10000 else 90000 end), 0) into streams from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.user_id <> me and x.sent <> '[]'::jsonb and x.beat_at > now() - interval '30 seconds';
+  select coalesce(sum(case when x.screen and not l.voice then 260000 when l.voice or x.cam_off then 10000 else 90000 end), 0) into streams from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and x.user_id <> me and x.sent <> '[]'::jsonb and x.beat_at > now() - interval '30 seconds';
   if streams > 0 and secs > 0 then
     insert into public.wc70_usage (month, bytes) values (date_trunc('month', now() at time zone 'utc')::date, (secs * streams)::bigint)
       on conflict (month) do update set bytes = public.wc70_usage.bytes + excluded.bytes;

@@ -30,6 +30,9 @@ create or replace function public.wc71_extras(p_user uuid, p_live uuid) returns 
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
     'slow', l.slow_seconds,
+    -- Only the host sees who is waiting to be let in by an invite.
+    'invites', case when l.host_id = p_user then coalesce((select jsonb_agg(jsonb_build_object('user_id', i.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'by', b.username) order by i.created_at)
+      from public.wc72_invites i join public.profiles u on u.id = i.user_id and not u.suspended join public.profiles b on b.id = i.by_id where i.live_id = l.id and i.status = 'wait' and not public.wc67_blocked(p_user, i.user_id)), '[]'::jsonb) end,
     'pinned', (select jsonb_build_object('id', c.id, 'username', u.username, 'body', c.body) from public.wc70_chat c join public.profiles u on u.id = c.user_id and not u.suspended
       where c.id = l.pinned_chat and not public.wc67_blocked(p_user, c.user_id)),
     'vote', (select jsonb_build_object('id', v.id, 'kind', v.kind, 'question', v.question, 'options', v.options, 'by', v.started_by, 'username', u.username,

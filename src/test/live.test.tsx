@@ -39,6 +39,7 @@ const net = vi.fn();
 const reply = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 400, json: async () => body });
 const ok = { allowed: true, needsReview: false, categories: [], severity: "none", reason: "" };
 beforeEach(() => {
+  vi.stubGlobal("MediaStream", class { constructor(private t: unknown[] = []) {} getAudioTracks() { return []; } getVideoTracks() { return []; } getTracks() { return this.t; } });
   vi.stubEnv("REALTIME_APP_ID", "app"); vi.stubEnv("REALTIME_APP_SECRET", "shh");
   vi.stubGlobal("fetch", net); net.mockReset(); h.flag.mockReset().mockResolvedValue({ error: null });
   h.moderate.mockReset().mockResolvedValue(ok); answers = {};
@@ -131,9 +132,10 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
   me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
-const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false) => {
-  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
-  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={false} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
+const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none") => {
+  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
+  render(<LiveRoomView state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
   return act;
 };
 
@@ -295,4 +297,51 @@ it("gives helpers mute and remove, but not blocking, screens, joining or the hos
   expect(screen.queryByText("Remove and block")).toBeNull();
   fireEvent.click(screen.getByText("Remove from live"));
   expect(act.remove).toHaveBeenCalledWith("j", false);
+});
+
+const shared = (extra: object = {}) => ({ stage: [...state({}).stage, { ...state({}).stage[0]!, id: "p2", user_id: "z", username: "zed", screen: true, ...extra }] });
+it("lets anyone mute a shared screen just for themselves, and open it full screen", () => {
+  room(state({}, shared()));
+  const sound = () => document.querySelector<HTMLAudioElement>("audio[data-screen-sound]")!;
+  const zed = [...document.querySelectorAll<HTMLAudioElement>("audio[data-screen-sound]")][1]!;
+  expect(sound().muted).toBe(true); // nova isn't sharing
+  expect(zed.muted).toBe(false);
+  fireEvent.click(screen.getByLabelText("Mute this screen for you"));
+  expect(zed.muted).toBe(true);
+  fireEvent.click(screen.getByLabelText("Unmute this screen"));
+  fireEvent.click(screen.getByLabelText("Full screen"));
+  expect(document.querySelector(".wc-live-tile.fixed")).not.toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.querySelector(".wc-live-tile.fixed")).toBeNull();
+});
+
+it("keeps a screen the host muted silent for everyone", () => {
+  room(state({}, shared({ share_muted: true })));
+  expect([...document.querySelectorAll<HTMLAudioElement>("audio[data-screen-sound]")][1]!.muted).toBe(true);
+  expect(screen.getByLabelText("The host muted this screen")).toBeDisabled();
+});
+
+it("tells the person sharing when their screen has no sound", () => {
+  room(state({ host: true, role: "stage" }), "h", false, true, false, true, "none");
+  expect(screen.getByText(/Your screen has no sound/)).toBeInTheDocument();
+  cleanup();
+  const act = room(state({ host: true, role: "stage" }), "h", false, true, false, true, "on");
+  expect(screen.queryByText(/Your screen has no sound/)).toBeNull();
+  fireEvent.click(screen.getByLabelText("Settings"));
+  fireEvent.click(screen.getByRole("switch", { name: "Your screen's sound" }));
+  expect(act.setShareSound).toHaveBeenCalledWith(false);
+});
+
+it("lets someone who's only watching invite people, and asks the host about strangers", async () => {
+  const act = room(state({ can_talk: false }));
+  fireEvent.click(screen.getByLabelText("Invite people"));
+  fireEvent.click(await screen.findByText("Invite"));
+  expect(act.invite).toHaveBeenCalledWith("x");
+  expect(await screen.findByText("Invited")).toBeDisabled();
+  cleanup();
+  const host = room(state({ host: true, role: "stage" }, { asking: [], people: [], extras: { slow: 0, pinned: null, vote: null, invites: [{ user_id: "s", username: "sky", avatar_url: null, by: "dex" }] } }), "h");
+  fireEvent.click(screen.getByText("1 wants to join"));
+  expect(screen.getByText("invited by @dex")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Let @sky watch"));
+  expect(host.answerInvite).toHaveBeenCalledWith("s", true);
 });

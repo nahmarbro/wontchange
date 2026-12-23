@@ -105,7 +105,7 @@ create index if not exists wc72_blind_votes_user on public.wc72_blind_votes (use
 alter table public.wc70_people add column if not exists helper boolean not null default false; -- the host lets them mute and remove people
 alter table public.wc61_notifications drop constraint if exists wc61_notifications_kind_check;
 alter table public.wc61_notifications add constraint wc61_notifications_kind_check
-  check (kind = any (array['comment', 'follow', 'like', 'message', 'group_invite', 'live', 'plan', 'guestbook', 'letter', 'capsule', 'chain']));
+  check (kind = any (array['comment', 'follow', 'like', 'message', 'group_invite', 'live', 'plan', 'guestbook', 'letter', 'capsule', 'chain', 'invite']));
 
 -- ===== Shared =====
 create or replace function public.wc72_person(p_user uuid) returns jsonb
@@ -197,6 +197,44 @@ begin
   if p_on and (select count(*) from public.wc70_people where live_id = p_live and helper) >= 3 then raise exception 'You can have 3 helpers'; end if;
   update public.wc70_people set helper = p_on where live_id = p_live and user_id = p_user and user_id <> auth.uid() and role <> 'removed';
 end $$;
+
+-- ===== Invites =====
+-- The table and wc72_invited() are in live.sql, because deciding who can watch depends on them.
+create or replace function public.wc72_invite(p_live uuid, p_user uuid) returns text
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare me uuid := auth.uid(); l public.wc70_lives; answer text;
+begin
+  perform public.wc61_assert_active();
+  select * into l from public.wc70_lives where id = p_live and ended_at is null;
+  if not found or not public.wc70_can_watch(me, p_live) or not exists (select 1 from public.wc70_people where live_id = p_live and user_id = me and role <> 'removed') then raise exception 'Join the live first'; end if;
+  if p_user in (me, l.host_id) or not public.wc72_ok(me, p_user) or public.wc67_blocked(p_user, l.host_id) or exists (select 1 from public.wc70_people where live_id = p_live and user_id = p_user and role = 'removed') then raise exception 'You can''t invite them to this one'; end if;
+  if (select count(*) from public.wc72_invites where by_id = me and created_at > now() - interval '1 hour') >= 20 then raise exception 'That''s a lot of invites. Try again later'; end if;
+  answer := case when l.is_public or l.host_id = me or public.wc3_mutual(p_user, l.host_id) then 'yes' else 'wait' end;
+  insert into public.wc72_invites (live_id, user_id, by_id, status) values (p_live, p_user, me, answer) on conflict do nothing;
+  if not found then raise exception 'They''ve already been invited'; end if;
+  if answer = 'yes' then perform public.wc72_note(array[p_user], me, 'invite', p_live::text, 'invited you to a live', '/live/' || p_live::text); end if;
+  return answer;
+end $$;
+create or replace function public.wc72_invite_answer(p_live uuid, p_user uuid, p_yes boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare who uuid;
+begin
+  perform public.wc61_assert_active();
+  if not exists (select 1 from public.wc70_lives where id = p_live and host_id = auth.uid() and ended_at is null) then raise exception 'Only the host can do that'; end if;
+  update public.wc72_invites set status = case when p_yes then 'yes' else 'no' end where live_id = p_live and user_id = p_user and status = 'wait' returning by_id into who;
+  if who is not null and p_yes then perform public.wc72_note(array[p_user], who, 'invite', p_live::text, 'invited you to a live', '/live/' || p_live::text); end if;
+end $$;
+-- Who you could invite: people you follow, or anyone by username.
+create or replace function public.wc72_invite_find(p_live uuid, p_text text) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(jsonb_agg(public.wc72_person(q.id) || jsonb_build_object('invited', exists (select 1 from public.wc72_invites i where i.live_id = p_live and i.user_id = q.id)) order by q.username), '[]'::jsonb)
+  from (select p.id, p.username from public.profiles p
+    where p.id <> auth.uid() and public.wc70_can_watch(auth.uid(), p_live) and public.wc72_ok(auth.uid(), p.id)
+      and not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.user_id = p.id and (x.role = 'removed' or x.beat_at > now() - interval '30 seconds'))
+      and case when btrim(coalesce(p_text, '')) = '' then exists (select 1 from public.user_follows f where f.follower_id = auth.uid() and f.following_id = p.id)
+        else starts_with(p.username, lower(ltrim(btrim(p_text), '@'))) end
+    order by p.username limit 30) q;
+$$;
 
 -- ===== Guestbook: friends sign your profile, once a day each =====
 create or replace function public.wc72_guestbook_add(p_user uuid, p_owner uuid, p_body text) returns void
@@ -395,14 +433,14 @@ begin
 end $$;
 
 do $$ declare t text; f record; begin
-  foreach t in array array['plans', 'plan_people', 'guestbook', 'capsules', 'letters', 'chains', 'links', 'doodles', 'blind', 'blind_votes'] loop
+  foreach t in array array['invites', 'plans', 'plan_people', 'guestbook', 'capsules', 'letters', 'chains', 'links', 'doodles', 'blind', 'blind_votes'] loop
     execute format('alter table public.wc72_%s enable row level security', t);
     execute format('revoke all on public.wc72_%s from public, anon, authenticated', t);
     execute format('grant all on public.wc72_%s to service_role', t);
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc72\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname = 'wc72_helper' then execute format('grant execute on function %s to authenticated', f.sig);
+    if f.proname in ('wc72_helper', 'wc72_invite', 'wc72_invite_answer', 'wc72_invite_find') then execute format('grant execute on function %s to authenticated', f.sig);
     else execute format('grant execute on function %s to service_role', f.sig); end if;
   end loop;
 end $$;

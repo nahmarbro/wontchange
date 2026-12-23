@@ -6,7 +6,7 @@ const NativeButton: ButtonComponent = (props) => <button {...props} />;
 type Activity = {
   id: string;
   actor_id: string;
-  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live" | "plan" | "guestbook" | "letter" | "capsule" | "chain";
+  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live" | "plan" | "guestbook" | "letter" | "capsule" | "chain" | "invite";
   chat_id: string | null;
   created_at: string;
   read_at: string | null;
@@ -23,9 +23,11 @@ const labels = {
   letter: "sent you a letter, and it arrived",
   capsule: "sealed a time capsule that just opened",
   chain: "added to your photo chain",
+  invite: "invited you to a live",
 };
 const links: Partial<Record<Activity["kind"], [string, string]>> = {
   live: ["/live", "See who's on"],
+  invite: ["/live", "Go to the live"],
   plan: ["/live", "Go to lives"],
   letter: ["/together?tab=mail", "Open your mail"],
   capsule: ["/together?tab=capsules", "Open it"],

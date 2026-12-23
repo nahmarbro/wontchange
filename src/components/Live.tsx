@@ -10,7 +10,7 @@ import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
-import type { LiveList, LiveStaffState } from "@/lib/live";
+import type { LiveFound, LiveList, LiveStaffState } from "@/lib/live";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
 const livesQuery = (userId: string) => ({ queryKey: ["lives", userId], queryFn: () => liveRpc("wc70_list") as Promise<LiveList>, staleTime: 10_000, refetchInterval: 30_000, retry: false }) as const;
@@ -179,9 +179,13 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     endVote: (id) => work.mutate(() => liveRpc("wc71_end_vote", { p_vote: id })),
     pin: (id) => work.mutate(() => liveRpc("wc71_pin", { p_live: liveId, p_chat: id })),
     slow: (seconds) => work.mutate(() => liveRpc("wc71_slow", { p_live: liveId, p_seconds: seconds })),
+    find: (text) => liveRpc("wc72_invite_find", { p_live: liveId, p_text: text }) as Promise<LiveFound[]>,
+    invite: (user) => liveRpc("wc72_invite", { p_live: liveId, p_user: user }).then((r) => { toast.success(r === "wait" ? "Sent to the host to approve." : "Invited."); return true; }, (e: unknown) => { problem(e); return false; }),
+    answerInvite: (user, yes) => work.mutate(() => liveRpc("wc72_invite_answer", { p_live: liveId, p_user: user, p_yes: yes })),
     helper: (user, on) => work.mutate(() => liveRpc("wc72_helper", { p_live: liveId, p_user: user, p_on: on })),
     share: (user, muted, off) => work.mutate(() => liveRpc("wc70_share", { p_live: liveId, p_user: user, p_muted: muted, p_off: off })),
     options: (next) => work.mutate(() => liveRpc("wc70_options", { p_live: liveId, p_ask: next.ask, p_chat: next.chat, p_share: next.share })),
+    setShareSound: room.setShareSound,
     // Closing the browser's "choose a screen" window isn't an error.
     setSharing: (on) => work.mutate(() => room.setSharing(on).catch((e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") return; throw new Error("Couldn't share your screen. Try again."); })),
     setCamera: (on) => work.mutate(() => room.setCamera(on).catch(() => { throw new Error("Couldn't turn your camera on. Check that your browser is allowed to use it."); })),
@@ -190,7 +194,7 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+  return <LiveRoomView state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

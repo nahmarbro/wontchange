@@ -88,16 +88,29 @@ function steadyTimer() {
   };
 }
 
-type Screen = { video: MediaStreamTrack; tracks: MediaStreamTrack[]; ctx: AudioContext | null; sound: GainNode | null; mixed: MediaStreamTrack | null };
+type Screen = { video: MediaStreamTrack; tracks: MediaStreamTrack[]; source: MediaStreamAudioSourceNode | null };
+/** A silent sound track that goes out from the start on computers. A shared screen's sound is plugged into it, so nobody has to reconnect. */
+type Slot = { ctx: AudioContext; gain: GainNode; track: MediaStreamTrack };
+function openSlot(): Slot | null {
+  if (!canShareScreen() || typeof AudioContext === "undefined") return null;
+  const ctx = new AudioContext(), gain = ctx.createGain(), out = ctx.createMediaStreamDestination();
+  gain.connect(out);
+  void ctx.resume().catch(() => undefined);
+  return { ctx, gain, track: out.stream.getAudioTracks()[0]! };
+}
 
 /** Keeps a live going: checks in every few seconds, connects to whoever is on, and sends yours when it's your turn. */
 export function useLiveRoom(liveId: string, userId: string) {
   const [state, setState] = useState<LiveState | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
+  const [sounds, setSounds] = useState<Record<string, MediaStream>>({});
   const [mine, setMine] = useState<MediaStream | null>(null);
   const [quiet, setQuiet] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [shareSound, setShareSound] = useState<"on" | "muted" | "none">("none");
+  const slot = useRef<Slot | null>(null);
+  const shareMuted = useRef({ me: false, host: false });
   const [trouble, setTrouble] = useState<string | null>(null);
   const [checkNo, setCheckNo] = useState(0);
   const media = useRef<LiveMedia | null>(null);
@@ -110,13 +123,15 @@ export function useLiveRoom(liveId: string, userId: string) {
   const alive = useRef(true);
   const wake = useRef<() => void>(() => {});
 
+  const tune = useCallback(() => { if (slot.current) slot.current.gain.gain.value = shareMuted.current.me || shareMuted.current.host ? 0 : 1; }, []);
   const endScreen = useCallback(() => {
     const s = screen.current;
     if (!s) return;
     screen.current = null; setSharing(false);
     s.video.onended = null;
     s.tracks.forEach((t) => t.stop());
-    void s.ctx?.close().catch(() => undefined);
+    s.source?.disconnect();
+    setShareSound("none");
   }, []);
   const dropCamera = useCallback(() => {
     endScreen();
@@ -133,23 +148,23 @@ export function useLiveRoom(liveId: string, userId: string) {
     const stream = new MediaStream([...now.getTracks().filter((t) => t.kind !== track.kind), track]);
     camera.current = stream; setMine(stream);
     old.forEach((t) => { if (t !== track) t.stop(); });
-    // While a screen's sound is mixed in, that mix is what goes out, not the bare microphone.
-    if (track.kind === "video" || !screen.current?.mixed) await media.current?.replace(track);
+    await media.current?.replace(track, track === screen.current?.video);
     wake.current();
   }, []);
 
   const stopShare = useCallback(async () => {
     if (!screen.current) return;
-    const mixed = !!screen.current.mixed, mic = camera.current?.getAudioTracks()[0];
     endScreen();
-    if (mixed && mic) await media.current?.replace(mic);
     await swap(blankVideo());
   }, [endScreen, swap]);
 
   const connect = useCallback(() => {
     if (media.current) return media.current;
     const next: LiveMedia = new LiveMedia(serverApi(liveId), {
-      onStream: (id, stream) => setStreams((all) => { const { [id]: _old, ...rest } = all; return stream ? { ...rest, [id]: stream } : rest; }),
+      onStream: (id, stream, sound) => {
+        const put = (value: MediaStream | null | undefined) => (all: Record<string, MediaStream>) => { const { [id]: _old, ...rest } = all; return value ? { ...rest, [id]: value } : rest; };
+        setStreams(put(stream)); setSounds(put(sound));
+      },
       // Start over from scratch; the next check-in reconnects to everyone.
       onLost: () => { if (media.current === next) { media.current = null; sending.current = false; next.close(); wake.current(); } },
     });
@@ -162,11 +177,12 @@ export function useLiveRoom(liveId: string, userId: string) {
     const others = s.stage.filter((p) => p.user_id !== userId);
     if (onStage && camera.current && !sending.current) {
       sending.current = true;
-      const outgoing = () => { const now = camera.current?.getTracks() ?? [], mixed = screen.current?.mixed; return mixed ? [mixed, ...now.filter((t) => t.kind === "video")] : now; };
+      const outgoing = () => camera.current?.getTracks() ?? [];
+      if (!s.voice) slot.current ??= openSlot();
       const sent = outgoing(), room = connect();
-      room.send(new MediaStream(s.voice ? sent.filter((t) => t.kind === "audio") : sent)).then(() => {
+      room.send(new MediaStream(s.voice ? sent.filter((t) => t.kind === "audio") : sent), s.voice ? null : slot.current?.track).then(() => {
         // Changed camera or microphone while still connecting: send the one they have now.
-        for (const track of outgoing()) if (!sent.includes(track)) void room.replace(track);
+        for (const track of outgoing()) if (!sent.includes(track) || track === screen.current?.video) void room.replace(track, track === screen.current?.video);
         setTrouble(null); wake.current();
       }, () => {
         if (!alive.current) return;
@@ -179,10 +195,10 @@ export function useLiveRoom(liveId: string, userId: string) {
     if (s.me.role === "watching" && camera.current && latest.current && latest.current.me.role !== "watching") dropCamera();
     // The host's rules for your screen.
     const own = s.stage.find((p) => p.user_id === userId);
-    if (screen.current?.sound) screen.current.sound.gain.value = own?.share_muted ? 0 : 1;
+    shareMuted.current.host = !!own?.share_muted; tune();
     if (screen.current && (own?.share_off || (!s.allow.share && !s.me.host))) { setTrouble("The host stopped your screen share."); setTimeout(() => setTrouble((t) => (t?.startsWith("The host") ? null : t)), 6000); void stopShare(); }
     if (others.some((p) => p.key) || media.current) connect().want(others);
-  }, [connect, disconnect, dropCamera, stopShare, userId]);
+  }, [connect, disconnect, dropCamera, stopShare, tune, userId]);
 
   useEffect(() => {
     alive.current = true;
@@ -240,13 +256,15 @@ export function useLiveRoom(liveId: string, userId: string) {
     // Keep the screen on while the live is open, where phones allow it.
     let lock: { release(): Promise<void> } | undefined;
     void (navigator as Navigator & { wakeLock?: { request(kind: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").then((l) => { if (alive.current) lock = l; else void l.release(); }, () => undefined);
-    return () => { alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); void lock?.release().catch(() => undefined); };
+    return () => { alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
   }, [liveId, sync, swap, disconnect, dropCamera]);
 
   const takeCamera = useCallback((stream: MediaStream) => { camera.current = stream; sending.current = false; setMine(stream); quietRef.current = false; setQuiet(false); if (latest.current) sync(latest.current); }, [sync]);
 
   return {
-    state, over, streams, mine, quiet, sharing, trouble, checkNo,
+    state, over, streams, sounds, mine, quiet, sharing, shareSound, trouble, checkNo,
+    /** Mutes just the sound of your screen, for everybody. Your voice keeps going. */
+    setShareSound: (on: boolean) => { shareMuted.current.me = !on; tune(); setShareSound((s) => (s === "none" ? s : on ? "on" : "muted")); },
     refresh: () => wake.current(),
     heart: () => { hearts.current += 1; },
     takeCamera, dropCamera,
@@ -271,22 +289,26 @@ export function useLiveRoom(liveId: string, userId: string) {
     setSharing: async (on: boolean) => {
       if (!on) return stopShare();
       if (!camera.current || screen.current) return;
-      const shown = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 12, max: 15 }, width: { max: 1280 } }, audio: true });
-      const video = shown.getVideoTracks()[0], mic = camera.current?.getAudioTracks()[0];
+      void slot.current?.ctx.resume().catch(() => undefined);
+      // The extra options are Chrome and Edge only; other browsers skip what they don't know. The live's own voices are left out so nobody hears an echo.
+      const options = {
+        video: { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true },
+        systemAudio: "include", windowAudio: "system", surfaceSwitching: "include", selfBrowserSurface: "exclude",
+      };
+      const shown = await navigator.mediaDevices.getDisplayMedia(options as DisplayMediaStreamOptions);
+      const video = shown.getVideoTracks()[0], sound = shown.getAudioTracks();
       if (!video || !camera.current) { shown.getTracks().forEach((t) => t.stop()); return; }
-      video.contentHint = "detail";
-      const next: Screen = { video, tracks: shown.getTracks(), ctx: null, sound: null, mixed: null };
-      if (shown.getAudioTracks().length && mic) {
-        // One sound track goes out: your voice plus the screen's sound, which the host can turn down by itself.
-        const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), sound = ctx.createGain();
-        ctx.createMediaStreamSource(new MediaStream([mic])).connect(out);
-        ctx.createMediaStreamSource(new MediaStream(shown.getAudioTracks())).connect(sound).connect(out);
-        Object.assign(next, { ctx, sound, mixed: out.stream.getAudioTracks()[0]! });
-      }
+      // With sound it's most likely a video or a game, so keep it smooth. Without, keep words sharp.
+      video.contentHint = sound.length ? "motion" : "detail";
+      const source = sound.length && slot.current ? slot.current.ctx.createMediaStreamSource(new MediaStream(sound)) : null;
+      source?.connect(slot.current!.gain);
+      shareMuted.current.me = false; tune();
+      setShareSound(source ? "on" : "none");
+      const next: Screen = { video, tracks: shown.getTracks(), source };
       // The browser's own "Stop sharing" button.
       video.onended = () => void stopShare();
       screen.current = next; setSharing(true);
-      if (next.mixed) await media.current?.replace(next.mixed);
       await swap(video);
     },
   };

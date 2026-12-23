@@ -141,7 +141,7 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 - `lives_on` starts false: only staff can host (friends lives), and their mutual followers can join, so it can be tried on the real app first. An admin opens it to everyone in Safety center > LIVES.
 - Public lives: off until an admin turns them on (Safety center > LIVES). Anyone signed in can watch. Hosting, chatting and going on camera need `wc70_adults`, a list staff approve by hand. The app has no ages, so never open these to everyone without real age checks.
 - Picture checks (public video only): one combined picture a minute, taken in turn by the host's and a viewer's browser. A bad one ends the live; four minutes without a passed check ends it too. 120 a day, about 2 hours of public video. Sound is never checked automatically.
-- Screen share: computers only (phone browsers can't send a screen). It replaces the camera track; its sound is mixed with the mic so the host can mute just the screen (`share_muted`) or stop it (`share_off`). Host settings are `allow_ask`, `allow_chat`, `allow_share` on `wc70_lives`.
+- Screen share: computers only (phone browsers can't send a screen). The picture replaces the camera track. Its sound is a separate third track, kind `screen`, sent silent from the start on computers so sharing never reconnects anyone. Viewers can mute it for themselves, the sharer for everyone, and the host with `share_muted` or `share_off`. Only Chrome and Edge can capture sound. Host settings are `allow_ask`, `allow_chat`, `allow_share` on `wc70_lives`.
 - Background: check-ins run on a Worker timer, sound plays in its own `<audio>`, spots are held for 2 minutes, and the mic is reopened on return. iOS still cuts the mic for Home Screen web apps; Safari keeps it.
 - Camera on/off: `wc70_people.cam_off`, sent with each `wc70_beat`. The camera is swapped for a blank canvas track with `replaceTrack`, so nobody reconnects and Cloudflare never sees an idle track. `talking.ts` measures loudness on the viewer's own phone to move the profile picture.
 - Reports: saved to `reports`, pushed to staff. Three reporters, or words about children or nudity, stop the live at once.
@@ -164,3 +164,10 @@ Merged from `feature/live`. `src/lib/live.sql` (additive: 7 tables) is applied t
 - Pictures live in the private `group-pictures` bucket. `wc72_path_used()` stops a failed attempt from deleting a picture that's in use.
 - The doodle board is one flat picture per group, so what is checked is exactly what is shown. `version` stops two people saving over each other.
 - `wc72_tick()` runs every minute through `pg_cron` (job `wc72-tick`) for reminders, letters arriving and capsules opening.
+
+- Invites: `wc72_invites`. Anyone in a live can invite any member. In a friends live, someone who isn't the host's friend waits (`status = 'wait'`) until the host says yes, and only then can `wc70_can_watch()` let them in. Blocks and removals always win.
+
+## Still to do: the iPhone and Android app
+The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
+- iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.
+- Android: a foreground service with MediaProjection and AudioPlaybackCapture, sending the same tracks.
