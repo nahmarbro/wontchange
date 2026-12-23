@@ -198,6 +198,11 @@ Supabase's leaked password setting needs the Pro plan, and the owner stays on fr
 ## Claude update: basic or own verification logo (2026-12-23)
 `badge-choice.sql` adds `hidden` to `wc63_verification_badges`. Settings shows Basic / My own to anyone with a logo or staff symbol. "basic" beats both the picture and the staff symbol everywhere.
 
+## Claude update: feed polish, polka dots, front door (2026-12-23)
+- `PostCard` with `masonry` is the feed's look: rounded cards, swipe between photos, double tap to like. Other pages keep the plain card.
+- `front-door.ts`: people who aren't signed in go from `/` to `/auth`. A small script in the page head does it before anything is drawn. Other links (profiles, tags, Explore) still open without an account.
+- `PolkaDots.tsx` is the sign in page's background. Dots only pop outside `data-dots-stop`.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

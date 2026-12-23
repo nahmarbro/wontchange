@@ -32,7 +32,7 @@ export function TurnOnAlerts() {
   });
   if (!show) return null;
   return (
-    <section aria-label="Phone alerts" className="mt-8 flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+    <section aria-label="Phone alerts" className="mt-8 flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
       <div className="min-w-0 flex-1">
         <h2 className="font-bold">Know when your friends go live</h2>
         <p className="mt-1 text-sm text-muted-foreground">{show === "install" ? "On iPhone, tap Share, then Add to Home Screen. Open WONTCHANGE from there and turn alerts on." : "Get an alert for lives, messages and new posts. You can pick which ones in your settings."}</p>

@@ -60,6 +60,10 @@ export function PostMedia({
 }) {
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
+  const [ready, setReady] = useState(false);
+  const photo = useRef<HTMLImageElement>(null), from = useRef<{ x: number; y: number } | null>(null);
+  // A photo that finished before the page woke up never says so.
+  useEffect(() => { if (photo.current?.complete) setReady(true); }, []);
 
   useEffect(() => {
     if (!post.media_url || post.media_type === "video") return;
@@ -72,6 +76,8 @@ export function PostMedia({
     };
   }, [post.id, post.media_url, post.media_type]);
 
+  // Phones swipe instead, so the arrows only show where there's a mouse.
+  const arrow = `absolute top-1/2 -translate-y-1/2 rounded-full ${natural ? "hidden size-10 bg-black/55 p-0 text-lg text-white hover:bg-black/80 hover:text-white pointer-fine:inline-flex" : "bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"}`;
   if (!post.media_url) return null;
   if (post.media_type === "video") {
     return <PostVideo key={post.media_url} url={post.media_url} autoPlayInView={autoPlayInView} pauseOutOfView={pauseOutOfView} natural={natural} />;
@@ -80,10 +86,28 @@ export function PostMedia({
   const photos = [post.media_url, ...extraUrls];
   const current = photos[index] ?? post.media_url;
   const total = photos.length;
+  const go = (by: number) => {
+    setIndex((i) => (i + by + total) % total);
+    // Have the one after it waiting.
+    const next = photos[(index + by * 2 + total * 2) % total];
+    if (next && total > 2) new Image().src = next;
+  };
+  const swipe = natural && total > 1 ? {
+    onTouchStart: (e: React.TouchEvent) => { from.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null; },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const start = from.current, end = e.changedTouches[0]; from.current = null;
+      if (!start || !end) return;
+      const dx = end.clientX - start.x, dy = end.clientY - start.y;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    },
+  } : {};
 
   return (
-    <div className="relative">
+    <div className={`relative ${natural && total > 1 ? "touch-pan-y" : ""} ${natural && !ready ? "wc-feed-wait min-h-72" : ""}`} {...swipe}>
       <img
+        ref={photo}
+        onLoad={() => setReady(true)}
+        onError={() => setReady(true)}
         src={current}
         alt={post.caption.slice(0, 120) || `Post by @${post.author.username}`}
         loading={eager ? "eager" : "lazy"}
@@ -98,20 +122,20 @@ export function PostMedia({
           <Button variant="ghost"
             type="button"
             aria-label="Previous photo"
-            onClick={() => setIndex((i) => (i - 1 + total) % total)}
-            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"
+            onClick={() => go(-1)}
+            className={`left-2 ${arrow}`}
           >
             ‹
           </Button>
           <Button variant="ghost"
             type="button"
             aria-label="Next photo"
-            onClick={() => setIndex((i) => (i + 1) % total)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 px-2.5 py-1 text-sm font-bold text-foreground"
+            onClick={() => go(1)}
+            className={`right-2 ${arrow}`}
           >
             ›
           </Button>
-          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+          <div className={`absolute left-1/2 flex -translate-x-1/2 gap-1.5 ${natural ? "bottom-3 rounded-full bg-black/45 px-2 py-1.5" : "bottom-2"}`}>
             {photos.map((_, i) => (
               <Button variant="ghost"
                 key={i}
@@ -119,6 +143,7 @@ export function PostMedia({
                 aria-label={`Photo ${i + 1}`}
                 onClick={() => setIndex(i)}
                 className={
+                  natural ? `h-1.5 rounded-full p-0 transition-[width,background-color] duration-300 ${i === index ? "w-5 bg-white hover:bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"}` :
                   i === index
                     ? "size-2 rounded-full bg-primary"
                     : "size-2 rounded-full bg-background/70"
@@ -166,31 +191,43 @@ export function LikeButton({ postId }: { postId: string }) {
     },
   });
   const toggle = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (next: boolean) => {
       if (!user) throw new Error("signin");
-      const r = likes.data?.mine
+      const r = !next
         ? await supabase.from("likes").delete().eq("post_id", postId).eq("user_id", user.id)
         : await supabase.from("likes").insert({ post_id: postId, user_id: user.id });
       if (r.error) throw r.error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["likes", postId] }),
-    onError: (e) =>
+    // The heart fills the moment you tap, and goes back if it didn't save.
+    onMutate: async (next: boolean) => {
+      if (!user) return undefined;
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<{ count: number; mine: boolean }>(key);
+      if (before && before.mine !== next) qc.setQueryData(key, { count: Math.max(0, before.count + (next ? 1 : -1)), mine: next });
+      return before;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["likes", postId] }),
+    onError: (e, _next, before) => {
+      if (before) qc.setQueryData(key, before);
       toast.error(
         e instanceof Error && e.message === "signin"
           ? "Sign in to like posts."
           : "Couldn't like this post.",
-      ),
+      );
+    },
   });
   const mine = likes.data?.mine ?? false;
   return (
     <Button variant="ghost"
       type="button"
-      onClick={() => toggle.mutate()}
+      data-like={likes.data ? "" : undefined}
+      disabled={toggle.isPending}
+      onClick={() => toggle.mutate(!mine)}
       aria-pressed={mine}
       aria-label={mine ? "Unlike" : "Like"}
-      className="flex shrink-0 items-center gap-1 text-xs font-bold"
+      className="flex shrink-0 items-center gap-1 text-xs font-bold disabled:opacity-100"
     >
-      <Heart className={mine ? "size-4 fill-current text-destructive" : "size-4"} aria-hidden />
+      <Heart className={mine ? `size-4 fill-current text-destructive ${toggle.isIdle ? "" : "wc-like-pop"}` : "size-4"} aria-hidden />
       {likes.data?.count ?? 0}
     </Button>
   );
@@ -209,6 +246,15 @@ export function PostCard({
   const [reporting, setReporting] = useState(false);
   const moderateAction: ModerateCallback = (request) => moderate({ data: request });
   const [reason, setReason] = useState("");
+  const [burst, setBurst] = useState(0), tapped = useRef(0);
+  // Two quick taps on a photo likes it. It never takes a like away.
+  const doubleTap = (e: React.MouseEvent<HTMLElement>) => {
+    if (!user || !(e.target instanceof HTMLImageElement)) return;
+    if (e.timeStamp - tapped.current > 320) { tapped.current = e.timeStamp; return; }
+    tapped.current = 0;
+    setBurst((n) => n + 1);
+    e.currentTarget.closest("article")?.querySelector<HTMLButtonElement>('[data-like][aria-pressed="false"]')?.click();
+  };
 
   const remove = useMutation({
     mutationFn: () => del({ data: { id: post.id } }),
@@ -236,9 +282,10 @@ export function PostCard({
 
   const transparentPhoto = showProfileBackdrop && !!post.media_url && post.media_type !== "video";
   return (
-    <article className={`border border-border ${transparentPhoto ? "" : "bg-card"} ${masonry ? "mb-4 break-inside-avoid" : ""}`}>
+    <article className={`border border-border ${transparentPhoto ? "" : "bg-card"} ${masonry ? "wc-feed-card mb-4 break-inside-avoid rounded-2xl" : ""}`}>
       {feedSound ? (
-        <div className="relative">
+        <div className={`relative ${masonry && post.media_url ? "touch-manipulation overflow-hidden rounded-t-[15px]" : ""}`} onClick={masonry ? doubleTap : undefined}>
+          {burst > 0 && <Heart key={burst} aria-hidden className="wc-like-burst pointer-events-none absolute left-1/2 top-1/2 z-10 size-24 fill-white text-white" />}
           <PostMedia post={post} eager={eager} autoPlayInView pauseOutOfView natural={masonry} />
           {track && (
             <div className={post.media_url ? "absolute top-2 left-2" : "px-4 pt-3"}>
@@ -267,8 +314,8 @@ export function PostCard({
             params={{ username: post.author.username }}
             className="flex min-w-0 items-center gap-2"
           >
-            <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
-            <span className="truncate text-xs font-bold">@{post.author.username}</span>
+            <ProfileAvatar src={post.author.avatar_url} name={name} className={masonry ? "size-9" : "size-7"} />
+            <span className={`truncate font-bold ${masonry ? "text-sm" : "text-xs"}`}>@{post.author.username}</span>
             {post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}
             <FitCrown userId={post.author.id} className="text-xs" />
           </Link>
@@ -306,6 +353,7 @@ export function PostCard({
           </div>
         </div>
         <NearViewport>
+        {masonry && post.caption && <Caption text={post.caption} />}
         <div className="mt-3 flex flex-wrap gap-3">
           <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
           {user && post.status === "published" && <SaveToBoard postId={String(post.id)} />}
@@ -315,7 +363,7 @@ export function PostCard({
             targetUserId={post.author.id}
           />
         </div>
-        {post.caption && <Caption text={post.caption} />}
+        {!masonry && post.caption && <Caption text={post.caption} />}
         {user && post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
             <OutfitRating client={supabase} currentUserId={user.id} postId={String(post.id)} />

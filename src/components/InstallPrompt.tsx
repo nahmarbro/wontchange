@@ -22,7 +22,7 @@ export function InstallPrompt() {
   if (hidden || (!evt && !ios)) return null;
   const close = () => { localStorage.setItem("wc-install-dismissed", "1"); setHidden(true); };
   return (
-    <div className="mt-6 grid max-w-md grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border border-border bg-card p-4 text-xs">
+    <div className="mt-6 grid max-w-md grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-card p-4 text-xs">
       <div className="min-w-0">
         <p className="font-bold tracking-wider">GET THE APP</p>
         <p className="mt-1 text-muted-foreground">

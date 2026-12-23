@@ -1,6 +1,7 @@
-import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { nobodyHere } from "@/lib/front-door";
 import { posts as brandPosts } from "@/lib/catalog";
 import { friendStoriesQuery, pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
@@ -25,6 +26,8 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  // The front door: people who aren't signed in start at the sign in page. Every other page still opens from its own link.
+  beforeLoad: async () => { if (typeof window !== "undefined" && (await nobodyHere())) throw redirect({ to: "/auth", replace: true }); },
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureInfiniteQueryData(pagedFeedQuery()),
@@ -44,6 +47,9 @@ export const Route = createFileRoute("/")({
   notFoundComponent: () => null,
 });
 
+// A title with a thin line running off to the edge.
+const heading = "flex items-center gap-4 font-display text-base font-bold tracking-wider after:h-px after:flex-1 after:bg-border";
+
 function Feed() {
   const { user } = useUser();
   const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
@@ -54,26 +60,28 @@ function Feed() {
   const stories = [...(friendStories.data ?? []), ...publicStories];
   const { data: trending } = useSuspenseQuery(trendingQuery());
   const [composing, setComposing] = useState(false);
+  const navigate = useNavigate();
+  useEffect(() => { void nobodyHere().then((yes) => { if (yes) void navigate({ to: "/auth", replace: true }); }, () => undefined); }, [navigate]);
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 sm:px-12">
-      <h1 className="font-display text-6xl font-extrabold leading-none tracking-tight sm:text-7xl">THE FEED.</h1>
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-12 sm:py-12">
+      <h1 className="font-display text-[clamp(2.75rem,13vw,5.5rem)] font-extrabold leading-[0.9] tracking-tight">THE FEED.</h1>
       <p className="mt-4 text-sm text-muted-foreground">A place for friends. A place for clothes. A place where everyone is welcome.</p>
       <InstallPrompt />
 
       {user ? (
         <div className="mt-8 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setComposing((v) => !v)} className="bg-primary px-5 py-3 text-xs font-bold tracking-wider text-primary-foreground">
+          <button type="button" onClick={() => setComposing((v) => !v)} className="min-h-11 rounded-full bg-primary px-5 text-xs font-bold tracking-wider text-primary-foreground transition-transform active:scale-95">
             {composing ? "CLOSE" : "+ CREATE POST OR STORY"}
           </button>
           {profile?.username && (
-            <Link to="/u/$username" params={{ username: profile.username }} className="border border-border px-5 py-3 text-xs font-bold tracking-wider hover:border-foreground">
+            <Link to="/u/$username" params={{ username: profile.username }} className="inline-flex min-h-11 items-center rounded-full border border-border px-5 text-xs font-bold tracking-wider transition-[transform,border-color] hover:border-foreground active:scale-95">
               MY PUBLIC PROFILE
             </Link>
           )}
         </div>
       ) : (
-        <Link to="/auth" className="mt-8 inline-block bg-primary px-5 py-3 text-xs font-bold tracking-wider text-primary-foreground">SIGN IN TO POST</Link>
+        <Link to="/auth" className="mt-8 inline-block rounded-full bg-primary px-5 py-3.5 text-xs font-bold tracking-wider text-primary-foreground">SIGN IN TO POST</Link>
       )}
       {composing && user && <div className="mt-6"><Composer userId={user.id} onDone={() => setComposing(false)} /></div>}
 
@@ -85,10 +93,10 @@ function Feed() {
 
       {trending.length > 0 && (
         <section className="mt-10">
-          <h2 className="font-display text-sm font-bold tracking-wider">TRENDING</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <h2 className={heading}>TRENDING</h2>
+          <div className="wc-feed-row -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             {trending.map((t) => (
-              <Link key={t.tag} to="/tag/$tag" params={{ tag: t.tag }} className="rounded-full border border-border px-3 py-1.5 text-xs hover:border-foreground">
+              <Link key={t.tag} to="/tag/$tag" params={{ tag: t.tag }} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-medium transition-colors hover:border-foreground">
                 #{t.tag} <span className="text-muted-foreground">{t.count}</span>
               </Link>
             ))}
@@ -96,7 +104,7 @@ function Feed() {
         </section>
       )}
 
-      <h2 className="mt-12 font-display text-lg font-bold tracking-wider">RECENT FITS</h2>
+      <h2 className={`mt-12 ${heading}`}>RECENT FITS</h2>
       <div className="mt-6 columns-1 gap-4 sm:columns-2 lg:columns-3" data-testid="masonry-feed">
         {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} feedSound masonry />)}
       </div>
@@ -107,22 +115,22 @@ function Feed() {
             type="button"
             disabled={feed.isFetching}
             onClick={() => void feed.fetchNextPage()}
-            className="border border-border px-5 py-3 text-xs font-bold tracking-wider disabled:opacity-50"
+            className="min-h-12 rounded-full border border-border px-7 text-xs font-bold tracking-wider transition-[transform,border-color] hover:border-foreground active:scale-95 disabled:opacity-50"
           >
             {feed.isFetchingNextPage ? "LOADING…" : feed.isFetchNextPageError ? "TRY LOADING OLDER POSTS AGAIN" : "LOAD OLDER POSTS"}
           </button>
         </div>
       )}
 
-      <h2 className="mt-16 font-display text-lg font-bold tracking-wider">FROM WONTCHANGE</h2>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <h2 className={`mt-16 ${heading}`}>FROM WONTCHANGE</h2>
+      <div className="wc-feed-row -mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 [scroll-padding-inline:1rem] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:px-0 lg:grid-cols-3">
         {brandPosts.map((post) => (
-          <article key={post.id} className="border border-border bg-card">
+          <article key={post.id} className="relative w-[78%] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card sm:w-auto">
             <img src={post.image} alt={post.alt} loading="lazy" className="aspect-[4/5] w-full object-cover" />
-            <div className="p-4">
-              <p className="text-[11px] text-muted-foreground">{post.user}</p>
-              <p className="mt-2 text-sm">{post.caption}</p>
-              <Link to="/shop" className="mt-4 inline-block border border-border px-3 py-1.5 text-[10px] tracking-wider">SHOP</Link>
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-4 pt-16 text-white">
+              <p className="text-xs text-white/80">{post.user}</p>
+              <p className="mt-1 text-sm font-bold">{post.caption}</p>
+              <Link to="/shop" className="mt-3 inline-flex min-h-9 items-center rounded-full bg-white px-5 text-xs font-bold tracking-wider text-black">SHOP</Link>
             </div>
           </article>
         ))}

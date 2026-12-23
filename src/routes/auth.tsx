@@ -7,6 +7,7 @@ import { resetPhonePassword } from "@/lib/wontchange-v64-phone.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { hasLeaked, LEAKED } from "@/lib/leaked-password";
+import { PolkaDots } from "@/components/PolkaDots";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -69,7 +70,7 @@ function Auth() {
         else {
           // They're in either way. This only tells them, so nobody gets locked out.
           void hasLeaked(password).then((leaked) => { if (leaked) toast.warning("Your password has shown up in a leak from another site. Change it soon: sign out, then tap Forgot password.", { duration: 15_000 }); });
-          navigate({ to: "/settings" });
+          navigate({ to: "/" });
         }
       }
     } catch (err) {
@@ -102,7 +103,8 @@ function Auth() {
     }
   };
   return (
-    <main data-auth-ready={interactive ? "true" : "false"} className="mx-auto flex min-h-[70vh] w-full max-w-sm flex-col justify-center px-5 py-10">
+    <main data-auth-ready={interactive ? "true" : "false"} className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col justify-center px-4 py-10">
+      <div data-dots-stop className="rounded-3xl border border-border bg-background/90 p-6 shadow-2xl shadow-black/40 sm:p-8">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">{mode === "in" ? "SIGN IN." : "JOIN."}</h1>
       <div role="group" aria-label="Sign in or join" className="mt-6 flex gap-1 rounded-full bg-muted p-1 text-xs font-bold tracking-wider">
         {([["in", "SIGN IN"], ["up", "JOIN"]] as const).map(([id, label]) => (
@@ -157,6 +159,8 @@ function Auth() {
         </div>
       )}
       <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">By joining you agree to be kind and follow our <Link to="/safety" className="underline">safety rules</Link>. Under 13? Ask a parent before joining.</p>
+      </div>
+      <PolkaDots />
     </main>
   );
 }
