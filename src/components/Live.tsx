@@ -10,6 +10,7 @@ import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
+import { useLivePrefs } from "@/lib/live-prefs";
 import { leaveLive, setHosting, useLiveDock } from "@/lib/live-dock";
 import type { LiveFound, LiveList, LiveStaffState } from "@/lib/live";
 
@@ -49,6 +50,7 @@ export function GoLive({ userId }: { userId: string }) {
   const [camOff, setCamOff] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const { mirror } = useLivePrefs();
   const preview = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (preview.current) preview.current.srcObject = stream; }, [stream]);
   useEffect(() => () => { if (stream && handoff?.stream !== stream) stream.getTracks().forEach((t) => t.stop()); }, [stream]);
@@ -81,7 +83,7 @@ export function GoLive({ userId }: { userId: string }) {
       {open && !dock.hosting && (
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>
           {!camOff && <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl border border-border bg-card">
-            <video ref={preview} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
+            <video ref={preview} autoPlay playsInline muted className={`size-full object-cover ${mirror ? "-scale-x-100" : ""}`} />
             {!stream && <button type="button" disabled={camera.isPending} onClick={() => camera.mutate()} className="absolute inset-0 text-sm font-bold">{camera.isPending ? "Starting…" : "Check your camera"}</button>}
           </div>}
           <input aria-label="Live title" maxLength={60} placeholder="What's this live about?" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-border bg-background p-3 text-base" />
@@ -188,6 +190,9 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
       if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); }
     }),
     setQuiet: room.setQuiet,
+    playSound: (id) => { void room.playSound(id).catch(() => problem(new Error("That sound didn't play. Try again."))); },
+    stopSound: room.stopSound,
+    allowSounds: (on) => work.mutate(() => liveRpc("wc71_sounds", { p_live: liveId, p_on: on })),
     startVote: (ask) => work.mutate(() => startVote({ data: { liveId, ask } })),
     vote: (id, choice) => work.mutate(() => liveRpc("wc71_vote", { p_vote: id, p_choice: choice })),
     endVote: (id) => work.mutate(() => liveRpc("wc71_end_vote", { p_vote: id })),

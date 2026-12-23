@@ -21,6 +21,7 @@ create table if not exists public.wc71_ballots (
 );
 create index if not exists wc71_ballots_user on public.wc71_ballots (user_id);
 alter table public.wc70_lives
+  add column if not exists allow_sounds boolean not null default true, -- the soundboard, for everyone but the host
   add column if not exists slow_seconds int not null default 0 check (slow_seconds between 0 and 60),
   add column if not exists pinned_chat uuid references public.wc70_chat(id) on delete set null;
 
@@ -29,7 +30,7 @@ alter table public.wc70_lives
 create or replace function public.wc71_extras(p_user uuid, p_live uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
-    'slow', l.slow_seconds,
+    'slow', l.slow_seconds, 'sounds', l.allow_sounds,
     -- Who invited you up, while you can still go.
     'up', case when public.wc72_may_step_up(p_user, l.id) and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'stage')
       then (select b.username from public.wc72_invites i join public.profiles b on b.id = i.by_id where i.live_id = l.id and i.user_id = p_user) end,
@@ -105,6 +106,14 @@ begin
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
+create or replace function public.wc71_sounds(p_live uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.wc61_assert_active();
+  update public.wc70_lives set allow_sounds = coalesce(p_on, true) where id = p_live and host_id = auth.uid() and ended_at is null;
+  if not found then raise exception 'Only the host can do that'; end if;
+end $$;
+
 -- Tells people who can watch. At most once an hour per host, and it can never stop a live from starting.
 alter table public.wc61_notifications drop constraint if exists wc61_notifications_kind_check;
 alter table public.wc61_notifications add constraint wc61_notifications_kind_check check (kind = any (array['comment', 'follow', 'like', 'message', 'group_invite', 'live']));
@@ -147,7 +156,7 @@ do $$ declare t text; f record; begin
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc71\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname in ('wc71_vote', 'wc71_end_vote', 'wc71_pin', 'wc71_slow') then execute format('grant execute on function %s to authenticated', f.sig);
+    if f.proname in ('wc71_vote', 'wc71_end_vote', 'wc71_pin', 'wc71_slow', 'wc71_sounds') then execute format('grant execute on function %s to authenticated', f.sig);
     elsif f.proname = 'wc71_start_vote' then execute format('grant execute on function %s to service_role', f.sig); end if;
   end loop;
 end $$;

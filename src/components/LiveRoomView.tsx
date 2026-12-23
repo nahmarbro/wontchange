@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Pin, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Music2, Pin, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { ProfileAvatar } from "@/components/ProfileBits";
+import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/live-prefs";
+import { SOUNDS, type SoundId } from "@/lib/live-sounds";
 import { watchTalking } from "@/lib/talking";
 import { fitScore, GAMES, type Game } from "@/lib/live-games";
 import { REPORT_REASONS, type LiveFound, type LivePerson, type LiveState, type LiveVote } from "@/lib/live";
@@ -12,6 +15,7 @@ export type LiveActions = {
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
   find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
   helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
+  playSound(id: SoundId): void; stopSound(): void; allowSounds(on: boolean): void;
   setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
@@ -27,8 +31,12 @@ function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, play: (
 }
 
 /** Plays one sound track, and starts it again when you come back to the page. */
-function useSound(stream: MediaStream | null, onBlocked: (sound: HTMLAudioElement) => void) {
+function useSound(stream: MediaStream | null, person: string, onBlocked: (sound: HTMLAudioElement) => void) {
   const ref = useRef<HTMLAudioElement>(null);
+  const { speaker, speakerVolume, people } = useLivePrefs(), loud = (speakerVolume * (people[person] ?? 100)) / 10_000;
+  useEffect(() => { if (ref.current) ref.current.volume = loud; }, [loud]);
+  // Headphones that were unplugged can't be chosen. The usual ones keep playing.
+  useEffect(() => { const node = ref.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null; void node?.setSinkId?.(speaker).catch(() => node.setSinkId?.("").catch(() => undefined)); }, [speaker]);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -46,7 +54,7 @@ function useSound(stream: MediaStream | null, onBlocked: (sound: HTMLAudioElemen
 function Tile({ mini, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
   const video = useRef<HTMLVideoElement>(null), tile = useRef<HTMLDivElement>(null);
   // Sound plays on its own, not inside the video: phones pause videos when you leave the app, but let sound carry on.
-  const sound = useSound(own ? null : stream, onBlocked), screen = useSound(own ? null : screenSound, onBlocked);
+  const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
   const [hushed, setHushed] = useState(false);
   const [big, setBig] = useState(false);
   useEffect(() => {
@@ -206,6 +214,28 @@ function Play({ host, onStage, on, busy, act, close }: { host: boolean; onStage:
   </>;
 }
 
+/** Sounds for everybody in the live, sent along with your voice. */
+function Soundboard({ allowed, muted, act }: { allowed: boolean; muted: boolean; act: LiveActions }) {
+  const { soundVolume } = useLivePrefs(), computer = onComputer();
+  const [wait, setWait] = useState(false), play = useRef<(id: SoundId) => void>(() => undefined);
+  // A short rest between sounds, so nobody can hammer it.
+  useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(false), 1200); return () => clearTimeout(t); }, [wait]);
+  play.current = (id) => { if (!allowed || wait) return; setWait(true); act.playSound(id); };
+  useEffect(() => {
+    if (!computer) return;
+    const key = (e: KeyboardEvent) => { const s = SOUNDS[Number(e.key) - 1]; if (s && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target)) play.current(s.id); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [computer]);
+  return <>
+    <h2 className="text-lg font-bold">Soundboard</h2>
+    {!allowed && <p className="text-white/75">{muted ? "The host muted you, so sounds are off too." : "The host turned the soundboard off."}</p>}
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{SOUNDS.map((s, i) => <button key={s.id} type="button" disabled={!allowed || wait} onClick={() => play.current(s.id)} className="flex min-h-20 flex-col justify-between rounded-2xl p-3 text-left font-bold text-black active:scale-95 disabled:opacity-50" style={{ background: s.color }}>{computer && <kbd aria-hidden className="font-sans text-xs opacity-75">{i + 1}</kbd>}<span className="mt-auto">{s.name}</span></button>)}</div>
+    <label className="grid grid-cols-[1fr_auto] gap-x-3"><span>Soundboard volume</span><span className="tabular-nums text-white/75">{soundVolume}%</span><input type="range" min={0} max={100} value={soundVolume} onChange={(e) => setLivePrefs({ soundVolume: Number(e.target.value) })} className="col-span-2 h-8 w-full accent-white" /></label>
+    <button type="button" onClick={act.stopSound} className={`${pill} w-fit bg-white/15`}>Stop the sound</button>
+  </>;
+}
+
 const spans = ["", "col-span-6", "col-span-3", "col-span-2"];
 /** Where each person goes. A shared screen takes the whole top, with everybody else in a row under it. */
 function layout(stage: LivePerson[], shown: LivePerson | undefined) {
@@ -246,7 +276,9 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   // Helpers can mute and remove people, but only the host lets people in or ends the live.
   const runs = me.host || !!me.helper;
   const helps = (id: string) => !!state.people?.find((p) => p.user_id === id)?.helper;
-  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | null>(null);
+  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | "sounds" | null>(null);
+  const [page, setPage] = useState<"live" | "voice" | "camera">("live");
+  const { mirror, pushToTalk, talkKey } = useLivePrefs();
   const corner = useCorner();
   const [hideChat, setHideChat] = useState(false);
   const [text, setText] = useState("");
@@ -285,11 +317,12 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} className={round} onClick={() => (me.host ? setPanel("leave") : act.leave())}><X aria-hidden className="size-5" /></button>
       </header>}
       {!mini && (trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
+      {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
 
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound()}</p>}
 
       <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : "mx-3 mt-3 gap-2"} ${grid}`}>
-        {people.map((p, i) => <Tile key={p.id} mini={mini} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
+        {people.map((p, i) => <Tile key={p.id} mini={mini} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
         {mini && <button type="button" aria-label="Back to the live" {...corner.handle} onClick={() => { if (corner.dragged.current) corner.dragged.current = false; else act.expand(); }} className="absolute inset-0 z-10 touch-none rounded-2xl"><span className="absolute left-2.5 top-2.5 rounded-full bg-[#e5173f] px-2 py-0.5 text-[11px] font-bold">LIVE</span></button>}
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}
@@ -316,6 +349,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             {!me.host && <button type="button" disabled={busy} onClick={act.stepOff} className={`${pill} bg-white/12`}>Step off</button>}
           </>}
           {me.role === "stage" && <button type="button" aria-label="Play" onClick={() => setPanel("play")} className={round}><Trophy aria-hidden className="size-5" /></button>}
+          {me.role === "stage" && <button type="button" aria-label="Soundboard" onClick={() => setPanel("sounds")} className={round}><Music2 aria-hidden className="size-5" /></button>}
           <button type="button" aria-label="Invite people" onClick={() => setPanel("invite")} className={round}><UserPlus aria-hidden className="size-5" /></button>
           {runs && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
           {!me.host && me.can_talk && me.role === "watching" && (extras.up ? <>
@@ -352,7 +386,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
 
       {panel && !mini && (
         <div className="absolute inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up" }[panel]} className="grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:max-w-md sm:rounded-3xl">
+          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
             {panel === "leave" && <>
               <h2 className="text-lg font-bold">End this live?</h2>
               <p className="text-white/75">It stops for everyone. Nothing was recorded.</p>
@@ -364,7 +398,13 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               <div className="grid gap-2">{REPORT_REASONS.map((r) => <button key={r} type="button" disabled={busy} onClick={() => { act.report(r); setPanel(null); }} className="rounded-xl bg-white/10 px-4 py-3 text-left">{r}</button>)}</div>
             </>}
             {panel === "settings" && <>
-              <h2 className="text-lg font-bold">Settings</h2>
+              <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Settings</h2><button type="button" onClick={() => setPanel(null)} className={`${pill} bg-white/15`}>Done</button></div>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
+              <nav aria-label="Settings pages" className="flex gap-1 sm:flex-col">{([["live", "This live"], ["voice", "Voice"], ["camera", "Camera"]] as const).map(([id, name]) => <button key={id} type="button" aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)} className={`min-h-11 flex-1 rounded-xl px-4 font-bold sm:flex-none sm:text-left ${page === id ? "bg-white text-black" : "hover:bg-white/10"}`}>{name}</button>)}</nav>
+              <div className="min-w-0">
+              {page === "voice" && <VoiceSettings live={mine} people={stage.filter((p) => p.user_id !== userId)} />}
+              {page === "camera" && <CameraSettings live={mine && !camOff && !sharing ? mine : null} />}
+              {page === "live" && <div className="grid grid-cols-1 gap-4">
               <Section title="You">
                 {me.role === "stage" && <>
                   <Toggle label="Microphone" on={!quiet} onChange={(on) => act.setQuiet(!on)} />
@@ -380,9 +420,13 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                 <Toggle label="Let people chat" on={allow.chat} disabled={busy} onChange={(chatOn) => act.options({ ...allow, chat: chatOn })} />
                 <Toggle label="Slow chat" note="One message every 10 seconds each" on={extras.slow > 0} disabled={busy} onChange={(on) => act.slow(on ? 10 : 0)} />
                 <Toggle label="Let people share their screen" on={allow.share} disabled={busy} onChange={(share) => act.options({ ...allow, share })} />
+                <Toggle label="Let people use the soundboard" note="You can always use it" on={extras.sounds !== false} disabled={busy} onChange={act.allowSounds} />
               </Section>}
-              <button type="button" onClick={() => setPanel(null)} className={`${pill} w-fit bg-white/15`}>Done</button>
+              </div>}
+              </div>
+              </div>
             </>}
+            {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (me.host || extras.sounds !== false)} muted={me.muted} act={act} />}
             {panel === "invite" && <Invite friendsOnly={!state.is_public && !me.host} act={act} resolveAvatar={resolveAvatar} />}
             {panel === "play" && <Play host={me.host} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
             {panel === "people" && runs && <>

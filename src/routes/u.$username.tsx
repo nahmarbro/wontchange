@@ -26,6 +26,7 @@ import { EraBanner, ErasRow } from "@/components/Eras";
 import { DuoBadge, DuoRequests, StartDuo } from "@/components/Duos";
 import { ProfileCard } from "@/components/ProfileCard";
 import type { Era } from "@/lib/eras.functions";
+import { ConnectionsRow } from "@/components/Connections";
 import { FitCrownRow } from "@/components/FitCrown";
 import { LinkedSongPill, SongPill } from "@/components/SongPill";
 import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
@@ -195,6 +196,7 @@ function ProfilePage() {
             {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
             {song.url && <SongPill url={song.url} title={song.title} art={avatarUrl} />}
             {song.link && <LinkedSongPill link={song.link} art={avatarUrl} />}
+            {!era && user && <ConnectionsRow ownerId={p.id} userId={user.id} />}
             {!era && <ProfileStatus userId={p.id} />}
             {ownProfile && !era && <ProfileStyleEditor userId={p.id} />}
             {ownProfile && !era && <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />}

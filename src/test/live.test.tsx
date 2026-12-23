@@ -133,7 +133,7 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none", mini = false) => {
-  const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "playSound", "stopSound", "allowSounds", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
   act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
   const view = (small: boolean) => <LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />;
   const shown = render(view(mini));
@@ -380,4 +380,33 @@ it("asks a host before ending the live from the small window", () => {
   expect(act.leave).not.toHaveBeenCalled();
   act.resize(false);
   expect(screen.getByText("End this live?")).toBeInTheDocument();
+});
+
+it("plays soundboard sounds for people on the panel only, and stops when the host says so", () => {
+  const act = room(state({ role: "stage" }));
+  fireEvent.click(screen.getByLabelText("Soundboard"));
+  fireEvent.click(screen.getByText("Air horn"));
+  expect(act.playSound).toHaveBeenCalledWith("horn");
+  fireEvent.click(screen.getByText("Boom"));
+  expect(act.playSound).toHaveBeenCalledTimes(1);
+  cleanup();
+  const off = room(state({ role: "stage" }, { extras: { slow: 0, pinned: null, vote: null, sounds: false } }));
+  fireEvent.click(screen.getByLabelText("Soundboard"));
+  fireEvent.keyDown(window, { key: "1" });
+  expect(off.playSound).not.toHaveBeenCalled();
+  expect(screen.getByText("The host turned the soundboard off.")).toBeInTheDocument();
+  cleanup();
+  room(state({}));
+  expect(screen.queryByLabelText("Soundboard")).toBeNull();
+});
+
+it("has voice and camera pages in settings, with a volume for each person", () => {
+  room(state({ role: "stage" }));
+  fireEvent.click(screen.getByLabelText("Settings"));
+  fireEvent.click(screen.getByText("Voice"));
+  fireEvent.change(screen.getByLabelText(/@nova/), { target: { value: "50" } });
+  expect(document.querySelector("audio")!.volume).toBe(0.5);
+  expect(screen.getByRole("switch", { name: "Push to talk" })).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText("Camera").at(-1)!);
+  expect(screen.getByRole("switch", { name: "Mirror my camera" })).toBeInTheDocument();
 });

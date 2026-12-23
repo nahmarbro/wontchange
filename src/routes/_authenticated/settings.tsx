@@ -15,8 +15,10 @@ import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
+import { ConnectionsEditor } from "@/components/Connections";
+import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CloseFriendsManager } from "@/components/CloseFriendsManager";
-import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
+import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   loader: ({ context }) => context.queryClient.ensureQueryData(profileByIdQuery(context.userId)),
@@ -75,7 +77,7 @@ function usePicturePreview(file: File | null) {
   return url;
 }
 
-type Section = "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
+type Section = "connections" | "voice" | "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
 
 function Settings() {
   const { userId } = Route.useRouteContext();
@@ -167,6 +169,8 @@ function Settings() {
   const rows: { id: Section | "boards" | "challenges" | "fit"; group: string; label: string; hint: string; icon: ReactNode; to?: "/boards" | "/challenges" | "/fit" }[] = [
     { id: "profile", group: "Your account", label: "Edit profile", hint: "Picture, name, bio and profile song", icon: <User className="size-6" aria-hidden="true" /> },
     { id: "appearance", group: "Your account", label: "Colors & background", hint: "Themes, colors and a background picture", icon: <Palette className="size-6" aria-hidden="true" /> },
+    { id: "connections", group: "Your account", label: "Connections", hint: "Spotify, SoundCloud and Instagram on your profile", icon: <Link2 className="size-6" aria-hidden="true" /> },
+    { id: "voice", group: "How you use WONTCHANGE", label: "Voice & video", hint: "Microphone, speakers, camera and push to talk", icon: <Mic className="size-6" aria-hidden="true" /> },
     { id: "account", group: "Your account", label: "Account, messaging & support", hint: "Password, privacy, blocking, deleting", icon: <ShieldCheck className="size-6" aria-hidden="true" /> },
     { id: "boards", group: "How you use WONTCHANGE", label: "Saved boards", hint: "Posts you saved", icon: <Bookmark className="size-6" aria-hidden="true" />, to: "/boards" },
     { id: "posts", group: "How you use WONTCHANGE", label: "Your posts & stories", hint: "See and delete your posts", icon: <LayoutGrid className="size-6" aria-hidden="true" /> },
@@ -178,7 +182,7 @@ function Settings() {
   const needle = query.trim().toLowerCase();
   const shown = rows.filter((r) => !needle || `${r.label} ${r.hint}`.toLowerCase().includes(needle));
   const groups = [...new Set(shown.map((r) => r.group))];
-  const titles: Record<Section, string> = { profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
+  const titles: Record<Section, string> = { connections: "Connections", voice: "Voice & video", profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
   const rowClass = "flex w-full items-center gap-4 px-1 py-4 text-left focus-visible:outline focus-visible:outline-2";
   const saveButton = (
     <Button disabled={submit.isPending} className="h-auto w-full rounded-full py-3 text-xs font-bold tracking-wider">
@@ -315,6 +319,8 @@ function Settings() {
 
               </>
             )}
+            {section === "connections" && <ConnectionsEditor userId={userId} />}
+            {section === "voice" && <><VoiceSettings /><CameraSettings /></>}
             {section === "notifications" && <NotificationSettings userId={userId} />}
             {section === "account" && (
               <>
