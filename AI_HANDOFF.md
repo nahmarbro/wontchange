@@ -175,7 +175,7 @@ The friends lives checkbox now says 16 or older. It is a checkbox, not an age ch
 - `LiveDock` (in `__root.tsx`) draws the live, not the `/live/$id` page. That page only calls `joinLive(id)`. On any other page the same `LiveRoom` stays mounted with `mini`, so nobody reconnects. Never put the live back inside a route, and don't move or conditionally wrap the stage `<div>` in `LiveRoomView`: the audio and video elements have to survive the size change.
 - During a live, `LiveDock` follows plain same-site links without a reload. `window.location` changes and refreshing still leave the live.
 - Invites are now a pass onto the panel: `wc72_invites.stage`, `wc72_may_step_up()`, and `wc72_step_up()` (called by the browser). The camera never turns on until the invited person taps. Limits kept: four on the panel, blocks, 18+ approval in public lives, and the host's OK for strangers in friends lives. When the host turns joining off, only the host's own invites count. `wc70_people.benched` is set when somebody else takes you off; then only the host can bring you back.
-- NOT applied to production yet. It goes in together with the update below, before the code is deployed.
+- Applied to production on 2026-12-23 as migrations `wc73_invites_onto_the_panel_and_sounds_switch`, `wc74_connections` and `wc75_custom_sounds` (these cover the update below too).
 - `Minds.tsx` uses five solid colors (`COLORS`) with black text.
 - Not tested: real phones, and lives between real accounts.
 
