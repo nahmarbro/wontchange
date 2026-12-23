@@ -29,7 +29,7 @@ import { GoLive, LiveRow } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { REPORT_REASONS, type LiveState } from "@/lib/live";
 import { readFileSync } from "node:fs";
-import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive } from "@/lib/live.functions";
+import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive, startVote } from "@/lib/live.functions";
 
 const liveId = "33333333-3333-4333-8333-333333333333", personId = "44444444-4444-4444-8444-444444444444";
 const sdp = "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
@@ -126,12 +126,12 @@ it("leaves the feed alone if lives can't load, and keeps public locked until app
 });
 
 const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): LiveState => ({
-  title: "hang", is_public: false, voice: false, started_at: "", hearts: 0, check: false, watching: 3, chat: [], asking: null, people: null, allow: { ask: true, chat: true, share: true },
+  title: "hang", is_public: false, voice: false, started_at: "", hearts: 0, check: false, watching: 3, chat: [], asking: null, people: null, allow: { ask: true, chat: true, share: true }, extras: { slow: 0, pinned: null, vote: null },
   me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false) => {
-  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
+  const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
   render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={false} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
   return act;
 };
@@ -235,4 +235,45 @@ it("shows your selfie camera like a mirror, but not your back camera or other pe
   cleanup();
   room(state({ host: true, role: "stage" }, two), "h", false, true, true);
   expect(flipped()).toEqual([false, false]);
+});
+
+const vote = { id: "v", kind: "poll" as const, question: "Boots or sneakers?", options: ["Boots", "Sneakers"], by: "h", username: "nova", open: true, seconds: 200, mine: null, counts: [3, 1] };
+it("checks a host's own poll, but not ready-made games, before anyone sees it", async () => {
+  answers.wc70_can_talk = true;
+  await startVote({ data: { liveId, ask: { kind: "game", game: "this-or-that", n: 0 } } });
+  expect(h.moderate).not.toHaveBeenCalled();
+  expect(h.admin).toHaveBeenCalledWith("wc71_start_vote", expect.objectContaining({ p_kind: "poll", p_options: ["Thrifted", "Brand new"] }));
+  h.admin.mockClear(); h.moderate.mockResolvedValueOnce({ ...ok, allowed: false, severity: "high", categories: ["hate"] });
+  await expect(startVote({ data: { liveId, ask: { kind: "poll", question: "bad", options: ["a", "b"] } } })).rejects.toThrow();
+  expect(h.admin).not.toHaveBeenCalledWith("wc71_start_vote", expect.anything());
+});
+
+it("hides poll results until you vote, and shows a fit score at the end", () => {
+  const act = room(state({}, { extras: { slow: 0, pinned: null, vote } }));
+  expect(screen.queryByText("75%")).toBeNull();
+  fireEvent.click(screen.getByText("Boots"));
+  expect(act.vote).toHaveBeenCalledWith("v", 0);
+  cleanup();
+  room(state({}, { extras: { slow: 0, pinned: null, vote: { ...vote, mine: 0 } } }));
+  expect(screen.getByText("75%")).toBeInTheDocument();
+  cleanup();
+  room(state({}, { extras: { slow: 0, pinned: null, vote: { ...vote, kind: "fit", options: ["Goes hard", "Clean", "Almost there"], counts: [3, 1, 0], open: false } } }));
+  expect(screen.getByText("9.5/10")).toBeInTheDocument();
+});
+
+it("lets only the host pin, and only people on the live start a fit check", () => {
+  const chat = [{ id: "c1", user_id: "j", username: "juno", avatar_url: null, body: "hi" }];
+  const act = room(state({ host: true, role: "stage" }, { chat }), "h");
+  fireEvent.click(screen.getByLabelText("Pin juno's message"));
+  expect(act.pin).toHaveBeenCalledWith("c1");
+  cleanup();
+  const guest = room(state({ role: "stage" }, { chat }));
+  expect(screen.queryByLabelText("Pin juno's message")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Play"));
+  expect(screen.queryByText("Start poll")).toBeNull();
+  fireEvent.click(screen.getByText("Fit check"));
+  expect(guest.startVote).toHaveBeenCalledWith({ kind: "fit" });
+  cleanup();
+  room(state({}, { chat }));
+  expect(screen.queryByLabelText("Play")).toBeNull();
 });

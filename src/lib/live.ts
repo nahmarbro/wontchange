@@ -1,7 +1,10 @@
 export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; cam_off: boolean; screen: boolean; share_muted: boolean; share_off: boolean; kinds: ("audio" | "video")[]; key: string | null };
+export type LiveVote = { id: string; kind: "poll" | "fit"; question: string; options: string[]; by: string; username: string; open: boolean; seconds: number; mine: number | null; counts: number[] };
+export type LiveExtras = { slow: number; pinned: { id: string; username: string; body: string } | null; vote: LiveVote | null };
 export type LiveState = {
   title: string; is_public: boolean; voice: boolean; started_at: string; hearts: number; check: boolean; watching: number;
   allow: { ask: boolean; chat: boolean; share: boolean };
+  extras: LiveExtras;
   me: { role: "watching" | "asking" | "stage" | "removed"; muted: boolean; host: boolean; staff: boolean; can_talk: boolean };
   host: { id: string; username: string; avatar_url: string | null };
   stage: LivePerson[];

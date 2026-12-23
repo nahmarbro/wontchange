@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { FIT_OPTIONS, GAMES } from "./live-games";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { blockedMessage } from "./moderation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -190,6 +191,32 @@ export const sayInLive = createServerFn({ method: "POST" })
     const verdict = await moderate(data.body);
     if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
     await rpc("wc70_say", { p_user: context.userId, p_live: data.liveId, p_body: data.body }, "Couldn't send that. Try again.");
+    return { ok: true as const };
+  });
+
+const answer = z.string().trim().min(1).max(40);
+export const startVote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => liveInput.extend({ ask: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("fit") }),
+    z.object({ kind: z.literal("game"), game: z.enum(["this-or-that", "would-you-rather"]), n: z.number().int().min(0) }),
+    z.object({ kind: z.literal("poll"), question: z.string().trim().min(1).max(100), options: z.array(answer).min(2).max(4) }),
+  ]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { ask } = data;
+    let question = "Rate the fit", options: string[] = [...FIT_OPTIONS];
+    if (ask.kind === "game") {
+      // Ready-made questions come from the app's own list, so there's nothing to check.
+      const picked = GAMES[ask.game][ask.n % GAMES[ask.game].length]!;
+      question = picked[0]; options = [picked[1], picked[2]];
+    } else if (ask.kind === "poll") {
+      if (!(await rpc<boolean>("wc70_can_talk", { p_user: context.userId, p_live: data.liveId }))) throw new Error("This live is over.");
+      question = ask.question; options = ask.options;
+      const { moderate } = await import("./moderation.server");
+      const verdict = await moderate([question, ...options].join("\n"));
+      if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
+    }
+    await rpc("wc71_start_vote", { p_user: context.userId, p_live: data.liveId, p_kind: ask.kind === "fit" ? "fit" : "poll", p_question: question, p_options: options }, "Couldn't start that. Try again.");
     return { ok: true as const };
   });
 

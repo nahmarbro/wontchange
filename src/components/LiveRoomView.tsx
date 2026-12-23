@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Eye, Flag, Heart, Mic, MicOff, MonitorUp, RefreshCw, Settings, Users, Video, VideoOff, X } from "lucide-react";
+import { Eye, Flag, Heart, Mic, MicOff, MonitorUp, Pin, RefreshCw, Settings, Trophy, Users, Video, VideoOff, X } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { watchTalking } from "@/lib/talking";
-import { REPORT_REASONS, type LivePerson, type LiveState } from "@/lib/live";
+import { fitScore, GAMES, type Game } from "@/lib/live-games";
+import { REPORT_REASONS, type LivePerson, type LiveState, type LiveVote } from "@/lib/live";
 
+export type VoteAsk = { kind: "fit" } | { kind: "game"; game: Game; n: number } | { kind: "poll"; question: string; options: string[] };
 export type LiveActions = {
+  startVote(ask: VoteAsk): void; vote(id: string, choice: number): void; endVote(id: string): void; pin(chatId: string | null): void; slow(seconds: number): void;
   leave(): void; end(): void; ask(cameraOff: boolean): void; stopAsking(): void; stepOff(): void;
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
   share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
@@ -75,6 +78,60 @@ function Toggle({ label, note, on, disabled, onChange }: { label: string; note?:
   );
 }
 
+function VoteCard({ vote: v, userId, host, busy, act }: { vote: LiveVote; userId: string; host: boolean; busy: boolean; act: LiveActions }) {
+  const total = v.counts.reduce((a, b) => a + b, 0), fit = v.kind === "fit", own = v.by === userId;
+  const score = fit && !v.open ? fitScore(v.counts) : null;
+  // Results show once you've voted, or when it's over.
+  const show = v.mine !== null || !v.open || (fit && own) || host;
+  return (
+    <section aria-label={fit ? "Fit check" : "Poll"} className="mx-3 mt-3 grid gap-2 rounded-3xl bg-white/12 p-3">
+      <div className="flex items-start gap-2">
+        <h2 className="min-w-0 flex-1 text-sm font-bold">{fit ? `Fit check: @${v.username}` : v.question}</h2>
+        <span className="shrink-0 text-xs text-white/75">{v.open ? `${v.seconds > 60 ? `${Math.ceil(v.seconds / 60)} min` : `${v.seconds}s`} left` : `${total} ${total === 1 ? "vote" : "votes"}`}</span>
+      </div>
+      {fit && !v.open ? <p role="status" className="wc-live-score py-1 text-center font-display text-4xl font-extrabold">{score ? `${score}/10` : "No votes yet"}</p> : (
+        <div className={`grid gap-2 ${fit ? "grid-cols-3" : v.options.length === 2 ? "grid-cols-2" : ""}`}>
+          {v.options.map((o, i) => {
+            const share = total ? Math.round((v.counts[i]! / total) * 100) : 0;
+            return <button key={i} type="button" aria-pressed={v.mine === i} disabled={busy || !v.open || (fit && own)} onClick={() => act.vote(v.id, i)} className={`relative min-h-11 overflow-hidden rounded-2xl bg-black/35 px-3 py-2 text-left text-xs font-bold ${v.mine === i ? "ring-2 ring-white" : ""}`}>
+              {show && <span aria-hidden className="absolute inset-y-0 left-0 bg-white/20 transition-[width]" style={{ width: `${share}%` }} />}
+              <span className="relative flex justify-between gap-2"><span className="min-w-0 break-words">{o}</span>{show && <span>{share}%</span>}</span>
+            </button>;
+          })}
+        </div>
+      )}
+      {v.open && (host || own) && <button type="button" disabled={busy} onClick={() => act.endVote(v.id)} className="justify-self-start text-xs text-white/75 underline">{fit ? "Show the score now" : "End this vote"}</button>}
+    </section>
+  );
+}
+
+/** Start a fit check, a quick game, or your own poll. */
+function Play({ host, onStage, on, busy, act, close }: { host: boolean; onStage: boolean; on: boolean; busy: boolean; act: LiveActions; close: () => void }) {
+  const [question, setQuestion] = useState("");
+  const [options, setOptions] = useState(["", ""]);
+  const go = (ask: VoteAsk) => { act.startVote(ask); close(); };
+  const play = (game: Game) => go({ kind: "game", game, n: Math.floor(Math.random() * GAMES[game].length) });
+  const filled = options.map((o) => o.trim()).filter(Boolean), field = "w-full rounded-xl bg-white/12 px-3 py-2.5 text-base placeholder:text-white/60";
+  return <>
+    <h2 className="text-lg font-bold">Play</h2>
+    {on && <p className="text-white/75">A vote is on right now. Finish it to start another.</p>}
+    <div className="grid gap-2">
+      {onStage && <button type="button" disabled={busy || on} onClick={() => go({ kind: "fit" })} className="rounded-2xl bg-white/10 px-4 py-3 text-left disabled:opacity-40"><strong>Fit check</strong><span className="block text-xs text-white/75">Everyone rates your outfit for 60 seconds</span></button>}
+      {host && <button type="button" disabled={busy || on} onClick={() => play("this-or-that")} className="rounded-2xl bg-white/10 px-4 py-3 text-left disabled:opacity-40"><strong>This or that</strong><span className="block text-xs text-white/75">A random quick one</span></button>}
+      {host && <button type="button" disabled={busy || on} onClick={() => play("would-you-rather")} className="rounded-2xl bg-white/10 px-4 py-3 text-left disabled:opacity-40"><strong>Would you rather</strong><span className="block text-xs text-white/75">A random question to argue about</span></button>}
+    </div>
+    {host && <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); if (question.trim() && filled.length > 1) go({ kind: "poll", question: question.trim(), options: filled }); }}>
+      <h3 className="text-xs font-bold text-white/60">Ask your own</h3>
+      <input aria-label="Poll question" maxLength={100} placeholder="Your question" value={question} onChange={(e) => setQuestion(e.target.value)} className={field} />
+      {options.map((o, i) => <input key={i} aria-label={`Answer ${i + 1}`} maxLength={40} placeholder={`Answer ${i + 1}`} value={o} onChange={(e) => setOptions(options.map((x, n) => (n === i ? e.target.value : x)))} className={field} />)}
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy || on || !question.trim() || filled.length < 2} className={`${pill} bg-white text-black`}>Start poll</button>
+        {options.length < 4 && <button type="button" onClick={() => setOptions([...options, ""])} className={`${pill} bg-white/15`}>Add an answer</button>}
+      </div>
+    </form>}
+  </>;
+}
+
 const spans = ["", "col-span-6", "col-span-3", "col-span-2"];
 /** Where each person goes. A shared screen takes the whole top, with everybody else in a row under it. */
 function layout(stage: LivePerson[], shown: LivePerson | undefined) {
@@ -87,8 +144,8 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
   state: LiveState; userId: string; streams: Record<string, MediaStream>; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
-  const { me, stage, voice, allow } = state;
-  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | null>(null);
+  const { me, stage, voice, allow, extras } = state;
+  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | null>(null);
   const [hideChat, setHideChat] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -128,13 +185,17 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-5 py-3 text-sm font-bold text-black">Tap for sound</button>}
       </div>
+      {extras.vote && <VoteCard vote={extras.vote} userId={userId} host={me.host} busy={busy} act={act} />}
       <Floating total={state.hearts} />
 
       <div className="relative z-10 grid grid-cols-1 gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        {!hideChat && extras.pinned && (
+          <p className="flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-sm"><Pin aria-label="Pinned" className="size-4 shrink-0" /><span className="min-w-0 flex-1 break-words"><strong>{extras.pinned.username}</strong> {extras.pinned.body}</span>{me.host && <button type="button" aria-label="Unpin" disabled={busy} onClick={() => act.pin(null)} className="grid size-8 shrink-0 place-items-center"><X aria-hidden className="size-4" /></button>}</p>
+        )}
         {!hideChat && (
           <ul ref={chat} aria-label="Live chat" className="mr-14 h-[22dvh] space-y-2 overflow-y-auto text-sm">
             {!state.chat.length && <li className="text-white/60">No messages yet.</li>}
-            {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5"><span className="block text-[11px] font-bold text-white/70">{m.username}</span>{m.body}</p></li>)}
+            {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5"><span className="block text-[11px] font-bold text-white/70">{m.username}</span>{m.body}</p>{me.host && extras.pinned?.id !== m.id && <button type="button" aria-label={`Pin ${m.username}'s message`} disabled={busy} onClick={() => act.pin(m.id)} className="grid size-8 shrink-0 place-items-center text-white/60"><Pin aria-hidden className="size-4" /></button>}</li>)}
           </ul>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -145,6 +206,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
             {!voice && canShare && !shareStopped && <button type="button" aria-pressed={sharing} aria-label={sharing ? "Stop sharing your screen" : "Share your screen"} disabled={busy} onClick={() => act.setSharing(!sharing)} className={`${round} ${sharing ? "bg-white text-black" : ""}`}><MonitorUp aria-hidden className="size-5" /></button>}
             {!me.host && <button type="button" disabled={busy} onClick={act.stepOff} className={`${pill} bg-white/12`}>Step off</button>}
           </>}
+          {me.role === "stage" && <button type="button" aria-label="Play" onClick={() => setPanel("play")} className={round}><Trophy aria-hidden className="size-5" /></button>}
           {me.host && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
           {!me.host && me.can_talk && me.role === "watching" && (allow.ask ? <>
             <button type="button" disabled={busy} onClick={() => act.ask(false)} className={`${pill} bg-white text-black`}>Ask to join</button>
@@ -156,7 +218,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
         <div className="flex items-center gap-2">
           {canChat ? (
             <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); const body = text.trim(); if (!body || sending) return; setSending(true); void act.say(body).then((ok) => { if (ok) setText(""); }).finally(() => setSending(false)); }}>
-              <input aria-label="Say something" maxLength={200} placeholder="Say something" enterKeyHint="send" value={text} onChange={(e) => setText(e.target.value)} className="h-12 min-w-0 flex-1 rounded-full bg-white/12 px-4 text-base text-white placeholder:text-white/60" />
+              <input aria-label="Say something" maxLength={200} placeholder={extras.slow && !me.host ? `Say something (every ${extras.slow}s)` : "Say something"} enterKeyHint="send" value={text} onChange={(e) => setText(e.target.value)} className="h-12 min-w-0 flex-1 rounded-full bg-white/12 px-4 text-base text-white placeholder:text-white/60" />
               {text.trim() && <button type="submit" disabled={sending} className={`${pill} bg-white text-black`}>{sending ? "…" : "Send"}</button>}
             </form>
           ) : <p className="min-w-0 flex-1 text-xs text-white/75">{me.can_talk ? "The host turned chat off." : "You're watching. Chat and joining are for members approved as 18+."}</p>}
@@ -167,7 +229,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
 
       {panel && (
         <div className="absolute inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings" }[panel]} className="grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:max-w-md sm:rounded-3xl">
+          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play" }[panel]} className="grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:max-w-md sm:rounded-3xl">
             {panel === "leave" && <>
               <h2 className="text-lg font-bold">End this live?</h2>
               <p className="text-white/75">It stops for everyone. Nothing was recorded.</p>
@@ -192,10 +254,12 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
               {me.host && <Section title="Everyone else">
                 <Toggle label="Let people ask to join" on={allow.ask} disabled={busy} onChange={(ask) => act.options({ ...allow, ask })} />
                 <Toggle label="Let people chat" on={allow.chat} disabled={busy} onChange={(chatOn) => act.options({ ...allow, chat: chatOn })} />
+                <Toggle label="Slow chat" note="One message every 10 seconds each" on={extras.slow > 0} disabled={busy} onChange={(on) => act.slow(on ? 10 : 0)} />
                 <Toggle label="Let people share their screen" on={allow.share} disabled={busy} onChange={(share) => act.options({ ...allow, share })} />
               </Section>}
               <button type="button" onClick={() => setPanel(null)} className={`${pill} w-fit bg-white/15`}>Done</button>
             </>}
+            {panel === "play" && <Play host={me.host} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
             {panel === "people" && me.host && <>
               {!!asking && <Section title="Want to join">
                 {state.asking!.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={busy || stage.length >= 4} onClick={() => act.answer(p.user_id, true)} className={`${pill} bg-white text-black`}>Let in</button><button type="button" disabled={busy} onClick={() => act.answer(p.user_id, false)} className={`${pill} bg-white/15`}>Not now</button></div>)}

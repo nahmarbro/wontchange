@@ -202,7 +202,7 @@ begin
     'title', l.title, 'is_public', l.is_public, 'voice', l.voice, 'started_at', l.started_at,
     'hearts', (select hearts from public.wc70_lives where id = p_live),
     'check', coalesce(want_check, false),
-    'allow', jsonb_build_object('ask', l.allow_ask, 'chat', l.allow_chat, 'share', l.allow_share),
+    'allow', jsonb_build_object('ask', l.allow_ask, 'chat', l.allow_chat, 'share', l.allow_share), 'extras', public.wc71_extras(me, p_live),
     'me', jsonb_build_object('role', p.role, 'muted', p.muted, 'host', host, 'staff', public.is_staff(me), 'can_talk', public.wc70_can_talk(me, p_live)),
     'host', (select jsonb_build_object('id', h.id, 'username', h.username, 'avatar_url', h.avatar_url) from public.profiles h where h.id = l.host_id),
     'watching', (select count(*) from public.wc70_people x where x.live_id = p_live and x.role in ('watching', 'asking') and x.beat_at > now() - interval '30 seconds'),
@@ -430,6 +430,8 @@ begin
   if not public.wc70_can_talk(p_user, p_live) then raise exception 'You can''t chat in this one'; end if;
   if not exists (select 1 from public.wc70_lives where id = p_live and (allow_chat or host_id = p_user)) then raise exception 'The host turned chat off'; end if;
   if exists (select 1 from public.wc70_chat where live_id = p_live and user_id = p_user and created_at > now() - interval '1.5 seconds') then raise exception 'Slow down a little'; end if;
+  if exists (select 1 from public.wc70_lives l join public.wc70_chat c on c.live_id = l.id and c.user_id = p_user where l.id = p_live and l.host_id <> p_user and c.created_at > now() - l.slow_seconds * interval '1 second') then
+    raise exception 'Slow chat is on. Wait a few seconds'; end if;
   insert into public.wc70_chat (live_id, user_id, body) values (p_live, p_user, btrim(p_body));
 end $$;
 

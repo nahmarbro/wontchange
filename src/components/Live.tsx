@@ -8,7 +8,7 @@ import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
-import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, takeOffLive } from "@/lib/live.functions";
+import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
 import type { LiveList, LiveStaffState } from "@/lib/live";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
@@ -172,6 +172,11 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
       if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); }
     }),
     setQuiet: room.setQuiet,
+    startVote: (ask) => work.mutate(() => startVote({ data: { liveId, ask } })),
+    vote: (id, choice) => work.mutate(() => liveRpc("wc71_vote", { p_vote: id, p_choice: choice })),
+    endVote: (id) => work.mutate(() => liveRpc("wc71_end_vote", { p_vote: id })),
+    pin: (id) => work.mutate(() => liveRpc("wc71_pin", { p_live: liveId, p_chat: id })),
+    slow: (seconds) => work.mutate(() => liveRpc("wc71_slow", { p_live: liveId, p_seconds: seconds })),
     share: (user, muted, off) => work.mutate(() => liveRpc("wc70_share", { p_live: liveId, p_user: user, p_muted: muted, p_off: off })),
     options: (next) => work.mutate(() => liveRpc("wc70_options", { p_live: liveId, p_ask: next.ask, p_chat: next.chat, p_share: next.share })),
     // Closing the browser's "choose a screen" window isn't an error.

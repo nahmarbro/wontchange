@@ -201,6 +201,7 @@ export function useLiveRoom(liveId: string, userId: string) {
         })) as LiveBeat;
         if (!alive.current) return;
         misses = 0;
+        if (!("over" in reply)) reply.extras ??= { slow: 0, pinned: null, vote: null };
         if ("over" in reply) { setOver(reply.over); alive.current = false; disconnect(); dropCamera(); return; }
         sync(reply);
         latest.current = reply; setState(reply);

@@ -6,7 +6,7 @@ const NativeButton: ButtonComponent = (props) => <button {...props} />;
 type Activity = {
   id: string;
   actor_id: string;
-  kind: "follow" | "like" | "comment" | "message" | "group_invite";
+  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live";
   chat_id: string | null;
   created_at: string;
   read_at: string | null;
@@ -17,6 +17,7 @@ const labels = {
   comment: "commented on your post",
   message: "messaged you",
   group_invite: "invited you to a group chat",
+  live: "went live",
 };
 export function NotificationsPanel({
   client,
@@ -155,6 +156,7 @@ export function NotificationsPanel({
                 <time className="wc6-muted wc61-activity-time" dateTime={n.created_at}>
                   {new Date(n.created_at).toLocaleString()}
                 </time>
+                {n.kind === "live" && <a href="/live" className="wc61-activity-message" onClick={() => void read([n.id])}>See who's on</a>}
                 {n.chat_id && onOpenChat && (
                   <Button
                     className="wc6-action wc61-activity-message"
