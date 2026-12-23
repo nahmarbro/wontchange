@@ -32,7 +32,7 @@ function Tile({ name, avatar, stream, own, muted, quiet, off, place, tag, onBloc
     <div className={`relative min-h-0 min-w-0 overflow-hidden bg-neutral-900 ${place}`}>
       <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted={own || muted} className={`absolute inset-0 size-full object-cover ${showing ? "" : "opacity-0"} ${own ? "-scale-x-100" : ""}`} />
       {!showing && (
-        <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 text-white">
+        <div className={`absolute inset-0 grid justify-items-center gap-3 text-white ${tag === "top-24" ? "place-content-center" : "content-start justify-center pt-14"}`}>
           <div ref={face} className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={name} className="relative size-24 text-3xl" /></div>
           {!stream && <p className="text-xs text-white/70">{own ? "Starting…" : "Connecting…"}</p>}
         </div>
