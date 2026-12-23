@@ -7,6 +7,7 @@
 // ============================================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StaffIdentity } from "./wontchange-v5-staff";
+import { hasLeaked, LEAKED } from "../lib/leaked-password";
 import { cachedRole } from "../lib/role-cache";
 import {
   FollowButton as FollowV6,
@@ -2551,6 +2552,7 @@ function ResetPasswordForm_impl({ supabase }: { supabase: SupabaseLike }) {
     setBusy(true);
     setMessage("");
     try {
+      if (await hasLeaked(password)) { setMessage(LEAKED); return; }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setPassword("");

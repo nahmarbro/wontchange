@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { resetPhonePassword } from "@/lib/wontchange-v64-phone.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { hasLeaked, LEAKED } from "@/lib/leaked-password";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -43,6 +45,7 @@ function Auth() {
     try {
       const cleanEmail = email.trim();
       if (mode === "up") {
+        if (await hasLeaked(password)) { setMsg(LEAKED); return; }
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
@@ -63,7 +66,11 @@ function Auth() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
         if (error) setMsg(error.message);
-        else navigate({ to: "/settings" });
+        else {
+          // They're in either way. This only tells them, so nobody gets locked out.
+          void hasLeaked(password).then((leaked) => { if (leaked) toast.warning("Your password has shown up in a leak from another site. Change it soon: sign out, then tap Forgot password.", { duration: 15_000 }); });
+          navigate({ to: "/settings" });
+        }
       }
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -109,7 +116,7 @@ function Auth() {
           <input required pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers or _" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="USERNAME" aria-label="Username" autoComplete="username" autoCapitalize="none" className={field} />
         )}
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="EMAIL" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" className={field} />
-        <input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} className={field} />
+        <input required minLength={mode === "up" ? 8 : 6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} className={field} />
         <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3.5 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
           {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
         </button>
