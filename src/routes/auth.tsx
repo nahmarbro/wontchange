@@ -116,7 +116,7 @@ function Auth() {
           <input required pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers or _" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="USERNAME" aria-label="Username" autoComplete="username" autoCapitalize="none" className={field} />
         )}
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="EMAIL" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" className={field} />
-        <input required minLength={mode === "up" ? 8 : 6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} className={field} />
+        <input required minLength={mode === "up" ? 7 : 6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} className={field} />
         <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3.5 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
           {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
         </button>
