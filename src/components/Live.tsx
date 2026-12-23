@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
-import { cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
+import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, takeOffLive } from "@/lib/live.functions";
 import type { LiveList, LiveStaffState } from "@/lib/live";
@@ -182,7 +182,7 @@ export function LiveRoom({ liveId, userId }: { liveId: string; userId: string })
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+  return <LiveRoomView state={state} userId={userId} streams={room.streams} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

@@ -13,7 +13,7 @@ export type LiveActions = {
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
 const pill = "rounded-full px-4 py-2.5 text-xs font-bold disabled:opacity-40";
 
-function Tile({ person: p, avatar, stream, own, quiet, off, shareAllowed, place, onBlocked }: { person: LivePerson; avatar: string | null; stream: MediaStream | null; own: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
+function Tile({ person: p, avatar, stream, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { person: LivePerson; avatar: string | null; stream: MediaStream | null; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
   const video = useRef<HTMLVideoElement>(null), sound = useRef<HTMLAudioElement>(null), tile = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (video.current) { video.current.srcObject = stream; if (stream) void video.current.play()?.catch(() => undefined); }
@@ -36,7 +36,7 @@ function Tile({ person: p, avatar, stream, own, quiet, off, shareAllowed, place,
     <div ref={tile} className={`wc-live-tile relative min-h-0 min-w-0 rounded-3xl ${place}`}>
       <div className="absolute inset-0 overflow-hidden rounded-3xl bg-neutral-900">
         {!showing && avatar && <img src={avatar} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-35 blur-2xl" />}
-        <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${own && !p.screen ? "-scale-x-100" : ""}`} />
+        <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${mirror ? "-scale-x-100" : ""}`} />
         {!own && <audio ref={sound} autoPlay muted={p.muted} />}
         {!showing && (
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-4 text-white">
@@ -83,8 +83,8 @@ function layout(stage: LivePerson[], shown: LivePerson | undefined) {
   return { grid: stage.length === 2 ? "grid-cols-2" : stage.length === 4 ? "grid-cols-2 grid-rows-2" : "", place: () => "" };
 }
 
-export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, sharing, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar }: {
-  state: LiveState; userId: string; streams: Record<string, MediaStream>; mine: MediaStream | null; quiet: boolean; camOff: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
+export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, backCam, sharing, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar }: {
+  state: LiveState; userId: string; streams: Record<string, MediaStream>; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice, allow } = state;
@@ -124,7 +124,7 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, shar
       {(trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
 
       <div ref={stageRef} className={`relative mx-3 mt-3 grid min-h-0 flex-1 gap-2 ${grid}`}>
-        {people.map((p, i) => <Tile key={p.id} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} stream={p.user_id === userId ? mine : streams[p.id] ?? null} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
+        {people.map((p, i) => <Tile key={p.id} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam} stream={p.user_id === userId ? mine : streams[p.id] ?? null} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-5 py-3 text-sm font-bold text-black">Tap for sound</button>}
       </div>

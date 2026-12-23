@@ -39,8 +39,21 @@ function blankVideo() {
 }
 export const cameraOff = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !track || blanks.has(track); };
 
+/** Tracks from the back camera. Only the selfie camera is shown to you like a mirror. */
+const rear = new WeakSet<MediaStreamTrack>();
+export const backCamera = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !!track && rear.has(track); };
+
 const MIC = { echoCancellation: true, noiseSuppression: true };
 const picture = (facing: "user" | "environment") => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } });
+
+async function openLens(facing: "user" | "environment") {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: picture(facing) }).catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
+  const track = stream.getVideoTracks()[0];
+  // Go by the camera we really got: a laptop asked for its back camera still opens the front one.
+  const got = track?.getSettings().facingMode;
+  if (track && (got ? got === "environment" : facing === "environment" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))) rear.add(track);
+  return track;
+}
 
 /** `off` starts with just your microphone. The phone's camera isn't touched until you turn it on. */
 export async function openCamera(voice: boolean, off = false) {
@@ -211,7 +224,7 @@ export function useLiveRoom(liveId: string, userId: string) {
         if (track) { track.enabled = !quietRef.current; await swap(track); }
       }
       if (lost(camera.current?.getVideoTracks()[0])) {
-        const track = (await navigator.mediaDevices.getUserMedia({ video: picture("user") })).getVideoTracks()[0];
+        const track = await openLens(backCamera(camera.current) ? "environment" : "user");
         if (track) await swap(track);
       }
     };
@@ -240,12 +253,10 @@ export function useLiveRoom(liveId: string, userId: string) {
     flip: async () => {
       const old = camera.current?.getVideoTracks()[0];
       if (!old || blanks.has(old) || screen.current) return;
-      const facing = old.getSettings().facingMode === "environment" ? "user" : "environment";
+      const facing = rear.has(old) ? "user" : "environment";
       // Phones can only open one camera at a time.
       old.stop();
-      const next = await navigator.mediaDevices.getUserMedia({ video: picture(facing) })
-        .catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
-      const track = next.getVideoTracks()[0];
+      const track = await openLens(facing);
       if (track) await swap(track);
     },
     setCamera: async (on: boolean) => {
@@ -253,7 +264,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (screen.current) await stopShare();
       if (cameraOff(camera.current) !== on) return;
       if (!on) return swap(blankVideo());
-      const track = (await navigator.mediaDevices.getUserMedia({ video: picture("user") })).getVideoTracks()[0];
+      const track = await openLens("user");
       if (track) await swap(track);
     },
     setSharing: async (on: boolean) => {

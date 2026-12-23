@@ -130,9 +130,9 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
   me: { role: "watching", muted: false, host: false, staff: false, can_talk: true, ...me }, host: { id: "h", username: "nova", avatar_url: null },
   stage: [{ id: "p1", user_id: "h", username: "nova", avatar_url: null, muted: false, quiet: false, cam_off: false, screen: false, share_muted: false, share_off: false, kinds: ["audio", "video"], key: "k" }], ...extra,
 });
-const room = (s: LiveState, userId = "me", camOff = false, canShare = true) => {
+const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false) => {
   const act = Object.fromEntries(["leave", "end", "ask", "setCamera", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
-  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} sharing={false} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
+  render(<LiveRoomView state={s} userId={userId} streams={{}} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={false} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} />);
   return act;
 };
 
@@ -225,4 +225,14 @@ it("keeps the host's settings away from everyone else, and says why phones can't
   expect(screen.queryByLabelText("Say something")).toBeNull();
   fireEvent.click(screen.getByLabelText("Settings"));
   expect(screen.queryByRole("switch", { name: "Let people chat" })).toBeNull();
+});
+
+it("shows your selfie camera like a mirror, but not your back camera or other people", () => {
+  const flipped = () => [...document.querySelectorAll("video")].map((v) => v.className.includes("-scale-x-100"));
+  const two = { stage: [...state({}).stage, { ...state({}).stage[0]!, id: "p2", user_id: "z", username: "zed" }] };
+  room(state({ host: true, role: "stage" }, two), "h");
+  expect(flipped()).toEqual([true, false]);
+  cleanup();
+  room(state({ host: true, role: "stage" }, two), "h", false, true, true);
+  expect(flipped()).toEqual([false, false]);
 });
