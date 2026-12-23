@@ -163,6 +163,8 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
   const { grid, place } = layout(people, sharer);
   const own = people.find((p) => p.user_id === userId);
   const shareStopped = !!own && (own.share_off || !mayShare(own));
+  // Leave room to actually see the outfit.
+  const rating = extras.vote?.kind === "fit" && extras.vote.open;
   const canChat = me.can_talk && (allow.chat || me.host);
 
   return (
@@ -189,11 +191,11 @@ export function LiveRoomView({ state, userId, streams, mine, quiet, camOff, back
       <Floating total={state.hearts} />
 
       <div className="relative z-10 grid grid-cols-1 gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        {!hideChat && extras.pinned && (
+        {!hideChat && !rating && extras.pinned && (
           <p className="flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-sm"><Pin aria-label="Pinned" className="size-4 shrink-0" /><span className="min-w-0 flex-1 break-words"><strong>{extras.pinned.username}</strong> {extras.pinned.body}</span>{me.host && <button type="button" aria-label="Unpin" disabled={busy} onClick={() => act.pin(null)} className="grid size-8 shrink-0 place-items-center"><X aria-hidden className="size-4" /></button>}</p>
         )}
         {!hideChat && (
-          <ul ref={chat} aria-label="Live chat" className="mr-14 h-[22dvh] space-y-2 overflow-y-auto text-sm">
+          <ul ref={chat} aria-label="Live chat" className={`mr-14 space-y-2 overflow-y-auto text-sm ${rating ? "h-[8dvh]" : "h-[22dvh]"}`}>
             {!state.chat.length && <li className="text-white/60">No messages yet.</li>}
             {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5"><span className="block text-[11px] font-bold text-white/70">{m.username}</span>{m.body}</p>{me.host && extras.pinned?.id !== m.id && <button type="button" aria-label={`Pin ${m.username}'s message`} disabled={busy} onClick={() => act.pin(m.id)} className="grid size-8 shrink-0 place-items-center text-white/60"><Pin aria-hidden className="size-4" /></button>}</li>)}
           </ul>
