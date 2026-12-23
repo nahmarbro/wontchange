@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Radio, X } from "lucide-react";
+import { Eye, Pin, Radio, X } from "lucide-react";
 import { toast } from "sonner";
 import { BackgroundSettings } from "@/components/BackgroundSettings";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
@@ -22,20 +22,35 @@ const livesQuery = (userId: string) => ({ queryKey: ["lives", userId], queryFn: 
 // Your camera from the "go live" screen, handed to the room so it doesn't switch off and on again.
 let handoff: { id: string; stream: MediaStream } | null = null;
 
-/** Rings at the top of the feed for lives you can join. */
-export function LiveRow({ userId }: { userId: string }) {
+/** Every live you can join. A row you can swipe on the feed, and a full grid on the live page. */
+export function LivePanel({ userId, grid = false }: { userId: string; grid?: boolean }) {
+  const qc = useQueryClient();
   const lives = useQuery(livesQuery(userId));
+  const pin = useMutation({ mutationFn: (v: { id: string; on: boolean }) => liveRpc("wc70_pin_live", { p_live: v.id, p_on: v.on }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["lives", userId] }), onError: problem });
   // The feed should never depend on this loading.
-  if (!lives.data) return null;
+  if (!lives.data || (!lives.data.on && !lives.data.lives.length)) return null;
+  const { lives: list, on, can_pin } = lives.data;
+  const size = grid ? "min-h-52" : "h-52 w-[15.5rem] shrink-0 snap-start";
   return (
-    <section aria-label="Live now" className="mt-8 flex gap-4 overflow-x-auto pb-1">
-      {lives.data.on && <Link to="/live" className="grid w-16 shrink-0 justify-items-center gap-1.5 text-center text-xs"><span className="grid size-16 place-items-center rounded-full border border-dashed border-border bg-card"><Radio aria-hidden className="size-6" /></span>Go live</Link>}
-      {lives.data.lives.map((l) => (
-        <Link key={l.id} to="/live/$id" params={{ id: l.id }} aria-label={`@${l.username} is live: ${l.title}`} className="grid w-16 shrink-0 justify-items-center gap-1.5 text-center text-xs">
-          <span className="wc-live-ring relative rounded-full p-[3px]"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-[58px] border-2 border-background text-lg" /><span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-[#e5173f] px-1.5 text-[9px] font-bold text-white">{l.reports ? "REPORTED" : "LIVE"}</span></span>
-          <span className="w-full truncate">{l.username}</span>
-        </Link>
-      ))}
+    <section aria-label="Live now" className={grid ? "" : "mt-10"}>
+      <h2 className="flex items-center gap-3 font-display text-base font-bold tracking-wider after:h-px after:flex-1 after:bg-border">{list.length > 0 && <span aria-hidden className="wc-live-ring size-2.5 rounded-full" />}LIVE NOW{list.length > 0 && <span className="font-sans text-sm font-medium tracking-normal text-muted-foreground">{list.length}</span>}</h2>
+      <div className={grid ? "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "wc-feed-row -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 [scroll-padding-inline:1rem] sm:mx-0 sm:px-0"}>
+        {!grid && on && <Link to="/live" className={`grid place-content-center justify-items-center gap-3 rounded-2xl border border-dashed border-border bg-card text-sm font-bold transition-colors hover:border-foreground ${list.length ? "h-52 w-32 shrink-0 snap-start" : "h-28 w-full"}`}><Radio aria-hidden className="size-7" />Go live</Link>}
+        {grid && !list.length && <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">Nobody's live right now. Start one and your friends will see it here.</p>}
+        {list.map((l) => (
+          <article key={l.id} className={`relative isolate overflow-hidden rounded-2xl border bg-neutral-900 text-white ${l.pinned ? "border-white/60" : "border-border"} ${size}`}>
+            {l.avatar_url && <img src={liveAvatar(l.avatar_url) ?? undefined} alt="" className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-50 blur-2xl" />}
+            <Link to="/live/$id" params={{ id: l.id }} aria-label={`@${l.username} is live: ${l.title}`} className="flex size-full flex-col justify-end bg-gradient-to-t from-black/85 via-black/20 to-black/40 p-4">
+              <span className="absolute left-3 top-3 flex items-center gap-1.5 text-[11px] font-bold"><span className="rounded-full bg-[#e5173f] px-2 py-0.5">{l.reports ? "REPORTED" : "LIVE"}</span><span className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5"><Eye aria-label="Watching" className="size-3" />{l.watching}</span></span>
+              <span className="wc-live-ring absolute left-1/2 top-[4.75rem] -translate-x-1/2 -translate-y-1/3 rounded-full p-[3px]"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-16 border-2 border-black text-lg" /></span>
+              <span className="block truncate text-base font-bold">{l.title}</span>
+              <span className="block truncate text-xs text-white/80">@{l.username}, {l.movie ? "movie night" : l.voice ? "voice only" : l.is_public ? "public" : "friends"}</span>
+            </Link>
+            {can_pin && l.mine ? <button type="button" aria-pressed={!!l.pinned} disabled={pin.isPending} onClick={() => pin.mutate({ id: l.id, on: !l.pinned })} className={`absolute right-2 top-2 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${l.pinned ? "bg-white text-black" : "bg-black/60"}`}><Pin aria-hidden className="size-3.5" />{l.pinned ? "Pinned" : "Pin to top"}</button>
+              : l.pinned && <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1.5"><Pin aria-label="Pinned" className="size-3.5" /></span>}
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
@@ -95,11 +110,6 @@ export function GoLive({ userId }: { userId: string }) {
   return (
     <div className="grid grid-cols-1 gap-8">
       {dock.hosting && dock.id && <Link to="/live/$id" params={{ id: dock.id }} className="flex items-center gap-3 rounded-xl bg-[#e5173f] p-4 text-sm font-bold text-white"><Radio aria-hidden className="size-5" />You're live right now. Go back to it</Link>}
-      {list && list.lives.length > 0 && (
-        <section className="grid gap-3"><h2 className="font-display text-sm font-bold">On now</h2>
-          {list.lives.map((l) => <Link key={l.id} to="/live/$id" params={{ id: l.id }} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-11" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{l.title}</span><span className="block truncate text-xs text-muted-foreground">@{l.username}, {l.is_public ? "public" : "friends"}, {l.watching} watching</span></span>{l.reports > 0 && <span className="text-xs font-bold text-destructive">{l.reports} reported</span>}</Link>)}
-        </section>
-      )}
       {(lives.isError || (list && ready.data && !open)) && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm">{lives.isError ? "Lives aren't available right now." : list && !list.on ? "Lives are paused right now." : "Live isn't set up yet."}</p>}
       {open && !dock.hosting && (
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (title.trim() && agreed) go.mutate(); }}>

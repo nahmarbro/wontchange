@@ -1,5 +1,5 @@
 import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
-import { GoLive } from "@/components/Live";
+import { GoLive, LivePanel } from "@/components/Live";
 
 export const Route = createFileRoute("/_authenticated/live/")({
   head: () => ({
@@ -20,9 +20,13 @@ export const Route = createFileRoute("/_authenticated/live/")({
 function LiveHome() {
   const { userId } = Route.useRouteContext();
   return (
-    <main className="mx-auto max-w-xl px-5 py-10">
-      <h1 className="mb-8 font-display text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">GO LIVE.</h1>
-      <GoLive userId={userId} />
+    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-12">
+      <h1 className="mb-8 font-display text-5xl font-extrabold leading-none tracking-tight sm:text-6xl">LIVE.</h1>
+      <LivePanel userId={userId} grid />
+      <div className="mx-auto mt-14 max-w-xl">
+        <h2 className="mb-6 flex items-center gap-4 font-display text-base font-bold tracking-wider after:h-px after:flex-1 after:bg-border">GO LIVE</h2>
+        <GoLive userId={userId} />
+      </div>
     </main>
   );
 }

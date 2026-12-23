@@ -54,7 +54,7 @@ function useSound(stream: MediaStream | null, person: string, onBlocked: (sound:
   return ref;
 }
 
-function Tile({ mini, tight, glow, voicesOff, onVoicesOff, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; tight: boolean; glow: string | undefined; voicesOff: boolean; onVoicesOff: (off: boolean) => void; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
+function Tile({ mini, tight, focused, aside, onFocus, glow, voicesOff, onVoicesOff, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; tight: boolean; /** Picked to be the big one. */ focused: boolean; /** Small, because somebody else was picked. */ aside: boolean; onFocus?: () => void; glow: string | undefined; voicesOff: boolean; onVoicesOff: (off: boolean) => void; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
   const video = useRef<HTMLVideoElement>(null), tile = useRef<HTMLDivElement>(null);
   // Sound plays on its own, not inside the video: phones pause videos when you leave the app, but let sound carry on.
   const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
@@ -95,10 +95,11 @@ function Tile({ mini, tight, glow, voicesOff, onVoicesOff, person: p, avatar, st
     <div ref={tile} style={{ "--glow": glow } as CSSProperties} className={`wc-live-tile min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative ${tight ? "rounded-xl" : "rounded-3xl"} ${place}`}`}>
       <div className={`absolute inset-0 overflow-hidden ${full ? "" : tight ? "rounded-xl" : "rounded-3xl"} bg-neutral-900`} onDoubleClick={shared ? () => grow(!big) : undefined}>
         {!showing && avatar && <img src={avatar} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-35 blur-2xl" />}
-        <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${mirror ? "-scale-x-100" : ""}`} />
+        <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen || focused ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${mirror ? "-scale-x-100" : ""}`} />
         {!own && <audio ref={sound} data-voice autoPlay muted={p.muted || voicesOff} />}
         {!own && <audio ref={screen} data-screen-sound autoPlay muted={hushed || p.share_muted || !shared} />}
-        {shared && !mini && (
+        {onFocus && !full && <button type="button" aria-pressed={focused} aria-label={focused ? "Back to everyone" : `Make @${p.username} big`} onClick={onFocus} className="absolute inset-0 z-[5] rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white" />}
+        {shared && !mini && !aside && (
           <div className={`absolute right-2 z-10 flex gap-2 ${full ? "top-[max(0.5rem,env(safe-area-inset-top))]" : "top-2"}`}>
             <button type="button" aria-pressed={voicesOff} onClick={() => onVoicesOff(!voicesOff)} className={`flex h-11 items-center gap-2 rounded-full px-4 text-xs font-bold ${voicesOff ? "bg-white text-black" : "bg-black/60 text-white"}`}>{voicesOff ? "Unmute voices" : "Mute voices"}</button>
             {(!own || shareSound !== "none") && <button type="button" aria-pressed={!heard} disabled={p.share_muted} aria-label={p.share_muted ? "The host muted this screen" : heard ? (own ? "Mute your screen's sound for everyone" : "Mute this screen for you") : own ? "Unmute your screen's sound" : "Unmute this screen"} onClick={() => (own ? onShareSound(!heard) : setHushed(!hushed))} className={corner}>{heard && !p.share_muted ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}</button>}
@@ -318,7 +319,10 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   // Watching something together: hear the screen without everybody talking over it. Only for you, and only while it lasts.
   const [voicesOff, setVoicesOff] = useState(false), shownNow = !!sharer;
   useEffect(() => { if (!shownNow) setVoicesOff(false); }, [shownNow]);
-  const { grid, place } = mini ? miniLayout(people, sharer) : layout(people, sharer);
+  // Tap somebody to make them the big one, and again to go back. Only you see it that way.
+  const [focus, setFocus] = useState<string | null>(null);
+  const single = mini || people.length < 2 ? undefined : people.find((p) => p.user_id === focus);
+  const { grid, place } = mini ? miniLayout(people, sharer) : layout(people, single ?? sharer);
   // Lots of people means small tiles, with smaller pictures and names to match.
   const tight = mini || people.length > 4;
   const own = people.find((p) => p.user_id === userId);
@@ -348,7 +352,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
       <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : tight ? "mx-3 mt-3 gap-1.5" : "mx-3 mt-3 gap-2"} ${grid}`}>
-        {people.map((p, i) => <Tile key={p.id} mini={mini} tight={tight} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
+        {people.map((p, i) => <Tile key={p.id} mini={mini} tight={tight && single?.id !== p.id} focused={single?.id === p.id} aside={!!single && single.id !== p.id} onFocus={mini || people.length < 2 ? undefined : () => setFocus(single?.id === p.id ? null : p.user_id)} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
         {mini && <button type="button" aria-label="Back to the live" {...corner.handle} onClick={() => { if (corner.dragged.current) corner.dragged.current = false; else act.expand(); }} className="absolute inset-0 z-10 touch-none rounded-2xl"><span className="absolute left-2.5 top-2.5 rounded-full bg-[#e5173f] px-2 py-0.5 text-[11px] font-bold">LIVE</span></button>}
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}

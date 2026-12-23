@@ -207,6 +207,11 @@ Supabase's leaked password setting needs the Pro plan, and the owner stays on fr
 - `Curtains.tsx` plays once per visit when the host turns movie night on (`wc70_lives.movie_night`, `wc71_movie_night()`). It's separate from movie mode, which is about screen share sound.
 - The owner wants swearing and the casual "-a" n-word allowed in live chat only. `liveChatText()` and the `LIVE_CHAT` note in `moderation.server.ts` do it. The hard R, other slurs, hate and threats stay blocked, and nothing changed outside live chat.
 
+## Claude update: lives panel, pinning and picking one person (2026-12-23)
+- `LivePanel` lists every live you can join: a row on the feed, a grid on `/live`. LIVE is in the menu for signed-in people.
+- Only the owner (`wc3_roles.role = 'owner'`) can pin, and only their own live. `wc70_pin_live()` checks both.
+- Tapping somebody in a live makes them the big one, only for the person who tapped.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

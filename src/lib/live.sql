@@ -61,7 +61,9 @@ alter table public.wc70_people
 alter table public.wc70_lives
   add column if not exists allow_ask boolean not null default true,
   add column if not exists allow_chat boolean not null default true,
-  add column if not exists allow_share boolean not null default true;
+  add column if not exists allow_share boolean not null default true,
+  add column if not exists movie_night boolean not null default false,
+  add column if not exists pinned boolean not null default false;
 create index if not exists wc70_people_user on public.wc70_people (user_id);
 
 create table if not exists public.wc70_chat (
@@ -244,17 +246,32 @@ begin
 end $$;
 
 -- Lives you can open right now. Staff also see reported ones.
+-- The app's one owner. Admins and moderators don't count.
+create or replace function public.wc70_is_owner(p_user uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.wc3_roles r where r.user_id = p_user and r.role = 'owner');
+$$;
+-- The owner can keep their own live at the top of everyone's list.
+create or replace function public.wc70_pin_live(p_live uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.wc61_assert_active();
+  if not public.wc70_is_owner(auth.uid()) then raise exception 'Only the owner can pin a live'; end if;
+  update public.wc70_lives set pinned = coalesce(p_on, false) where id = p_live and host_id = auth.uid() and ended_at is null;
+  if not found then raise exception 'You can only pin your own live'; end if;
+end $$;
+
 create or replace function public.wc70_list() returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
     'can_public', (select s.public_on and s.lives_on from public.wc70_settings s) and public.wc70_is_adult(auth.uid()),
-    'on', ((select s.lives_on from public.wc70_settings s) or public.is_staff(auth.uid())) and not public.wc70_over_limit(),
-    'lives', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title, 'is_public', x.is_public, 'voice', x.voice, 'mine', x.host_id = auth.uid(),
+    'on', ((select s.lives_on from public.wc70_settings s) or public.is_staff(auth.uid())) and not public.wc70_over_limit(), 'can_pin', public.wc70_is_owner(auth.uid()),
+    'lives', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title, 'is_public', x.is_public, 'voice', x.voice, 'mine', x.host_id = auth.uid(), 'pinned', x.pinned, 'movie', x.movie_night,
         'username', u.username, 'avatar_url', u.avatar_url,
         'reports', case when public.is_staff(auth.uid()) then (select count(*) from public.wc70_reports r where r.live_id = x.id) else 0 end,
         'watching', (select count(*) from public.wc70_people w where w.live_id = x.id and w.role in ('watching', 'asking') and w.beat_at > now() - interval '30 seconds'))
-        order by x.is_public, x.started_at desc)
-      from (select * from public.wc70_lives l where l.ended_at is null and l.beat_at > now() - interval '2 minutes' order by l.started_at desc limit 40) x
+        order by x.pinned desc, x.is_public, x.started_at desc)
+      from (select * from public.wc70_lives l where l.ended_at is null and l.beat_at > now() - interval '2 minutes' order by l.pinned desc, l.started_at desc limit 40) x
       join public.profiles u on u.id = x.host_id
       where public.wc70_can_watch(auth.uid(), x.id)), '[]'::jsonb));
 $$;
@@ -508,7 +525,7 @@ do $$ declare t text; f record; begin
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc70\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname in ('wc70_beat', 'wc70_list', 'wc70_ask', 'wc70_answer', 'wc70_mute', 'wc70_options', 'wc70_share', 'wc70_staff', 'wc70_set_switch', 'wc70_set_adult') then
+    if f.proname in ('wc70_beat', 'wc70_list', 'wc70_pin_live', 'wc70_ask', 'wc70_answer', 'wc70_mute', 'wc70_options', 'wc70_share', 'wc70_staff', 'wc70_set_switch', 'wc70_set_adult') then
       execute format('grant execute on function %s to authenticated', f.sig);
     else
       execute format('grant execute on function %s to service_role', f.sig);

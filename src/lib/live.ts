@@ -16,8 +16,8 @@ export type LiveState = {
   chat: { id: string; user_id: string; username: string; avatar_url: string | null; body: string }[];
 };
 export type LiveBeat = LiveState | { over: string };
-export type LiveListing = { id: string; title: string; is_public: boolean; voice: boolean; mine: boolean; username: string; avatar_url: string | null; reports: number; watching: number };
-export type LiveList = { can_public: boolean; on: boolean; lives: LiveListing[] };
+export type LiveListing = { id: string; title: string; is_public: boolean; voice: boolean; mine: boolean; username: string; avatar_url: string | null; reports: number; watching: number; pinned?: boolean; movie?: boolean };
+export type LiveList = { can_public: boolean; on: boolean; /** Only the owner can pin, and only their own live. */ can_pin?: boolean; lives: LiveListing[] };
 export type LiveStaffState = { admin: boolean; lives_on: boolean; public_on: boolean; month_gb: number; used_gb: number; checks_left: number; adults: { id: string; username: string }[] };
 
 /** Host included. The database has the same number in wc70_answer() and wc72_step_up(). */

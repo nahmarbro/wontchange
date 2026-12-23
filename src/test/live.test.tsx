@@ -27,7 +27,7 @@ vi.mock("@/components/ProfileBits", () => ({ ProfileAvatar: () => null }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children, ...p }: { children: React.ReactNode }) => <a href="/" aria-label={(p as Record<string, string>)["aria-label"]}>{children}</a>, useNavigate: () => h.navigate }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { GoLive, LiveRow } from "@/components/Live";
+import { GoLive, LivePanel } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { PANEL, REPORT_REASONS, type LiveState } from "@/lib/live";
 import { pictureFor } from "@/lib/live-media";
@@ -115,7 +115,7 @@ it("says live isn't set up when the keys are missing, and checks the title", asy
 
 it("leaves the feed alone if lives can't load, and keeps public locked until approved", async () => {
   h.client.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
-  const row = wrap(<LiveRow userId="me" />);
+  const row = wrap(<LivePanel userId="me" />);
   await waitFor(() => expect(h.client).toHaveBeenCalled());
   await new Promise((r) => setTimeout(r, 20));
   expect(row.container).toBeEmptyDOMElement();
@@ -503,4 +503,29 @@ it("opens a movie night with curtains once, and lets you skip them", () => {
   expect(screen.queryByLabelText("Skip the curtains")).toBeNull();
   act.resize(true); act.resize(false);
   expect(screen.getAllByText("hang")).toHaveLength(1);
+});
+
+it("shows every live in order, and gives only the owner a pin, only on their own", async () => {
+  const live = (id: string, extra = {}) => ({ id, title: `t${id}`, is_public: false, voice: false, mine: false, username: `u${id}`, avatar_url: null, reports: 0, watching: 2, pinned: false, movie: false, ...extra });
+  h.client.mockResolvedValue({ data: { can_public: false, on: true, can_pin: true, lives: [live("1", { mine: true }), live("2")] }, error: null });
+  const panel = wrap(<LivePanel userId="me" />);
+  expect(await screen.findAllByRole("article")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Pin to top" }));
+  await waitFor(() => expect(h.client).toHaveBeenCalledWith("wc70_pin_live", { p_live: "1", p_on: true }));
+  panel.unmount();
+  h.client.mockResolvedValue({ data: { can_public: false, on: true, can_pin: false, lives: [live("3", { mine: true })] }, error: null });
+  wrap(<LivePanel userId="you" />);
+  expect(await screen.findByText("t3")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Pin/ })).toBeNull();
+});
+
+it("makes one person big when you tap them, and puts everyone back on a second tap", () => {
+  const two = ["a", "b"].map((id) => ({ ...state({}).stage[0]!, id, user_id: `u-${id}`, username: id }));
+  room(state({}, { stage: two }));
+  fireEvent.click(screen.getByLabelText("Make @b big"));
+  const tiles = [...document.querySelectorAll(".wc-live-tile")];
+  expect(tiles[1]!.className).toContain("order-first");
+  expect(document.querySelectorAll("audio[data-voice]")).toHaveLength(2);
+  fireEvent.click(screen.getByLabelText("Back to everyone"));
+  expect(tiles[1]!.className).not.toContain("order-first");
 });

@@ -189,6 +189,7 @@ export function SiteHeader() {
         <Link to="/" className={navClass} activeProps={active} activeOptions={{ exact: true }}>
           FEED
         </Link>
+        {user && <Link to="/live" className={navClass} activeProps={active}>LIVE</Link>}
         <Link to="/explore" className={navClass} activeProps={active}>EXPLORE</Link>
         <Link to="/fit" className={navClass} activeProps={active}>FIT</Link>
         <Link to="/challenges" className={navClass} activeProps={active}>CHALLENGES</Link>

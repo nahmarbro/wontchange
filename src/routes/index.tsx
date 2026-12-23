@@ -9,7 +9,7 @@ import { profileByIdQuery } from "@/lib/profiles";
 import { PostCard } from "@/components/PostCard";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
-import { LiveRow } from "@/components/Live";
+import { LivePanel } from "@/components/Live";
 import { NextPlan } from "@/components/Plans";
 import { TurnOnAlerts } from "@/components/TurnOnAlerts";
 import { DailyQuestion } from "@/components/DailyQuestion";
@@ -86,7 +86,7 @@ function Feed() {
       {composing && user && <div className="mt-6"><Composer userId={user.id} onDone={() => setComposing(false)} /></div>}
 
       {user && <TurnOnAlerts />}
-      {user && <LiveRow userId={user.id} />}
+      {user && <LivePanel userId={user.id} />}
       {user && <NextPlan userId={user.id} />}
       <StoriesBar stories={stories} currentUserId={user?.id} />
       {user && <DailyQuestion userId={user.id} />}
