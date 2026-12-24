@@ -148,8 +148,8 @@ describe("lighter on looks, strict on harm", () => {
 describe("swearing", () => {
   beforeEach(() => { review.mockReset(); review.mockRejectedValue(new Error("no key")); configureWorkersSafetyAI(undefined); });
   it("is fine in posts, names and chats, but slurs and threats aren't", async () => {
-    for (const text of ["fuck it we ball", "my nigga got the fit", "[USERNAME] niggafromphilly\n[DISPLAY NAME] that nigga", "[SONG TITLE] Real Nigga"])
+    for (const text of ["fuck it we ball", "my nigga got the fit", "i hate niggas", "[USERNAME] niggafromphilly\n[DISPLAY NAME] that nigga", "[SONG TITLE] Real Nigga"])
       expect(await moderate(text)).toMatchObject({ allowed: true, needsReview: false });
-    for (const text of ["you nigger", "i hate niggas", "im going to kill you nigga"]) expect((await moderate(text)).allowed).toBe(false);
+    for (const text of ["you nigger", "i hate niggers", "im going to kill you nigga"]) expect((await moderate(text)).allowed).toBe(false);
   });
 });

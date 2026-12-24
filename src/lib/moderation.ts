@@ -93,9 +93,10 @@ const CASUAL = /n+[i1!|]+g{2,}(?:a+h?|uh)[sz]?/gi;
 /** Lets the casual word through everywhere (the owner's choice). Aimed at people with hate, it doesn't. */
 export function casualText(text: string): string {
   const plain = text.toLowerCase().replace(/[1!|]/g, "i").replace(/[^a-z]+/g, " "), word = "n+i+g{2,}[a-z]*?";
-  // Names have no spaces, so "ihateniggas" counts the same as "i hate niggas". Hanging out with people is fine.
+  // Names have no spaces, so "killallniggas" counts the same as "kill all niggas". Hanging out with people is fine, and so is
+  // "i hate niggas": people say it about whoever is annoying them (the owner's choice).
   const aimed = new RegExp(
-    `(?<!s)(?:kill|lynch) ?(?:(?:all|the|these|them|every|you) ?)*n+i+g{2,}|hang ?(?:(?:all|the|these|every) ?)+n+i+g{2,}|hate ?(?:all ?)?(?:the ?|these ?)?(?:black ?)?n+i+g{2,}|${word} ?(?:are|r) ?(?:all ?)?(?:animals|monkeys|apes|inferior|subhuman|less than)|${word} ?should ?(?:all ?)?(?:die|hang|burn|be (?:killed|shot|slaves))`,
+    `(?<!s)(?:kill|lynch) ?(?:(?:all|the|these|them|every|you) ?)*n+i+g{2,}|hang ?(?:(?:all|the|these|every) ?)+n+i+g{2,}|hate ?(?:all ?)?(?:the ?|these ?)?black ?n+i+g{2,}|${word} ?(?:are|r) ?(?:all ?)?(?:animals|monkeys|apes|inferior|subhuman|less than)|${word} ?should ?(?:all ?)?(?:die|hang|burn|be (?:killed|shot|slaves))`,
   );
   return aimed.test(plain) ? text : text.replace(CASUAL, "homie");
 }
