@@ -31,7 +31,7 @@ const colorOf = (c: Challenge) => c.kind === "daily"
   : WEEKLY[WEEKLY_PROMPTS.findIndex((p) => p.tag === c.tag) % WEEKLY.length]!;
 const DAY = 86_400_000;
 /** As big as fits without splitting its longest word. The display font is very wide. */
-const titleSize = (title: string) => `min(${Math.min(13, 88 / Math.max(...title.split(" ").map((w) => w.length))).toFixed(1)}vw, 5rem)`;
+const titleSize = (title: string) => `min(${Math.min(13, 78 / Math.max(...title.split(" ").map((w) => w.length))).toFixed(1)}vw, 5rem)`;
 
 /** The time right now, ticking. Empty until the page wakes up, so the server's clock never argues with the phone's. */
 function useClock() {
@@ -50,7 +50,7 @@ function Countdown({ challenge }: { challenge: Challenge }) {
     <div role="timer" aria-label={now === null ? "Time left" : timeLeft(challenge.endsAt, new Date(now))} className="flex gap-1.5">
       {parts.map(([n, word]) => (
         <span key={word} aria-hidden className="grid w-16 justify-items-center rounded-xl bg-black py-2 text-white">
-          <span className="font-display text-2xl font-extrabold leading-none tabular-nums">{n === null ? "--" : String(n).padStart(2, "0")}</span>
+          <span className="font-display text-xl font-extrabold leading-none tabular-nums">{n === null ? "--" : String(n).padStart(2, "0")}</span>
           <span className="mt-1 text-xs">{word}</span>
         </span>
       ))}
@@ -136,7 +136,7 @@ function Challenges() {
     <main className="overflow-x-clip pb-14">
       <div className="relative h-60 sm:h-72">
         <div aria-hidden className="wc-tape absolute -inset-x-4 top-36 rotate-[5deg] sm:rotate-[2.5deg] overflow-hidden whitespace-pre bg-white py-2.5 text-sm font-bold text-black sm:top-48"><span className="wc-tape-run inline-block">{words}{words}</span></div>
-        <h1 className="wc-tape absolute -inset-x-4 top-14 -rotate-[4deg] sm:-rotate-[1.5deg] bg-[#ffe600] py-3 text-center font-display text-[clamp(1.5rem,8.6vw,6rem)] font-extrabold leading-none tracking-tight text-black">CHALLENGES.</h1>
+        <h1 className="wc-tape absolute -inset-x-4 top-14 -rotate-[4deg] sm:-rotate-[1.5deg] bg-[#ffe600] py-3 text-center font-display text-[clamp(1.25rem,7.2vw,5.5rem)] font-extrabold leading-none tracking-tight text-black">CHALLENGES.</h1>
       </div>
       <div className="mx-auto max-w-3xl px-4">
         <p className="text-base">A new one every day and every week. Post your fit and it shows up here.</p>

@@ -19,7 +19,7 @@ export function FitHero({ winner }: { winner?: FitWin }) {
   return (
     <header className="relative isolate overflow-hidden rounded-3xl bg-[#ffc21a] p-5 text-black sm:p-10">
       <span aria-hidden className="wc-fit-rays absolute left-1/2 top-1/2 -z-10 aspect-square w-[220%] sm:w-[150%]" />
-      <h1 aria-label="Fit of the week" className="font-display text-[clamp(3.25rem,17vw,9rem)] font-extrabold leading-[0.82] tracking-tight"><span aria-hidden>FIT<span className="block text-[0.41em] leading-none">OF THE WEEK.</span></span></h1>
+      <h1 aria-label="Fit of the week" className="font-display text-[clamp(3.25rem,17vw,9rem)] font-extrabold leading-[0.82] tracking-tight"><span aria-hidden>FIT<span className="block text-[0.39em] leading-none">OF THE WEEK.</span></span></h1>
       {winner ? (
         <div className="mt-8 flex items-end justify-between gap-3">
           <div className="min-w-0">
