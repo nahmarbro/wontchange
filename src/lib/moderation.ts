@@ -38,7 +38,7 @@ export function normalize(text: string): string {
 
 type Rule = { re: RegExp; category: Category; severity: Exclude<Severity, "none">; reason: string };
 
-const GOODS = "(weed|bud|zaza|edibles|carts|pills|percs?|percocets?|xans?|xanax|addy|adderall|lean|molly|coke|cocaine|fent|fentanyl|meth|heroin|acid|shrooms|ketamine|drugs|guns?|glocks?|pistols?|ammo|switches)";
+const GOODS = "(weed|bud|zaza|edibles|carts|pills|percs?|percocets?|xans?|xanax|addy|adderall|lean|molly|coke|cocaine|fent|fentanyl|meth|heroin|acid|shrooms|ketamine|drugs|guns?|glocks?|pistols?|ammo)";
 
 // Patterns run on the normalized text and on a squashed copy without spaces.
 const RULES: Rule[] = [
