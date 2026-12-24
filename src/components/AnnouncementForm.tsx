@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { AnnouncementCard } from "@/components/AnnouncementCard";
 import { Button } from "@/components/ui/button";
 import { ANNOUNCEMENT_MAX_CHARS, publishAppAnnouncement } from "@/lib/posts.functions";
 
@@ -8,6 +9,8 @@ import { ANNOUNCEMENT_MAX_CHARS, publishAppAnnouncement } from "@/lib/posts.func
 export function AnnouncementForm() {
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
+  const [preview, setPreview] = useState(false);
+  const closePreview = useCallback(() => setPreview(false), []);
   const publishAnnouncement = useServerFn(publishAppAnnouncement);
   const qc = useQueryClient();
   const publish = useMutation({
@@ -44,6 +47,9 @@ export function AnnouncementForm() {
       />
       <p className="text-xs text-muted-foreground">{text.length.toLocaleString("en-US")} / {ANNOUNCEMENT_MAX_CHARS.toLocaleString("en-US")} characters</p>
       <p className="text-sm text-muted-foreground">Your announcement appears across the app for three hours. A reminder stays in Notifications.</p>
+      <p className="text-sm text-muted-foreground">Put the title on the first line with an empty line under it. A line in ALL CAPS starts a new colored box.</p>
+      <Button type="button" variant="outline" className="mr-2" disabled={!text.trim()} onClick={() => setPreview(true)}>Preview</Button>
+      {preview && <AnnouncementCard id="preview" text={text.trim()} onClose={closePreview} />}
       <Button type="submit" disabled={!text.trim() || publish.isPending}>
         {publish.isPending ? "Submitting…" : "Publish announcement"}
       </Button>

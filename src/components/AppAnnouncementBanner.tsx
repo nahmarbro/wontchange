@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnnouncementCard } from "@/components/AnnouncementCard";
 import { appAnnouncementQuery } from "@/lib/posts";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -55,28 +55,12 @@ function Announcement({ id, text, expiresAt }: { id: string; text: string; expir
     };
   }, [visible, paused, dismissed, expiresAt, id]);
 
-  function dismiss() {
+  const dismiss = useCallback(() => {
     try { localStorage.setItem(dismissedKey, id); } catch { /* Storage can be unavailable. */ }
     setDismissed(true);
-  }
+  }, [id]);
 
   if (!visible || dismissed || Date.parse(expiresAt) <= Date.now()) return null;
 
-  return (
-    <aside
-      aria-label="App update"
-      aria-live="polite"
-      onFocus={() => setPaused(true)}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
-      className="wc-announcement-pulse fixed inset-x-3 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto max-w-lg rounded-lg border border-primary bg-card p-4 text-card-foreground shadow-lg"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="font-display font-bold">APP UPDATE</h2>
-        <button type="button" aria-label="Dismiss announcement" className="-m-2 grid size-9 place-items-center rounded hover:bg-muted" onClick={dismiss}>
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <p className="mt-2 max-h-[65dvh] overflow-y-auto whitespace-pre-wrap break-words text-sm" tabIndex={0}>{text}</p>
-    </aside>
-  );
+  return <AnnouncementCard id={id} text={text} onClose={dismiss} onReading={setPaused} />;
 }

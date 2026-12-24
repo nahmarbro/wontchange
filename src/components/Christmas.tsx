@@ -46,7 +46,7 @@ export function LiveLights() {
   return day && on ? <Lights still /> : null;
 }
 
-function Lights({ still = false }: { still?: boolean }) {
+export function Lights({ still = false }: { still?: boolean }) {
   return (
     <div aria-hidden data-testid="lights" data-still={still} className="wc-xmas-lights">
       {Array.from({ length: 48 }, (_, i) => (
@@ -98,19 +98,28 @@ function Countdown() {
   );
 }
 
+function GiftBox({ paper, ribbon }: { paper: string; ribbon: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 100 100">
+      <rect x="14" y="44" width="72" height="50" rx="5" fill={paper} />
+      <rect x="43" y="44" width="14" height="50" fill={ribbon} />
+      <g className="wc-xmas-lid">
+        <path d="M50 28C38 8 20 12 24 22c3 7 16 7 26 6ZM50 28C62 8 80 12 76 22c-3 7-16 7-26 6Z" fill="none" stroke={ribbon} strokeWidth="6" strokeLinejoin="round" />
+        <rect x="8" y="28" width="84" height="19" rx="5" fill={paper} />
+        <rect x="8" y="41" width="84" height="6" rx="3" fill="#000" opacity="0.14" />
+        <rect x="43" y="28" width="14" height="19" fill={ribbon} />
+      </g>
+    </svg>
+  );
+}
+
+/** The present on an announcement, waiting to be unwrapped. */
+export const AnnouncementGift = () => <span aria-hidden className="wc-xmas-gift wc-xmas-news-gift" data-open="false" data-locked="false"><GiftBox paper="#ffd400" ribbon="#2457d6" /></span>;
+
 function Gift({ gift, open, locked, burst, picked, onPick }: { gift: (typeof GIFTS)[number]; open: boolean; locked: boolean; burst: boolean; picked: boolean; onPick: () => void }) {
   return (
     <button type="button" className="wc-xmas-gift" data-open={open} data-locked={locked} disabled={locked} aria-pressed={picked} aria-label={`${gift.name} gift${open ? ", opened" : locked ? ", opens at midnight" : ""}`} onClick={onPick}>
-      <svg aria-hidden viewBox="0 0 100 100">
-        <rect x="14" y="44" width="72" height="50" rx="5" fill={gift.paper} />
-        <rect x="43" y="44" width="14" height="50" fill={gift.ribbon} />
-        <g className="wc-xmas-lid">
-          <path d="M50 28C38 8 20 12 24 22c3 7 16 7 26 6ZM50 28C62 8 80 12 76 22c-3 7-16 7-26 6Z" fill="none" stroke={gift.ribbon} strokeWidth="6" strokeLinejoin="round" />
-          <rect x="8" y="28" width="84" height="19" rx="5" fill={gift.paper} />
-          <rect x="8" y="41" width="84" height="6" rx="3" fill="#000" opacity="0.14" />
-          <rect x="43" y="28" width="14" height="19" fill={gift.ribbon} />
-        </g>
-      </svg>
+      <GiftBox paper={gift.paper} ribbon={gift.ribbon} />
       {burst && <span aria-hidden className="wc-xmas-burst">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--a": `${i * 25.7}deg`, "--far": `${52 + (i % 3) * 16}px`, background: BULBS[i % BULBS.length] } as React.CSSProperties} />)}</span>}
       <span aria-hidden className="wc-xmas-tag">{open ? "Opened" : locked ? "Midnight" : "Open"}</span>
     </button>
