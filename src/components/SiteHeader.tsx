@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useBag } from "@/lib/bag";
 import { useUser } from "@/lib/session";
-import { isStaffQuery, profileByIdQuery } from "@/lib/profiles";
+import { isAdminQuery, isStaffQuery, profileByIdQuery } from "@/lib/profiles";
 import { supabase } from "@/integrations/supabase/client";
 import { useActivityBadges } from "@/components/wontchange-v61-activity";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,8 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const isFeed = useRouterState({ select: (state) => state.location.pathname === "/" });
   const profile = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
-  const admin = useQuery({ ...isStaffQuery(user?.id ?? ""), enabled: !!user });
+  const staff = useQuery({ ...isStaffQuery(user?.id ?? ""), enabled: !!user });
+  const admin = useQuery({ ...isAdminQuery(user?.id ?? ""), enabled: !!user });
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -207,11 +208,8 @@ export function SiteHeader() {
         <Link to="/music" className={navClass} activeProps={active}>
           MUSIC
         </Link>
-        {admin.data && (
-          <Link to="/backstage" className={navClass} activeProps={active}>
-            BACKSTAGE
-          </Link>
-        )}
+        {admin.data && <Link to="/admin" className={navClass} activeProps={active}>MODERATE</Link>}
+        {staff.data && <Link to="/backstage" className={navClass} activeProps={active}>BACKSTAGE</Link>}
         {user ? (
           <button type="button" onClick={signOut} className={navClass}>
             SIGN OUT
