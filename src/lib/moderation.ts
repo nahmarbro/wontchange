@@ -89,11 +89,15 @@ export function screenText(text: string): Verdict {
 }
 
 // The casual spelling people use with friends. The hard R is a slur wherever it shows up, so it isn't here.
-const CASUAL = /(?<![a-z])n+[i1!|]+g{2,}(?:a+h?|uh)[sz]?(?![a-z])/gi;
-/** Live chat between adults and older teens lets the casual word through. Aimed at people with hate, it doesn't. */
-export function liveChatText(text: string): string {
-  const aimed = /\b(?:kill|lynch|hang)\s+(?:(?:all|the|these|them|every|you)\s+)*n+i+g{2,}|\bhate\s+(?:all\s+)?(?:the\s+|these\s+)?(?:black\s+)?n+i+g{2,}/i;
-  return aimed.test(text.replace(/[1!|]/g, "i")) ? text : text.replace(CASUAL, "homie");
+const CASUAL = /n+[i1!|]+g{2,}(?:a+h?|uh)[sz]?/gi;
+/** Lets the casual word through everywhere (the owner's choice). Aimed at people with hate, it doesn't. */
+export function casualText(text: string): string {
+  const plain = text.toLowerCase().replace(/[1!|]/g, "i").replace(/[^a-z]+/g, " "), word = "n+i+g{2,}[a-z]*?";
+  // Names have no spaces, so "ihateniggas" counts the same as "i hate niggas". Hanging out with people is fine.
+  const aimed = new RegExp(
+    `(?<!s)(?:kill|lynch) ?(?:(?:all|the|these|them|every|you) ?)*n+i+g{2,}|hang ?(?:(?:all|the|these|every) ?)+n+i+g{2,}|hate ?(?:all ?)?(?:the ?|these ?)?(?:black ?)?n+i+g{2,}|${word} ?(?:are|r) ?(?:all ?)?(?:animals|monkeys|apes|inferior|subhuman|less than)|${word} ?should ?(?:all ?)?(?:die|hang|burn|be (?:killed|shot|slaves))`,
+  );
+  return aimed.test(plain) ? text : text.replace(CASUAL, "homie");
 }
 
 /** Combine verdicts: blocked if any is blocked, highest severity wins. */

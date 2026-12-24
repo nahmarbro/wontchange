@@ -136,7 +136,7 @@ export const sayInLive = createServerFn({ method: "POST" })
     // Cheap check first: no safety review for somebody who can't chat here anyway.
     if (!(await rpc<boolean>("wc70_can_talk", { p_user: context.userId, p_live: data.liveId }))) throw new Error("You can't chat in this one.");
     const { moderate } = await import("./moderation.server");
-    const verdict = await moderate(data.body, [], { liveChat: true });
+    const verdict = await moderate(data.body);
     if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
     await rpc("wc70_say", { p_user: context.userId, p_live: data.liveId, p_body: data.body }, "Couldn't send that. Try again.");
     return { ok: true as const };
