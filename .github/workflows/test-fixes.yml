@@ -38,6 +38,7 @@ on:
       - fix/lives-stay-open
       - feature/verify-application
       - feature/announcement-card
+      - fix/no-lights-on-profiles
   workflow_dispatch:
 
 permissions:

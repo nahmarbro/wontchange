@@ -106,6 +106,14 @@ it("lights hang on the live page and inside a live, where they hold still", () =
   expect(screen.queryByTestId("lights")).toBeNull();
 });
 
+it("profiles get snow without the lights", () => {
+  at(24);
+  path = "/u/mar";
+  render(<ChristmasDecor />);
+  expect(screen.getByTestId("snow")).toBeTruthy();
+  expect(screen.queryByTestId("lights")).toBeNull();
+});
+
 it("holiday announcements come gift wrapped on Christmas only", () => {
   at(24);
   const text = "HAPPY HOLIDAYS\n\nCALLS\nCall your friends.";

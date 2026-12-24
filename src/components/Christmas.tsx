@@ -13,7 +13,7 @@ const GIFTS = [
   { name: "Green", paper: "#1faa59", ribbon: "#ffe9a8", text: "Find a fit you love and tell them.", to: "/explore", go: "Open Explore" },
 ] as const;
 
-/** Lights under the header and snow behind the page. Chats keep their space, a live hangs its own lights, and snow stops while you're on a call or in a live. */
+/** Lights under the header and snow behind the page. Chats keep their space, a live hangs its own lights, profiles get snow only, and snow stops while you're on a call or in a live. */
 export function ChristmasDecor() {
   const day = useChristmas(), on = useDecorations();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -21,7 +21,7 @@ export function ChristmasDecor() {
   if (!day || !on || path.startsWith("/messages") || path.startsWith("/live/")) return null;
   return (
     <>
-      <Lights />
+      {!path.startsWith("/u/") && <Lights />}
       {!live && !call && path !== "/auth" && <Snow />}
     </>
   );
