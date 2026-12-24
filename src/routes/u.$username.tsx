@@ -37,7 +37,7 @@ import { ProfileActions, ProfilePicture, ProfilePosts, ProfileTabs, type PostsVi
 import { Entrance } from "@/components/Entrance";
 import { OwnerName } from "@/components/OwnerName";
 import { BoardShelf } from "@/components/BoardShelf";
-import { useLookOf } from "@/lib/owner";
+import { useAnyLook } from "@/lib/tags";
 import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
   loader: async ({ context, params }) => {
@@ -94,7 +94,7 @@ function ProfilePage() {
   const [era, setEra] = useState<Era | null>(null);
   useEffect(() => { setTab("posts"); setEra(null); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
-  const look = useLookOf(p?.id);
+  const look = useAnyLook()(p?.id);
   const { data: posts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
   const { data: stories = [] } = useQuery(storiesQuery(u));
   const { data: extras } = useQuery(profileExtrasQuery(u));

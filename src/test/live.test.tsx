@@ -580,3 +580,14 @@ it("plays a co-owner's entrance with their own name when they come in, but not w
   expect(await screen.findByText(/helps run Wontchange, is here/)).toBeInTheDocument();
   expect(screen.queryByText("jaedn")).toBeNull();
 });
+
+it("plays a tagged member's entrance when they go up, only if the owner gave them one", async () => {
+  const look = { username: "x", tag: "DJ", colors: ["#111111", "#222222", "#333333"], name: true, profile: false, glow: false, own_colors: false, own_words: false };
+  answers.wc93_list = [{ ...look, id: "yes", username: "yes", entrance: true }, { ...look, id: "no", username: "no", entrance: false }];
+  const now = state({}, { extras: { slow: 0, pinned: null, vote: null, bosses: [] } });
+  const view = room(now), up = now.stage[0]!;
+  now.stage = [...now.stage, { ...up, id: "s-no", user_id: "no", username: "no" }, { ...up, id: "s-yes", user_id: "yes", username: "yes" }];
+  view.resize(false);
+  expect(await screen.findByText("@yes")).toBeInTheDocument();
+  expect(screen.queryByText("@no")).toBeNull();
+});

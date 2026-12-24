@@ -5,6 +5,7 @@ import { CustomSoundSettings, useMySounds } from "@/components/CustomSounds";
 import { Entrance } from "@/components/Entrance";
 import { OwnerName } from "@/components/OwnerName";
 import { ownerColors, useLooks } from "@/lib/owner";
+import { useAnyLook } from "@/lib/tags";
 import { Curtains } from "@/components/Curtains";
 import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
 import { HereNow, JoinedBar, useHere, useJustJoined } from "@/components/LiveHere";
@@ -308,8 +309,9 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const { mirror, pushToTalk, talkKey } = useLivePrefs();
   const corner = useCorner();
   // Their entrance plays for everybody the moment they come in, but not for people who find them already here.
-  const looks = useLooks(), lookOf = (id: string) => looks.find((l) => l.id === id), bosses = extras.bosses ?? [], here = bosses.map((b) => b.id).join();
-  const [arrivals, setArrivals] = useState<string[]>([]), seen = useRef(bosses.map((b) => b.id).filter((id) => id !== userId));
+  // For members with a tag it's when they go up. The host doesn't get one in their own live.
+  const looks = useLooks(), lookOf = useAnyLook(), bosses = extras.bosses ?? [], comers = [...new Set([...bosses.map((b) => b.id), ...stage.map((p) => p.user_id).filter((id) => id !== state.host.id)])], here = comers.join();
+  const [arrivals, setArrivals] = useState<string[]>([]), seen = useRef(comers.filter((id) => id !== userId));
   useEffect(() => { const now = here ? here.split(",") : [], fresh = now.filter((id) => !seen.current.includes(id)); seen.current = now; if (fresh.length) setArrivals((all) => [...all, ...fresh]); }, [here]);
   const arrived = arrivals.map(lookOf).find((l) => l?.entrance);
   const glowOf = (id: string) => { const l = lookOf(id); return l?.glow ? ownerColors(l) : undefined; };
@@ -362,7 +364,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} className={round} onClick={() => (me.host ? setPanel("leave") : act.leave())}><X aria-hidden className="size-5" /></button>
       </header>}
       {!mini && <div className="mt-2 shrink-0"><LiveLights /></div>}
-      {!mini && bosses.filter((b) => b.id !== userId).map((b) => <p key={b.id} className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs"><strong>@{b.username}</strong>, who {lookOf(b.id)?.top === false ? "helps run" : "runs"} Wontchange, is here</p>)}
+      {!mini && bosses.filter((b) => b.id !== userId).map((b) => <p key={b.id} className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs"><strong>@{b.username}</strong>, who {looks.find((l) => l.id === b.id)?.top === false ? "helps run" : "runs"} Wontchange, is here</p>)}
       {!mini && (trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
       {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
 
