@@ -66,9 +66,9 @@ export function SiteHeader() {
             placeholder="SEARCH"
             className="hidden h-9 w-44 rounded-full border border-border bg-card px-4 text-xs placeholder:text-muted-foreground focus:outline-hidden sm:block"
           />
-          <span className="hidden rounded-md border border-border bg-card px-3 py-2 text-xs sm:block">
+          <Link to="/bag" className="hidden rounded-md border border-border bg-card px-3 py-2 text-xs transition-colors hover:bg-muted sm:block">
             BAG {count}
-          </span>
+          </Link>
 
           {user && (
             <>
@@ -145,7 +145,7 @@ export function SiteHeader() {
                 role="menu"
                 className="absolute right-0 top-11 z-50 min-w-44 rounded-lg border border-border bg-card p-1.5 shadow-md"
               >
-                <span className="block px-3 py-2 text-xs sm:hidden">BAG {count}</span>
+                <Link to="/bag" role="menuitem" onClick={() => setMenuOpen(false)} className="block rounded-md px-3 py-2 text-xs text-foreground transition-colors hover:bg-muted sm:hidden">BAG {count}</Link>
                 {canUseColors && (
                   <Link
                     to="/appearance"

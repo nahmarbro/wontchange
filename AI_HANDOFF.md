@@ -262,3 +262,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `one-live.sql` (runs after co-owner.sql): each open copy of a live has its own id. The last one opened calls `wc84_here()`; the older one sees a different `extras.copy` and lets go WITHOUT saying goodbye, because `wc70_leave()` is per person and would take the new copy off the panel. "Use it here instead" is `reopenLive()`.
 - People: `PeopleWall.tsx` has the pile (swipe or tap, a new order each UTC day) and the portrait grid. Paused accounts are left out.
 - `usePileSong.ts`: the top person's approved profile song plays while the pile is on screen, through one shared player. It stops when you scroll down, leave the app or are in a live. Phones refuse sound before the first touch, so it then starts with the next tap. The sound button's choice is saved on that device.
+
+## Claude update: bag and checkout (2026-12-23)
+- `bag.tsx` keeps the bag on the device (`wc-bag`). `/bag` is `routes/bag.tsx` + `BagView.tsx`. Sizes, colors and prices in `catalog.ts` match wontchange.com/store; change both together.
+- Checkout is Stripe's hosted page (`checkout.server.ts`, `checkout.functions.ts`). It stays closed, and the bag links to each product on wontchange.com, until the Worker has `STRIPE_SECRET_KEY` and `SHOP_SHIPPING_CENTS` ("0" is free).
+- Which payment methods show is set in Stripe's dashboard. Chime has no button of its own: it's a Visa card, by itself or in Apple Pay.
+- The store is on Squarespace and doesn't see app orders or stock. The owner packs them from the payment's metadata in Stripe.
+- NOT tested: a real or test payment, Apple Pay, Cash App Pay.

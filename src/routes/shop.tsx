@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
-import { products, formatPrice } from "@/lib/catalog";
+import { products, formatPrice, type Product } from "@/lib/catalog";
 import { useBag } from "@/lib/bag";
 import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,11 +23,11 @@ export const Route = createFileRoute("/shop")({
   component: Shop,
 });
 
-const SIZES = ["S", "M", "L", "XL"];
 const FILTERS = [["all", "Everything"], ["under20", "Under $20"], ["low", "Lowest price"]] as const;
 
 function Shop() {
-  const { add } = useBag();
+  const { add, count } = useBag();
+  const navigate = useNavigate();
   const { user } = useUser();
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
@@ -42,7 +42,7 @@ function Shop() {
   const turn = (by: number) => { setTouched(true); setFront((n) => (n + by + products.length) % products.length); };
   const star = products[front]!;
   const shown = filter === "under20" ? products.filter((p) => p.priceCents < 2000) : filter === "low" ? [...products].sort((a, b) => a.priceCents - b.priceCents) : products;
-  const put = (name: string, size: string) => { add(); setOpen(null); toast.success(`${name} in ${size} is in your bag.`); };
+  const put = (p: Product, size: string) => { add(p.id, size); setOpen(null); toast.success(`${p.name} in ${size} is in your bag.`, { action: { label: "See bag", onClick: () => void navigate({ to: "/bag" }) } }); };
   const arrow = "absolute top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-black text-white transition-transform active:scale-90";
 
   return (
@@ -63,6 +63,8 @@ function Shop() {
       </section>
       <div aria-hidden className="mt-3 overflow-hidden whitespace-pre rounded-full bg-foreground py-2.5 text-xs font-bold text-background"><span className="wc-tape-run inline-block">{"WONTCHANGE   ✕   A PLACE FOR CLOTHES   ✕   ".repeat(10)}</span></div>
 
+      {count > 0 && <Link to="/bag" className="mt-3 flex min-h-12 items-center justify-between rounded-full border border-foreground px-5 text-sm font-bold"><span>Your bag</span><span className="tabular-nums">{count} {count === 1 ? "item" : "items"}</span></Link>}
+
       <div className="wc-feed-row -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Show">
         {FILTERS.map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-11 shrink-0 rounded-full border px-5 text-[13px] font-bold transition-colors ${filter === id ? "border-foreground bg-foreground text-background" : "border-border"}`}>{label}</button>)}
       </div>
@@ -78,8 +80,8 @@ function Shop() {
                 {picking && (
                   <div className="wc-tg-rise absolute inset-x-2 bottom-2 rounded-2xl bg-black p-2 text-white">
                     <p className="px-1 pb-2 text-xs">Pick a size to put it in your bag</p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {SIZES.map((s) => <button key={s} type="button" onClick={() => put(p.name, s)} className="min-h-11 rounded-xl bg-white text-sm font-bold text-black transition-transform active:scale-90">{s}</button>)}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {p.sizes.map((s) => <button key={s} type="button" onClick={() => put(p, s)} className="min-h-11 rounded-xl bg-white text-sm font-bold text-black transition-transform active:scale-90">{s}</button>)}
                     </div>
                   </div>
                 )}
