@@ -6,7 +6,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc } }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 import { AnnouncementCard } from "@/components/AnnouncementCard";
 import { VerifyApplications } from "@/components/VerifyApplications";
-import { withLinks } from "@/lib/announcement";
+import { announcementButton, withLinks } from "@/lib/announcement";
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>, useRouterState: () => "/" }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -27,4 +27,11 @@ it("makes web addresses in an announcement tappable, without the full stop after
   expect(withLinks("Go to https://a.co/verify.html. Now")).toEqual([{ text: "Go to " }, { text: "https://a.co/verify.html", href: "https://a.co/verify.html" }, { text: ". Now" }]);
   render(<AnnouncementCard id="a" text="Apply at https://a.co/verify.html" onClose={() => {}} />);
   expect(screen.getByRole("link", { name: "https://a.co/verify.html" })).toHaveAttribute("target", "_blank");
+});
+it("turns an address on its own line into a button in a short announcement", () => {
+  render(<AnnouncementCard id="a" text={"Get verified\n\nApplications are open.\n\nhttps://a.co/verify\n\n- mar"} onClose={() => {}} />);
+  expect(screen.getByRole("link", { name: "Apply now" })).toHaveAttribute("href", "https://a.co/verify");
+  expect(screen.queryByText(/https/)).toBeNull();
+  expect(announcementButton("Join in: https://a.co")).toEqual({ rest: "", button: { label: "Join in", href: "https://a.co" } });
+  expect(announcementButton("Nothing here.").button).toBeNull();
 });

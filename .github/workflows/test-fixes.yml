@@ -37,6 +37,7 @@ on:
       - feature/custom-tags
       - fix/lives-stay-open
       - feature/verify-application
+      - feature/announcement-card
   workflow_dispatch:
 
 permissions:

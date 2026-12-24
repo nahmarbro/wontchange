@@ -1,13 +1,13 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { aboutHolidays, announcementColor, headlineSize, readAnnouncement, withLinks } from "@/lib/announcement";
+import { aboutHolidays, announcementButton, announcementColor, headlineSize, readAnnouncement, withLinks } from "@/lib/announcement";
 import { AnnouncementGift, Lights } from "@/components/Christmas";
 import { useChristmas } from "@/lib/christmas";
 
 // A new tab, so tapping one never hangs up a live or a call.
 const Linked = ({ text }: { text: string }) => <>{withLinks(text).map((w, i) => w.href ? <a key={i} href={w.href} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4">{w.text}</a> : w.text)}</>;
 
-/** What everybody sees when the owner announces something: a bold card at the top that opens into a poster. */
+/** What everybody sees when the owner announces something: a card at the top that opens into a poster. */
 export function AnnouncementCard({ id, text, onClose, onReading }: { id: string; text: string; onClose: () => void; /** Somebody is reading, so don't put it away. */ onReading?: (reading: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const closer = useRef<HTMLButtonElement>(null);
@@ -16,6 +16,8 @@ export function AnnouncementCard({ id, text, onClose, onReading }: { id: string;
   const names = parts.flatMap((p) => p.title ?? []);
   const short = !names.length && text.length <= 220;
   const heading = title ?? "App update";
+  const words = parts.map((p) => p.body).join("\n\n");
+  const { rest, button } = short ? announcementButton(words) : { rest: words, button: null };
 
   useEffect(() => {
     if (!open) return;
@@ -40,10 +42,12 @@ export function AnnouncementCard({ id, text, onClose, onReading }: { id: string;
       <div className="wc-news-face">
         {christmas && <Lights />}
         <button type="button" aria-label="Dismiss announcement" className="wc-news-x" onClick={onClose}><X size={20} aria-hidden="true" /></button>
-        <h2 style={{ fontSize: headlineSize(heading, 2.5) }}>{heading}</h2>
+        <p className="wc-news-from"><img src="/icon-192.png" alt="" />Wontchange</p>
+        <h2 style={{ fontSize: headlineSize(heading, 2.25) }}>{heading}</h2>
         {names.length > 0
           ? <ul className="wc-news-names">{names.slice(0, 4).map((n, i) => <li key={i}>{n}</li>)}{names.length > 4 && <li>+{names.length - 4} more</li>}</ul>
-          : <p className={short ? "wc-news-words" : "wc-news-words wc-news-start"}><Linked text={parts.map((p) => p.body).join("\n\n")} /></p>}
+          : rest && <p className={short ? "wc-news-words" : "wc-news-words wc-news-start"}><Linked text={rest} /></p>}
+        {button && <div className="wc-news-row"><a href={button.href} target="_blank" rel="noopener noreferrer" className="wc-news-go">{button.label}</a></div>}
         {!short && (
           <div className="wc-news-row">
             <button type="button" aria-expanded={false} className="wc-news-go" onClick={() => setOpen(true)}>{christmas ? "Unwrap it" : "See what's new"}</button>
