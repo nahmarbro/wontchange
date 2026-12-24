@@ -22,7 +22,7 @@ function Swatch({ label, value, onPick }: { label: string; value: string; onPick
   latest.current = onPick;
   useEffect(() => () => clearTimeout(timer.current), []);
   const slide = (color: string) => { setNow(color); clearTimeout(timer.current); timer.current = setTimeout(() => { latest.current(color); setNow(null); }, 600); };
-  return <label className="relative size-12 cursor-pointer rounded-full border-2 border-border focus-within:outline-2" style={{ background: now ?? value }}><input type="color" aria-label={label} value={now ?? value} onChange={(e) => slide(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" /></label>;
+  return <label className="relative size-12 shrink-0 cursor-pointer rounded-full border-2 border-border focus-within:outline-2" style={{ background: now ?? value }}><input type="color" aria-label={label} value={now ?? value} onChange={(e) => slide(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" /></label>;
 }
 
 const NUMBERS: [keyof OwnerStats, string][] = [["members", "members"], ["joined_today", "joined today"], ["joined_week", "joined this week"], ["posts_today", "posts today"], ["stories_today", "stories today"], ["comments_today", "comments today"], ["lives_now", "lives on now"], ["in_lives", "people in lives now"], ["lives_today", "lives today"]];
