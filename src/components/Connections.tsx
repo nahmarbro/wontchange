@@ -13,7 +13,7 @@ export function ConnectionsRow({ ownerId, userId }: { ownerId: string; userId: s
   if (!list?.length) return null;
   return (
     <ul aria-label="Connections" className="mt-3 flex flex-wrap gap-2">
-      {list.map((c) => <li key={c.service}><a href={connectionUrl(c)} target="_blank" rel="noopener noreferrer nofollow" aria-label={`${SERVICE_INFO[c.service].name}${c.service === "spotify" ? "" : ` ${connectionLabel(c)}`}, opens in a new tab`} className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card/80 px-4 text-sm font-medium"><span aria-hidden className="size-2.5 rounded-full" style={{ background: SERVICE_INFO[c.service].color }} />{c.service !== "spotify" && <span className="text-muted-foreground">{SERVICE_INFO[c.service].name}</span>}{connectionLabel(c)}</a></li>)}
+      {list.map((c) => <li key={c.service}><a href={connectionUrl(c)} target="_blank" rel="noopener noreferrer nofollow" aria-label={`${SERVICE_INFO[c.service].name}${c.service === "spotify" ? "" : ` ${connectionLabel(c)}`}, opens in a new tab`} className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card/80 px-4 text-sm font-medium">{c.service !== "spotify" && <span className="text-muted-foreground">{SERVICE_INFO[c.service].name}</span>}{connectionLabel(c)}</a></li>)}
     </ul>
   );
 }

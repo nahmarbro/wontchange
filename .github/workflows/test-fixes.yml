@@ -39,6 +39,7 @@ on:
       - feature/verify-application
       - feature/announcement-card
       - fix/no-lights-on-profiles
+      - fix/plain-profile-links
   workflow_dispatch:
 
 permissions:
