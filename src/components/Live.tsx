@@ -30,21 +30,21 @@ export function LivePanel({ userId, grid = false }: { userId: string; grid?: boo
   // The feed should never depend on this loading.
   if (!lives.data || (!lives.data.on && !lives.data.lives.length)) return null;
   const { lives: list, on, can_pin } = lives.data;
-  const size = grid ? "min-h-52" : "h-52 w-[15.5rem] shrink-0 snap-start";
+  const size = grid ? "min-h-32" : "h-28 w-56 shrink-0 snap-start";
   return (
-    <section aria-label="Live now" className={grid ? "" : "mt-10"}>
+    <section aria-label="Live now" className={grid ? "" : "mt-6"}>
       <h2 className="flex items-center gap-3 font-display text-base font-bold tracking-wider after:h-px after:flex-1 after:bg-border">{list.length > 0 && <span aria-hidden className="wc-live-ring size-2.5 rounded-full" />}LIVE NOW{list.length > 0 && <span className="font-sans text-sm font-medium tracking-normal text-muted-foreground">{list.length}</span>}</h2>
-      <div className={grid ? "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "wc-feed-row -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 [scroll-padding-inline:1rem] sm:mx-0 sm:px-0"}>
-        {!grid && on && <Link to="/live" className={`grid place-content-center justify-items-center gap-3 rounded-2xl border border-dashed border-border bg-card text-sm font-bold transition-colors hover:border-foreground ${list.length ? "h-52 w-32 shrink-0 snap-start" : "h-28 w-full"}`}><Radio aria-hidden className="size-7" />Go live</Link>}
+      <div className={grid ? "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "wc-feed-row -mx-4 mt-3 flex snap-x gap-2.5 overflow-x-auto px-4 [scroll-padding-inline:1rem] sm:mx-0 sm:px-0"}>
+        {!grid && on && <Link to="/live" className={`grid place-content-center justify-items-center gap-1.5 rounded-2xl border border-dashed border-border bg-card text-sm font-bold transition-colors hover:border-foreground ${list.length ? "h-28 w-24 shrink-0 snap-start" : "h-16 w-full grid-flow-col items-center gap-3"}`}><Radio aria-hidden className="size-6" />Go live</Link>}
         {grid && !list.length && <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">Nobody's live right now. Start one and your friends will see it here.</p>}
         {list.map((l) => (
           <article key={l.id} className={`relative isolate overflow-hidden rounded-2xl border bg-neutral-900 text-white ${l.pinned ? "border-white/60" : "border-border"} ${size}`}>
             {l.avatar_url && <img src={liveAvatar(l.avatar_url) ?? undefined} alt="" className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-50 blur-2xl" />}
-            <Link to="/live/$id" params={{ id: l.id }} aria-label={`@${l.username} is live: ${l.title}`} className="flex size-full flex-col justify-end bg-gradient-to-t from-black/85 via-black/20 to-black/40 p-4">
-              <span className="absolute left-3 top-3 flex items-center gap-1.5 text-[11px] font-bold"><span className="rounded-full bg-[#e5173f] px-2 py-0.5">{l.reports ? "REPORTED" : "LIVE"}</span><span className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5"><Eye aria-label="Watching" className="size-3" />{l.watching}</span></span>
-              <span className="wc-live-ring absolute left-1/2 top-[4.75rem] -translate-x-1/2 -translate-y-1/3 rounded-full p-[3px]"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-16 border-2 border-black text-lg" /></span>
-              <span className="block truncate text-base font-bold">{l.title}</span>
-              <span className="block truncate text-xs text-white/80">@{l.username}, {l.movie ? "movie night" : l.voice ? "voice only" : l.is_public ? "public" : "friends"}</span>
+            <Link to="/live/$id" params={{ id: l.id }} aria-label={`@${l.username} is live: ${l.title}`} className="flex size-full items-end gap-2.5 bg-gradient-to-t from-black/85 via-black/20 to-black/40 p-3">
+              <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 text-[11px] font-bold"><span className="rounded-full bg-[#e5173f] px-2 py-0.5">{l.reports ? "REPORTED" : "LIVE"}</span><span className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5"><Eye aria-label="Watching" className="size-3" />{l.watching}</span></span>
+              <span className="wc-live-ring shrink-0 rounded-full p-[2px]"><ProfileAvatar src={liveAvatar(l.avatar_url)} name={l.username} className="size-10 border-2 border-black text-sm" /></span>
+              <span className="min-w-0"><span className="block truncate text-sm font-bold">{l.title}</span>
+              <span className="block truncate text-xs text-white/80">@{l.username}, {l.movie ? "movie night" : l.voice ? "voice only" : l.is_public ? "public" : "friends"}</span></span>
             </Link>
             {can_pin && l.mine ? <button type="button" aria-pressed={!!l.pinned} disabled={pin.isPending} onClick={() => pin.mutate({ id: l.id, on: !l.pinned })} className={`absolute right-2 top-2 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${l.pinned ? "bg-white text-black" : "bg-black/60"}`}><Pin aria-hidden className="size-3.5" />{l.pinned ? "Pinned" : "Pin to top"}</button>
               : l.pinned && <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1.5"><Pin aria-label="Pinned" className="size-3.5" /></span>}

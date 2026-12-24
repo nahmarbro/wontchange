@@ -41,7 +41,7 @@ export function StoriesBar({ stories, currentUserId }: { stories: FeedPost[]; cu
   const [open, setOpen] = useState<number | null>(null);
   if (!stories.length) return null;
   return (
-    <section aria-label="Stories" className="mt-8">
+    <section aria-label="Stories" className="mt-6">
       <div className="flex gap-4 overflow-x-auto pb-2">
         {stories.map((st, i) => (
           <button key={st.id} onClick={() => setOpen(i)} className="flex w-16 shrink-0 flex-col items-center gap-1">

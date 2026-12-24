@@ -36,11 +36,11 @@ export function DailyQuestion({ userId }: { userId: string }) {
   const { day, count, mine, answers } = today.data;
   const others = count - (mine ? 1 : 0);
   return (
-    <section aria-label="Today's question" className="mt-8 rounded-2xl border border-border bg-card p-5">
-      <h2 className="break-words font-display text-2xl font-extrabold leading-tight">{questionFor(day)}</h2>
+    <section aria-label="Today's question" className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="break-words font-display text-lg font-extrabold leading-tight sm:text-xl">{questionFor(day)}</h2>
       {!mine && (
-        <form className="mt-4 grid gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) answer.mutate({ day, body: text.trim() }); }}>
-          <textarea aria-label="Your answer" rows={2} maxLength={200} placeholder="Your answer" value={text} onChange={(e) => setText(e.target.value)} className="w-full resize-none rounded-xl border border-border bg-background p-3 text-base" />
+        <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) answer.mutate({ day, body: text.trim() }); }}>
+          <textarea aria-label="Your answer" rows={1} maxLength={200} placeholder="Your answer" value={text} onChange={(e) => setText(e.target.value)} className="w-full resize-none rounded-xl border border-border bg-background p-3 text-base" />
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">{others ? `${others} ${others === 1 ? "answer" : "answers"} hidden until you post yours` : "Be the first to answer"}</p>
             <button type="submit" disabled={answer.isPending || !text.trim()} className="min-h-11 shrink-0 rounded-full bg-primary px-6 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">{answer.isPending ? "CHECKING…" : "ANSWER"}</button>

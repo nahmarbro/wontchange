@@ -66,13 +66,13 @@ function Feed() {
   useEffect(() => { void nobodyHere().then((yes) => { if (yes) void navigate({ to: "/auth", replace: true }); }, () => undefined); }, [navigate]);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-12 sm:py-12">
-      <h1 className="font-display text-[clamp(2.75rem,13vw,5.5rem)] font-extrabold leading-[0.9] tracking-tight">THE FEED.</h1>
-      <p className="mt-4 text-sm text-muted-foreground">A place for friends. A place for clothes. A place where everyone is welcome.</p>
+    <main className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-12 sm:py-10">
+      <h1 className="font-display whitespace-nowrap text-[clamp(1.75rem,10vw,4.5rem)] font-extrabold leading-none tracking-tight">THE FEED.</h1>
+      <p className="mt-1.5 text-xs text-muted-foreground sm:mt-3 sm:text-sm">A place for friends. A place for clothes. A place where everyone is welcome.</p>
       <InstallPrompt />
 
       {user ? (
-        <div className="mt-7 flex max-w-xl items-center gap-3">
+        <div className="mt-4 flex max-w-xl items-center gap-3">
           {profile?.username && (
             <Link to="/u/$username" params={{ username: profile.username }} aria-label="My public profile" className="shrink-0 transition-transform active:scale-95"><ProfileAvatar src={profile.avatar_url} name={profile.display_name || profile.username} className="size-12" /></Link>
           )}
@@ -93,9 +93,9 @@ function Feed() {
       {user && <DailyQuestion userId={user.id} />}
 
       {trending.length > 0 && (
-        <section className="mt-10">
+        <section className="mt-6">
           <h2 className={heading}>TRENDING</h2>
-          <div className="wc-feed-row -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div className="wc-feed-row -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
             {trending.map((t) => (
               <Link key={t.tag} to="/tag/$tag" params={{ tag: t.tag }} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-medium transition-colors hover:border-foreground">
                 #{t.tag} <span className="text-muted-foreground">{t.count}</span>
@@ -105,8 +105,8 @@ function Feed() {
         </section>
       )}
 
-      <h2 className={`mt-12 ${heading}`}>RECENT FITS</h2>
-      <div className="mt-6 columns-1 gap-4 sm:columns-2 lg:columns-3" data-testid="masonry-feed">
+      <h2 className={`mt-7 ${heading}`}>RECENT FITS</h2>
+      <div className="mt-4 columns-1 gap-4 sm:columns-2 lg:columns-3" data-testid="masonry-feed">
         {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} feedSound masonry />)}
       </div>
 
