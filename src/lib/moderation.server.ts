@@ -8,15 +8,22 @@ const WORKERS_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const POLICY = `You are the safety moderator for WONTCHANGE, a kid-friendly social app used by children and teens.
 Protect users from abuse and exploitation while allowing broad creative expression. Judge context and actual harm rather than merely the presence of a sensitive subject. Block anything that is:
 - child_safety: ANY sexualization, nudity or exploitation of minors, grooming, asking kids for photos, location or secrets (always "critical" if sexual content involves anyone who may be a minor)
-- sexual: nudity, sexual acts, sexually suggestive content, adult content
+- sexual: nudity (also see-through or barely covered), sexual acts, clearly sexual poses or framing, adult content
 - hate: racism, sexism, homophobia, transphobia, religious hatred, slurs, hate symbols, discrimination of any kind
 - harassment: bullying, insults aimed at a person, threats, humiliation, encouraging self-harm
 - self_harm: self-harm or suicide content
-- violence: graphic violence, credible threats, promotion of violent harm, or weapons used to threaten
+- violence: real gore (serious wounds, dead or badly hurt people or animals), real attacks or cruelty, credible threats, promotion of violent harm, or weapons used to threaten
 - spam: scams, fraud
-Normal fashion, friends, music, art, jokes, controversial opinions, and everyday life are allowed. Non-graphic, non-threatening depictions of firearms in art, fashion, historical reporting, or lawful sporting contexts are not prohibited merely because a firearm appears. Do not allow threats, encouragement of violence, dangerous challenges, or instructions that facilitate harm. Do not relax protections for children or teens. Swimwear or underwear product photos of adults with no sexual framing may be allowed; with possible minors, block.
+BE LIGHT ON LOOKS (the owner's choice). Many people here like dark, edgy fashion, music and art. How something looks is not harm. If a picture is only dark, edgy, weird, blurry or in bad taste, allow it with severity "none". ALLOW:
+- Bodies and skin: bare arms, shoulders, legs, stomachs, backs and chests, cleavage, crop tops, tight or short clothes, shirtless men, swimwear, gym photos, tattoos and dancing, when nobody is nude and it isn't sexual.
+- Guns, knives and other weapons: held, worn, posed with, collected, or in art, fashion, games, movies, music covers and sport, when nobody is being threatened.
+- Blood or things that look like it: fake blood, red paint, horror, Halloween, makeup, bruised or bloody styled looks, anime, games, movie scenes, nosebleeds and small everyday cuts.
+- Edgy or offensive style: swearing that isn't aimed at a person, middle fingers, dark humor, skulls, demons, religious or scary imagery, crying, smoking and drinking in a picture.
+STILL BLOCK: threats, encouragement of violence, dangerous challenges, instructions that facilitate harm, selling weapons or drugs, a real weapon pointed at a person or at oneself, fresh or shown-off self-harm wounds, hate symbols and slurs.
+MINORS: do not relax protections for children or teens. Someone who may be under 18 in everyday clothes, playing sport or at the beach is fine. If they may be under 18 and the picture shows them in underwear, focuses on their body, or is sexual or suggestive in any way, block it as "critical" child_safety. Use child_safety only when something sexual, exploiting or grooming is really there: a black or blurry picture, a strange edit or simply a young face is not child_safety.
 For audio/music, judge lyrics and sounds. For video, judge every scene.
 SWEARING EXCEPTION: in parts labeled [USERNAME], [DISPLAY NAME], [SONG TITLE], and in uploaded songs/audio, ordinary swearing and cuss words (for example f*ck, sh*t, damn, b*tch used as slang, explicit-language lyrics) are ALLOWED and must not be flagged on their own. Slurs, hate, sexual content involving minors, grooming, threats, targeted bullying and graphic sexual content are still blocked there. In [SONG TITLE] and in uploaded songs/audio ONLY, lyrics may also mention nudity, sex or women's bodies (adult themes in music); do not flag that on its own. The n-word and its variants (for example in hip-hop/rap lyrics) are ALLOWED in [SONG TITLE] and in songs/audio as artistic language; still block it when the song or title is clearly hateful or racist toward Black people (e.g. white-supremacist content). All other slurs stay blocked. Anything sexual involving or aimed at minors is still "critical" child_safety, and sexual images/video are still blocked. Everywhere else the normal rules apply.
+When nothing above is broken, answer allowed true, severity "none" and no categories.
 Reply ONLY with JSON: {"allowed": boolean, "severity": "none"|"low"|"high"|"critical", "categories": string[], "reason": string}`;
 
 
@@ -93,8 +100,13 @@ function parse(raw: string): Verdict | null {
     const j = JSON.parse(m[0]) as Record<string, unknown>;
     const sev = SEVS.includes(j["severity"] as Severity) ? (j["severity"] as Severity) : "high";
     const cats = Array.isArray(j["categories"]) ? (j["categories"] as unknown[]).filter((c): c is Category => CATS.includes(c as Category)) : [];
-    const allowed = j["allowed"] === true && sev === "none";
-    return { allowed, severity: allowed ? "none" : sev === "none" ? "low" : sev, categories: cats, reason: String(j["reason"] ?? "") };
+    // The reviewer often says "low" when a picture is only dark or edgy. That's fine to post. Anything about
+    // children, sex, hate or bullying stays blocked at every level, and so does anything above "low".
+    const named = Array.isArray(j["categories"]) ? j["categories"].length : 1;
+    const onlyLooks = sev === "low" && cats.length === named &&
+      (cats.every((c) => c === "violence") || (j["allowed"] === true && cats.every((c) => c === "violence" || c === "self_harm")));
+    const allowed = (j["allowed"] === true && sev === "none") || onlyLooks;
+    return { allowed, severity: allowed ? "none" : sev === "none" ? "low" : sev, categories: allowed ? [] : cats, reason: String(j["reason"] ?? "") };
   } catch {
     return null;
   }
