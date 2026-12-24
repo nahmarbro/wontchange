@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ChristmasCard, ChristmasDecor } from "@/components/Christmas";
+import { ChristmasCard, ChristmasDecor, ChristmasHello } from "@/components/Christmas";
 import { canOpen, christmasOn, setDecorations, untilMidnight } from "@/lib/christmas";
 
 let path = "/";
 vi.mock("@/components/Composer", () => ({ Composer: ({ startWith }: { startWith?: string }) => <p>composer {startWith}</p> }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>, useRouterState: () => path }));
 
-beforeEach(() => { localStorage.clear(); setDecorations(true); path = "/"; vi.useFakeTimers(); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); setDecorations(true); path = "/"; vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const at = (day: number, hour = 12, min = 0, sec = 0) => vi.setSystemTime(new Date(2026, 11, day, hour, min, sec));
 
@@ -17,6 +17,7 @@ it("only the 24th and 25th count, on this phone's clock", () => {
   expect(christmasOn(new Date(2026, 11, 25, 23, 59, 59))).toBe("day");
   expect(christmasOn(new Date(2026, 11, 26))).toBeNull();
   expect(christmasOn(new Date(2026, 10, 25))).toBeNull();
+  expect(christmasOn(new Date(2027, 11, 25))).toBeNull();
   expect(untilMidnight(new Date(2026, 11, 24, 22, 58, 57))).toEqual([1, 1, 3]);
 });
 
@@ -73,4 +74,21 @@ it("snow can be turned off, and stays out of chats and other days", () => {
   path = "/"; at(27);
   act(() => { vi.advanceTimersByTime(1000); });
   expect(screen.queryByTestId("snow")).toBeNull();
+});
+
+it("says Happy Holidays once when the app opens, on any page, then goes away", () => {
+  at(24); path = "/messages";
+  const first = render(<ChristmasHello />);
+  expect(screen.getByRole("status").textContent).toBe("HappyHolidays");
+  act(() => { vi.advanceTimersByTime(3500); });
+  expect(screen.queryByRole("status")).toBeNull();
+  first.unmount();
+  render(<ChristmasHello />);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("no greeting after Christmas", () => {
+  at(26);
+  render(<ChristmasHello />);
+  expect(screen.queryByRole("status")).toBeNull();
 });

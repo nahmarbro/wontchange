@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { canOpen, CHRISTMAS_TAG, openedGifts, saveGifts, setDecorations, untilMidnight, useChristmas, useDecorations, type ChristmasDay } from "@/lib/christmas";
+import { canOpen, CHRISTMAS_TAG, justOpened, openedGifts, saveGifts, setDecorations, untilMidnight, useChristmas, useDecorations, type ChristmasDay } from "@/lib/christmas";
 import { useCallDock } from "@/lib/call-dock";
 import { useLiveDock } from "@/lib/live-dock";
 
@@ -21,18 +21,37 @@ export function ChristmasDecor() {
   if (!day || !on || path.startsWith("/messages") || path.startsWith("/live")) return null;
   return (
     <>
-      <div aria-hidden className="wc-xmas-lights">
-        {Array.from({ length: 48 }, (_, i) => (
-          <svg key={i} viewBox="0 0 54 30" width="54" height="30" style={{ color: BULBS[i % BULBS.length], "--d": `${-(i * 7 % 10) * 0.32}s` } as React.CSSProperties}>
-            <path d="M0 1 Q27 15 54 1" fill="none" stroke="#2f7d4f" strokeWidth="2" />
-            <circle className="wc-xmas-glow" cx="27" cy="18" r="11" fill="currentColor" />
-            <rect x="24" y="6.5" width="6" height="5" rx="1" fill="#2f7d4f" />
-            <path className="wc-xmas-bulb" d="M27 28c-3-3-5-6-5-10a5 6.5 0 0 1 10 0c0 4-2 7-5 10Z" fill="currentColor" />
-          </svg>
-        ))}
-      </div>
+      <Lights />
       {!live && !call && path !== "/auth" && <Snow />}
     </>
+  );
+}
+
+/** Says Happy Holidays over whatever page the app opens on, once per visit. */
+export function ChristmasHello() {
+  const day = useChristmas();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!day || !justOpened()) return;
+    setShown(true);
+  }, [day]);
+  useEffect(() => { if (!shown) return; const t = setTimeout(() => setShown(false), 3400); return () => clearTimeout(t); }, [shown]);
+  if (!shown) return null;
+  return <div role="status" className="wc-xmas-hello"><Lights /><p>Happy<br />Holidays</p></div>;
+}
+
+function Lights() {
+  return (
+    <div aria-hidden className="wc-xmas-lights">
+      {Array.from({ length: 48 }, (_, i) => (
+        <svg key={i} viewBox="0 0 54 30" width="54" height="30" style={{ color: BULBS[i % BULBS.length], "--d": `${-(i * 7 % 10) * 0.32}s` } as React.CSSProperties}>
+          <path d="M0 1 Q27 15 54 1" fill="none" stroke="#2f7d4f" strokeWidth="2" />
+          <circle className="wc-xmas-glow" cx="27" cy="18" r="11" fill="currentColor" />
+          <rect x="24" y="6.5" width="6" height="5" rx="1" fill="#2f7d4f" />
+          <path className="wc-xmas-bulb" d="M27 28c-3-3-5-6-5-10a5 6.5 0 0 1 10 0c0 4-2 7-5 10Z" fill="currentColor" />
+        </svg>
+      ))}
+    </div>
   );
 }
 

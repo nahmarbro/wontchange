@@ -4,9 +4,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 export const CHRISTMAS_TAG = "wontchangechristmas";
 export type ChristmasDay = "eve" | "day";
 
-/** Which day it is where you are. Everything puts itself away on the 26th. */
+/** Which day it is where you are. Christmas 2026 only: everything puts itself away on the 26th and stays away. */
 export function christmasOn(now: Date): ChristmasDay | null {
-  if (now.getMonth() !== 11) return null;
+  if (now.getFullYear() !== 2026 || now.getMonth() !== 11) return null;
   return now.getDate() === 24 ? "eve" : now.getDate() === 25 ? "day" : null;
 }
 
@@ -37,6 +37,15 @@ const write = (key: string, value: string) => { try { localStorage.setItem(key, 
 const giftsKey = () => `wc-christmas-gifts-${new Date().getFullYear()}`;
 export const openedGifts = () => (read(giftsKey()) ?? "").split(",").filter(Boolean).map(Number).filter((n) => Number.isInteger(n));
 export const saveGifts = (opened: number[]) => write(giftsKey(), opened.join(","));
+
+/** True the first time it's asked after the app is opened. A refresh doesn't count as opening it again. */
+export function justOpened() {
+  try {
+    if (sessionStorage.getItem("wc-christmas-hello")) return false;
+    sessionStorage.setItem("wc-christmas-hello", "1");
+  } catch { /* Private browsing: say hello every time. */ }
+  return true;
+}
 
 // Snow and lights, on or off for this device.
 let off: boolean | null = null;

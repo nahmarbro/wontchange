@@ -33,7 +33,6 @@ on:
       - fix/live-kicks-and-lag
       - feature/download-page
       - feature/direct-calls
-      - feature/christmas
   workflow_dispatch:
 
 permissions:
