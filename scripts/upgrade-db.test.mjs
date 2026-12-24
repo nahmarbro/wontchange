@@ -499,3 +499,57 @@ test("The owner can kick and ban anybody, even whoever made the group or the liv
     await db.close();
   }
 });
+
+test("Anybody in a live can see who could come up, and nobody they shouldn't", async () => {
+  const db = new PGlite();
+  const names = ["host", "ann", "bo", "cy", "kid", "gone", "out"];
+  const id = Object.fromEntries(names.map((n, i) => [n, `${i + 1}0000000-0000-4000-8000-000000000001`]));
+  const live = "e1000000-0000-4000-8000-000000000001";
+  const here = async (who) => {
+    const all = await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${id[who]}', false); set role authenticated; select public.wc89_here('${live}') as v;`);
+    return all.at(-1).rows[0].v.map((p) => p.username + (p.invited ? "+" : "")).sort();
+  };
+  const sql = (text) => db.exec(`reset role; ${text}`);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth, public to anon, authenticated, service_role;
+      create table public.profiles (id uuid primary key, username text, avatar_url text);
+      create table public.blocks (a uuid, b uuid);
+      create table public.wc70_lives (id uuid primary key, host_id uuid, ended_at timestamptz, allow_ask boolean default true);
+      create table public.wc70_people (live_id uuid, user_id uuid, role text, benched boolean default false, joined_at timestamptz default now(), beat_at timestamptz default now());
+      create table public.wc72_invites (live_id uuid, user_id uuid, stage boolean);
+      create function public.wc67_blocked(p uuid, q uuid) returns boolean language sql stable as 'select exists (select 1 from public.blocks where (a = p and b = q) or (a = q and b = p))';
+      create function public.wc72_ok(p uuid, q uuid) returns boolean language sql stable as 'select not public.wc67_blocked(p, q)';
+      create function public.wc72_person(p uuid) returns jsonb language sql stable as 'select jsonb_build_object(''id'', id, ''username'', username, ''avatar_url'', avatar_url) from public.profiles where id = p';
+      create function public.wc70_can_watch(p uuid, l uuid) returns boolean language sql stable as 'select not exists (select 1 from public.wc70_people where live_id = l and user_id = p and role = ''removed'')';
+      create function public.wc70_can_talk(p uuid, l uuid) returns boolean language sql stable as 'select p <> ''${id.kid}''';
+      insert into public.profiles (id, username) values ${names.map((n) => `('${id[n]}', '${n}')`).join(", ")};
+      insert into public.wc70_lives (id, host_id) values ('${live}', '${id.host}');
+      insert into public.wc70_people (live_id, user_id, role) values ('${live}', '${id.host}', 'stage'), ('${live}', '${id.ann}', 'watching'), ('${live}', '${id.bo}', 'asking'), ('${live}', '${id.cy}', 'watching'), ('${live}', '${id.kid}', 'watching'), ('${live}', '${id.gone}', 'watching'), ('${live}', '${id.out}', 'removed');
+      update public.wc70_people set beat_at = now() - interval '1 minute' where user_id = '${id.gone}';
+    `);
+    const migration = await readSql("bring-up.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+    // Not somebody who left, was removed, or can't go up.
+    assert.deepEqual(await here("ann"), ["bo", "cy"]);
+    assert.deepEqual(await here("host"), ["ann", "bo", "cy"]);
+    assert.deepEqual(await here("out"), []);
+    await sql(`insert into public.wc72_invites values ('${live}', '${id.bo}', true); insert into public.blocks values ('${id.ann}', '${id.cy}')`);
+    assert.deepEqual(await here("ann"), ["bo+"]);
+    // Taken down by the host: only the host can bring them back.
+    await sql(`update public.wc70_people set benched = true where user_id = '${id.bo}'`);
+    assert.deepEqual(await here("cy"), []);
+    assert.deepEqual(await here("host"), ["ann", "bo", "cy"]);
+    await sql("update public.wc70_people set benched = false; update public.wc70_lives set allow_ask = false");
+    assert.deepEqual(await here("cy"), []);
+    assert.deepEqual(await here("host"), ["ann", "bo+", "cy"]);
+    await sql("update public.wc70_lives set ended_at = now()");
+    assert.deepEqual(await here("host"), []);
+  } finally {
+    await db.close();
+  }
+});

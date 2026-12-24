@@ -7,6 +7,7 @@ import { OwnerName } from "@/components/OwnerName";
 import { ownerColors, useLooks } from "@/lib/owner";
 import { Curtains } from "@/components/Curtains";
 import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
+import { HereNow, JoinedBar, useHere, useJustJoined } from "@/components/LiveHere";
 import { LiveLights } from "@/components/Christmas";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/live-prefs";
@@ -20,7 +21,7 @@ export type LiveActions = {
   startVote(ask: VoteAsk): void; vote(id: string, choice: number): void; endVote(id: string): void; pin(chatId: string | null): void; slow(seconds: number): void; movieNight(on: boolean): void;
   leave(): void; end(): void; minimize(): void; expand(): void; stepUp(cameraOff: boolean): void; ask(cameraOff: boolean): void; stopAsking(): void; stepOff(): void;
   answer(userId: string, yes: boolean): void; mute(userId: string, on: boolean): void; takeOff(userId: string): void; remove(userId: string, block: boolean): void;
-  find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
+  here(): Promise<LiveFound[]>; find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
   helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
   playSound(id: Playable): void; stopSound(): void; allowSounds(on: boolean): void;
   setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean, movie?: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
@@ -175,7 +176,7 @@ function VoteCard({ vote: v, userId, host, busy, act }: { vote: LiveVote; userId
 }
 
 /** Anyone in the live can invite anyone up on the panel. */
-function Invite({ friendsOnly, act, resolveAvatar }: { friendsOnly: boolean; act: LiveActions; resolveAvatar: (path: string | null) => string | null }) {
+function Invite({ friendsOnly, act, resolveAvatar, here }: { here: ReactNode; friendsOnly: boolean; act: LiveActions; resolveAvatar: (path: string | null) => string | null }) {
   const [text, setText] = useState("");
   const [found, setFound] = useState<LiveFound[] | null>(null);
   const [sent, setSent] = useState<string[]>([]);
@@ -189,6 +190,7 @@ function Invite({ friendsOnly, act, resolveAvatar }: { friendsOnly: boolean; act
   return <>
     <h2 className="text-lg font-bold">Invite people up</h2>
     <p className="text-white/75">They can go up on the panel without asking. Up to {PANEL} people fit.</p>
+    {here}
     <input aria-label="Find someone by username" maxLength={25} placeholder="Search a username" autoCapitalize="none" value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl bg-white/12 px-3 py-2.5 text-base placeholder:text-white/60" />
     {friendsOnly && <p className="text-xs text-white/75">This is a friends live, so the host decides on anyone who isn't their friend.</p>}
     <ul className="grid gap-1">{found?.map((p) => { const done = p.invited || sent.includes(p.id); return <li key={p.id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1 truncate">@{p.username}</span><button type="button" disabled={done} onClick={() => { setSent((all) => [...all, p.id]); void act.invite(p.id).then((ok) => { if (!ok) setSent((all) => all.filter((x) => x !== p.id)); }); }} className={`${pill} ${done ? "bg-white/15" : "bg-white text-black"}`}>{done ? "Invited" : "Invite"}</button></li>; })}</ul>
@@ -320,6 +322,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const [blocked] = useState(() => (sound: HTMLAudioElement) => setSilenced((all) => (all.includes(sound) ? all : [...all, sound])));
   const chat = useRef<HTMLUListElement>(null);
   const invites = lead ? extras.invites ?? [] : [];
+  const crowd = useHere(act, state.watching, !mini);
+  const joined = useJustJoined(crowd.here);
   const asking = (state.asking?.length ?? 0) + invites.length;
   const lastMessage = state.chat[state.chat.length - 1]?.id;
   useEffect(() => { const list = chat.current; if (list) list.scrollTop = list.scrollHeight; }, [lastMessage, hideChat]);
@@ -384,6 +388,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5"><span className="flex items-center gap-1.5 text-[11px] font-bold text-white/70"><OwnerName userId={m.user_id}>{m.username}</OwnerName></span>{m.body}</p>{lead && extras.pinned?.id !== m.id && <button type="button" aria-label={`Pin ${m.username}'s message`} disabled={busy} onClick={() => act.pin(m.id)} className="grid size-8 shrink-0 place-items-center text-white/60"><Pin aria-hidden className="size-4" /></button>}</li>)}
           </ul>
         )}
+        {joined.person && !rating && <JoinedBar key={joined.person.id} person={joined.person} full={stage.length >= PANEL} avatar={resolveAvatar(joined.person.avatar_url)} onGo={() => crowd.bringUp(joined.person!.id)} onClose={joined.dismiss} />}
         <div className="flex flex-wrap items-center gap-2">
           {me.role === "stage" && <>
             <button type="button" aria-pressed={quiet} aria-label={quiet ? "Unmute yourself" : "Mute yourself"} onClick={() => act.setQuiet(!quiet)} className={`${round} ${quiet ? "bg-white text-black" : ""}`}>{quiet ? <MicOff aria-hidden className="size-5" /> : <Mic aria-hidden className="size-5" />}</button>
@@ -394,7 +399,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
           </>}
           {me.role === "stage" && <button type="button" aria-label="Play" onClick={() => setPanel("play")} className={round}><Trophy aria-hidden className="size-5" /></button>}
           {me.role === "stage" && <button type="button" aria-label="Soundboard" onClick={() => setPanel("sounds")} className={round}><Music2 aria-hidden className="size-5" /></button>}
-          <button type="button" aria-label="Invite people" onClick={() => setPanel("invite")} className={round}><UserPlus aria-hidden className="size-5" /></button>
+          <button type="button" aria-label="Invite people" onClick={() => setPanel("invite")} className={`${pill} flex h-12 items-center gap-1.5 bg-white/12`}><UserPlus aria-hidden className="size-4" />Invite people</button>
           {runs && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
           {!me.host && me.can_talk && me.role === "watching" && (extras.up ? <>
             <p className="w-full text-sm">{me.owner ? "You can go up any time." : extras.back ? "Welcome back. Your spot is still here." : <><strong>@{extras.up}</strong> invited you up.</>}</p>
@@ -483,7 +488,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               <p className="text-white/75">For movie mode, play it in its own browser tab and turn on "Also share tab audio". Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
             </>}
             {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (lead || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
-            {panel === "invite" && <Invite friendsOnly={!state.is_public && !lead} act={act} resolveAvatar={resolveAvatar} />}
+            {panel === "invite" && <Invite friendsOnly={!state.is_public && !lead} act={act} resolveAvatar={resolveAvatar} here={<HereNow here={crowd.here ?? []} full={stage.length >= PANEL} avatar={resolveAvatar} onGo={crowd.bringUp} />} />}
             {panel === "play" && <Play host={lead} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
             {panel === "people" && runs && <>
               {invites.length > 0 && <Section title="Invited, waiting for your OK">

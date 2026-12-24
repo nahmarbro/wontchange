@@ -137,7 +137,7 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
 });
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none", mini = false) => {
   const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "movieNight", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "playSound", "stopSound", "allowSounds", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
-  act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
+  act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true); act.here = vi.fn(async () => []);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = (small: boolean) => <QueryClientProvider client={client}><LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} /></QueryClientProvider>;
   const shown = render(view(mini));

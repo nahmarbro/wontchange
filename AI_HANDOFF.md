@@ -302,3 +302,4 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Announcements: `announcement.ts` reads a title and parts out of plain text, `AnnouncementCard.tsx` draws the card and the poster. The form has a Preview.
 - `owner-kick.sql` (run after live-steady.sql, replaces `wc70_take_off()`): the owner can kick or ban anybody in a group they're in, creator included, and then runs that group. Bans are in `wc88_group_bans` and hold on both joining and inviting. The owner and co-owners can take a live's host out; the live goes on, `host_id` stays the same, and triggers stop the removed host from ending or running it.
 - Groups the owner isn't in stay private on purpose.
+- `bring-up.sql` (`wc89_here()`): anybody in a live sees who is watching and can bring them up, from Invite people or from the bar that shows for 10 seconds when somebody joins (`LiveHere.tsx`). It still sends `wc72_invite()`, and the person has to tap Go up.
