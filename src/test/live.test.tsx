@@ -555,6 +555,16 @@ it("gives the owner the host's controls in somebody else's live, and tells every
   expect(screen.queryByText("End live")).toBeNull();
 });
 
+it("lets the owner take out the host, who nobody else can", () => {
+  const act = room(state({ owner: true, staff: true }, { people: [] }), "mar");
+  fireEvent.click(screen.getByText("People"));
+  expect(screen.queryByText("Take off")).toBeNull();
+  fireEvent.click(screen.getByText("Remove"));
+  expect(screen.getByText(/The live keeps going without them/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Remove from live"));
+  expect(act.remove).toHaveBeenCalledWith("h", false);
+});
+
 it("plays a co-owner's entrance with their own name when they come in, but not when they were already here", async () => {
   const jaedn = { id: "c", username: "change", top: false, called: "jaedn", auto_pin: true, entrance: true, glow: true, name: true, tag: "CO-OWNER", profile: true, colors: ["#111111", "#222222", "#333333"], dots: [], post: null };
   answers.wc82_looks = [jaedn];

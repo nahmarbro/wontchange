@@ -397,3 +397,105 @@ test("Direct calls ring, connect, and only ever involve the two people in the ch
     await db.close();
   }
 });
+
+test("The owner can kick and ban anybody, even whoever made the group or the live", async () => {
+  const db = new PGlite();
+  const [mar, jae, cy, bo] = ["a", "b", "c", "d"].map((x) => `${x}0000000-0000-4000-8000-000000000001`);
+  const [group, other, live] = ["1", "2", "3"].map((x) => `e${x}000000-0000-4000-8000-000000000001`);
+  const as = async (who, ask, role = "authenticated") => {
+    const all = await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${who ?? ""}', false); set role ${role}; select to_jsonb(${ask}) as v;`);
+    return all.at(-1).rows[0].v;
+  };
+  const sql = (text) => db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); ${text}`);
+  const one = async (text) => (await sql(`select to_jsonb((${text})) as v`)).at(-1).rows[0].v;
+  const remove = (who, user, ban, chat = group) => as(who, `public.wc88_group_remove('${chat}', '${user}', ${ban})::text`);
+  const off = (who, target, gone = true) => as(null, `public.wc70_take_off('${who}', '${live}', '${target}', ${gone})`, "service_role");
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth, public to anon, authenticated, service_role;
+      create table public.profiles (id uuid primary key, username text, suspended boolean not null default false);
+      create table public.wc3_roles (user_id uuid, role text);
+      create table public.wc3_chats (id uuid primary key, creator_id uuid not null, kind text not null);
+      create table public.wc3_members (chat_id uuid references public.wc3_chats(id), user_id uuid, primary key (chat_id, user_id));
+      create table public.wc_group_roles (chat_id uuid, user_id uuid, role text, primary key (chat_id, user_id));
+      create table public.wc61_group_invites (id uuid primary key default gen_random_uuid(), chat_id uuid, inviter_id uuid, invitee_id uuid, status text, unique (chat_id, invitee_id));
+      create table public.wc70_lives (id uuid primary key, host_id uuid, hearts int default 0, beat_at timestamptz default now(), ended_at timestamptz, end_reason text);
+      create table public.wc70_people (id uuid primary key default gen_random_uuid(), live_id uuid, user_id uuid, role text, muted boolean default false, helper boolean default false, benched boolean default false, session_id text, sent jsonb default '[]', got jsonb default '[]', unique (live_id, user_id));
+      create table public.wc70_chat (live_id uuid, user_id uuid, body text);
+      create function public.wc61_assert_active() returns void language plpgsql security definer as 'begin if exists (select 1 from public.profiles where id = auth.uid() and suspended) then raise exception ''This account is paused''; end if; end';
+      create function public.wc82_is_top(p_user uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_roles where user_id = p_user and role = ''owner'')';
+      create function public.wc70_is_owner(p_user uuid) returns boolean language sql stable security definer as 'select public.wc82_is_top(p_user) or p_user = ''${jae}''';
+      create function public.is_staff(p uuid) returns boolean language sql stable security definer as 'select public.wc70_is_owner(p)';
+      create function public.wc72_is_helper(p_user uuid, p_live uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc70_people where live_id = p_live and user_id = p_user and helper)';
+      insert into public.profiles (id, username) values ('${mar}', 'mar'), ('${jae}', 'jae'), ('${cy}', 'cy'), ('${bo}', 'bo');
+      insert into public.wc3_roles values ('${mar}', 'owner');
+      insert into public.wc3_chats values ('${group}', '${cy}', 'group'), ('${other}', '${cy}', 'group');
+      insert into public.wc3_members values ('${group}', '${cy}'), ('${group}', '${mar}'), ('${group}', '${jae}'), ('${group}', '${bo}'), ('${other}', '${cy}'), ('${other}', '${bo}');
+      insert into public.wc_group_roles values ('${group}', '${bo}', 'moderator');
+      insert into public.wc61_group_invites (chat_id, inviter_id, invitee_id, status) values ('${group}', '${cy}', '${bo}', 'accepted');
+    `);
+    await db.exec((await readSql("live.sql")).match(/create or replace function public\.wc70_end\([\s\S]*?end \$\$;/)[0]);
+    const migration = await readSql("owner-kick.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+
+    // Only the owner, and only in a group they're in.
+    for (const who of [cy, bo, jae]) {
+      assert.equal(await as(who, `public.wc88_group_people('${group}')`), null);
+      await assert.rejects(remove(who, mar, true), /Only the owner/);
+    }
+    assert.equal(await as(mar, `public.wc88_group_people('${other}')`), null);
+    await assert.rejects(remove(mar, cy, true, other), /Only the owner/);
+    await assert.rejects(remove(mar, mar, false), /yourself/);
+    await assert.rejects(as(cy, "(select count(*) from public.wc88_group_bans)"), /permission denied/);
+    await assert.rejects(as(mar, `public.wc88_runs_group('${group}')`), /permission denied/);
+
+    // Kicked can come back, but not as a moderator.
+    await remove(mar, bo, false);
+    assert.equal(await one("select count(*) from public.wc_group_roles"), 0);
+    await sql(`insert into public.wc61_group_invites (chat_id, inviter_id, invitee_id, status) values ('${group}', '${cy}', '${bo}', 'pending'); insert into public.wc3_members values ('${group}', '${bo}')`);
+
+    // The creator is banned: the owner runs the group, and there's no way back in until they're unbanned.
+    await remove(mar, cy, true);
+    assert.equal(await one(`select creator_id from public.wc3_chats where id = '${group}'`), mar);
+    assert.equal(await one(`select creator_id from public.wc3_chats where id = '${other}'`), cy);
+    const list = await as(mar, `public.wc88_group_people('${group}')`);
+    assert.deepEqual(list.people.map((p) => p.username), ["bo", "jae"]);
+    assert.deepEqual(list.banned, [{ id: cy, username: "cy" }]);
+    await assert.rejects(sql(`insert into public.wc3_members values ('${group}', '${cy}')`), /can't join/);
+    await assert.rejects(sql(`insert into public.wc61_group_invites (chat_id, inviter_id, invitee_id, status) values ('${group}', '${mar}', '${cy}', 'pending')`), /banned from this group/);
+    await assert.rejects(as(cy, `public.wc88_group_unban('${group}', '${cy}')::text`), /Only the owner/);
+    await as(mar, `public.wc88_group_unban('${group}', '${cy}')::text`);
+    await sql(`insert into public.wc3_members values ('${group}', '${cy}')`);
+
+    // Lives.
+    await sql(`grant all on all tables in schema public to authenticated;
+      insert into public.wc70_lives (id, host_id) values ('${live}', '${cy}');
+      insert into public.wc70_people (live_id, user_id, role, helper, session_id, sent) values ('${live}', '${cy}', 'stage', false, 's1', '[{"mid":"0"}]'), ('${live}', '${bo}', 'stage', true, 's2', '[]'), ('${live}', '${mar}', 'watching', false, null, '[]'), ('${live}', '${jae}', 'watching', false, null, '[]')`);
+    await assert.rejects(off(bo, cy), /host can end/);
+    await assert.rejects(off(cy, cy), /host can end/);
+    await assert.rejects(off(mar, cy, false), /host can end/);
+    await assert.rejects(off(jae, mar), /run the app/);
+    assert.deepEqual(await off(mar, cy), { session: "s1", mids: ["0"] });
+    // It keeps going, and the host can't end it, run it or start over it.
+    await assert.rejects(as(null, `public.wc70_end('${cy}', '${live}')::text`, "service_role"), /removed from your live/);
+    await assert.rejects(off(cy, bo), /removed from this live/);
+    const asHost = (text) => db.exec(`reset role; select set_config('request.jwt.claim.sub', '${cy}', false); ${text}`);
+    await assert.rejects(asHost(`update public.wc70_lives set hearts = 9 where id = '${live}'`), /removed from your live/);
+    await assert.rejects(asHost(`update public.wc70_people set muted = true where user_id = '${bo}'`), /removed from your live/);
+    await sql(`update public.wc70_lives set hearts = 2, beat_at = now() where id = '${live}'`);
+    await db.exec(`select set_config('request.jwt.claim.sub', '${bo}', false); update public.wc70_people set muted = true where user_id = '${jae}'; update public.wc70_people set muted = true where user_id = '${bo}'`);
+    assert.equal(await one(`select ended_at from public.wc70_lives where id = '${live}'`), null);
+    // Once nobody is in it, it can be cleared away. The owner can end it any time.
+    await sql(`update public.wc70_lives set beat_at = now() - interval '3 minutes'`);
+    await as(null, `public.wc70_end('${cy}', '${live}')::text`, "service_role");
+    await sql(`update public.wc70_lives set beat_at = now(), ended_at = null, end_reason = null`);
+    await as(null, `public.wc70_end('${mar}', '${live}')::text`, "service_role");
+    assert.equal(await one(`select end_reason from public.wc70_lives where id = '${live}'`), "staff");
+  } finally {
+    await db.close();
+  }
+});

@@ -499,8 +499,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                   {lead && p.user_id !== state.host.id && <HelperButton on={helps(p.user_id)} busy={busy} onChange={(on) => act.helper(p.user_id, on)} />}
                   {lead && p.screen && <button type="button" disabled={busy} onClick={() => act.share(p.user_id, !p.share_muted, false)} className={`${pill} bg-white/15`}>{p.share_muted ? "Unmute screen sound" : "Mute screen sound"}</button>}
                   {lead && (p.screen || p.share_off) && <button type="button" disabled={busy} onClick={() => act.share(p.user_id, p.share_muted, !p.share_off)} className={`${pill} bg-white/15`}>{p.share_off ? "Let them share again" : "Stop their screen share"}</button>}
-                  {p.user_id !== state.host.id && <><button type="button" disabled={busy} onClick={() => act.takeOff(p.user_id)} className={`${pill} bg-white/15`}>Take off</button>
-                  <Out block={me.host} onGo={(block) => act.remove(p.user_id, block)} busy={busy} /></>}
+                  {p.user_id !== state.host.id && <button type="button" disabled={busy} onClick={() => act.takeOff(p.user_id)} className={`${pill} bg-white/15`}>Take off</button>}
+                  {(p.user_id !== state.host.id || me.owner) && <Out block={me.host} host={p.user_id === state.host.id} onGo={(block) => act.remove(p.user_id, block)} busy={busy} />}
                 </div></div>)}
                 {stage.length < 2 && <p className="text-white/75">Just you so far.</p>}
               </Section>
@@ -522,8 +522,8 @@ function HelperButton({ on, busy, onChange }: { on: boolean; busy: boolean; onCh
   return <button type="button" disabled={busy} onClick={() => onChange(!on)} className={`${pill} bg-white/15`}>{on ? "Stop helping" : "Make helper"}</button>;
 }
 
-function Out({ onGo, busy, block }: { block: boolean; onGo: (block: boolean) => void; busy: boolean }) {
+function Out({ onGo, busy, block, host = false }: { block: boolean; /** They started this live. */ host?: boolean; onGo: (block: boolean) => void; busy: boolean }) {
   const [sure, setSure] = useState(false);
   if (!sure) return <button type="button" onClick={() => setSure(true)} className={`${pill} bg-white/15`}>Remove</button>;
-  return <><button type="button" disabled={busy} onClick={() => onGo(false)} className={`${pill} bg-[#e5173f]`}>Remove from live</button>{block && <button type="button" disabled={busy} onClick={() => onGo(true)} className={`${pill} bg-[#e5173f]`}>Remove and block</button>}</>;
+  return <><button type="button" disabled={busy} onClick={() => onGo(false)} className={`${pill} bg-[#e5173f]`}>Remove from live</button>{host && <span className="w-full text-xs text-white/75">The live keeps going without them, and they can't come back to it.</span>}{block && <button type="button" disabled={busy} onClick={() => onGo(true)} className={`${pill} bg-[#e5173f]`}>Remove and block</button>}</>;
 }

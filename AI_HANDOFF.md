@@ -296,3 +296,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `edge-functions/push-notify` takes `ttl` and `urgent` now, so a late ring isn't delivered an hour later. Deployed to production as version 3, with verify_jwt = false.
 - A web app can't ring a locked phone like a real phone call: it's one notification. The store app is needed for more.
 - Tested: the SQL on Postgres 16, and two people calling each other in a real browser with a stand-in for Cloudflare. NOT tested: the real Cloudflare service, real phones, real push notifications, or networks that block direct media (still no TURN server).
+
+## Claude update: Christmas, announcements, and owner kicks (2026-12-24)
+- Christmas is all in `docs/christmas.md`. The open pull request "Take out Christmas 2026" deletes it.
+- Announcements: `announcement.ts` reads a title and parts out of plain text, `AnnouncementCard.tsx` draws the card and the poster. The form has a Preview.
+- `owner-kick.sql` (run after live-steady.sql, replaces `wc70_take_off()`): the owner can kick or ban anybody in a group they're in, creator included, and then runs that group. Bans are in `wc88_group_bans` and hold on both joining and inviting. The owner and co-owners can take a live's host out; the live goes on, `host_id` stays the same, and triggers stop the removed host from ending or running it.
+- Groups the owner isn't in stay private on purpose.
