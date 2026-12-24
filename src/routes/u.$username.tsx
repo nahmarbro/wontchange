@@ -192,7 +192,7 @@ function ProfilePage() {
           <div className="w-full min-w-0 sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <OwnerName userId={p.id}>{name}</OwnerName>
-              {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 sm:size-8" />}
+              {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)] sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} /></div>

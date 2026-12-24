@@ -239,3 +239,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `ProfileParts.tsx` holds the profile's picture (tap for stories, or up close), action row, sliding tabs and posts. Owner tools are under Edit profile; block, ban, report and delete are under More. The guestbook has its own tab.
 - Profile posts use `PostCard` with `masonry onProfile`: whole photos like the feed, without repeating the name. No autoplay on profiles. Any `masonry` card now likes on double tap, not just the feed.
 - The full or tiles choice is the visitor's and isn't saved. The owner's Grid/List setting still picks columns or one column.
+
+## Claude update: Fit and Challenges pages (2026-12-23)
+- Fit: `FitBoard.tsx` has the gold hero, the podium and the hall of fame. `FitBattle.tsx` is red against blue. Tapping a photo opens the whole post (`PostPeek.tsx`).
+- Challenges: tickets with a live countdown. "I'm in" opens the normal composer with the hashtag typed in (`startWith`). Prompts still come from the UTC date; nothing new is stored.
+- Job and interest tags on profiles follow the profile's own colors now, and the badge has a thin shadow so white ones show on light profiles.

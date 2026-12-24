@@ -277,6 +277,30 @@
 @media (hover: hover) { .wc-profile-tile:hover img, .wc-profile-tile:hover video { scale: 1.05; } }
 @media (prefers-reduced-motion: reduce) { .wc-profile-swap { animation: none; } .wc-profile-tile img, .wc-profile-tile video { transition: none; } }
 
+/* Fit of the week: gold rays, a crown that bobs, steps that rise, and two corners that slide in. */
+.wc-fit-rays { translate: -50% -50%; background: repeating-conic-gradient(#ffd45c 0 10deg, transparent 10deg 20deg); animation: wc-fit-rays 60s linear infinite; }
+@keyframes wc-fit-rays { to { rotate: 360deg; } }
+.wc-fit-crown { transform-origin: 50% 100%; animation: wc-fit-crown 2.6s ease-in-out infinite; }
+@keyframes wc-fit-crown { 0%, 100% { rotate: -7deg; } 50% { rotate: 7deg; translate: 0 -5px; } }
+.wc-fit-step { animation: wc-fit-step 560ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; }
+@keyframes wc-fit-step { from { opacity: 0; translate: 0 60px; } }
+.wc-fight-left { animation: wc-fight-left 480ms cubic-bezier(0.2, 0.9, 0.3, 1.05) backwards; }
+.wc-fight-right { animation: wc-fight-right 480ms cubic-bezier(0.2, 0.9, 0.3, 1.05) backwards; }
+@keyframes wc-fight-left { from { translate: -100% 0; } }
+@keyframes wc-fight-right { from { translate: 100% 0; } }
+.wc-fight-vs { translate: -50% -50%; rotate: -8deg; animation: wc-fight-vs 380ms 380ms cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
+@keyframes wc-fight-vs { from { opacity: 0; scale: 2.6; } }
+
+/* Challenges: crossed tape and tickets with a torn-off stub. */
+.wc-tape { box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
+.wc-tape-run { animation: wc-tape-run 40s linear infinite; }
+@keyframes wc-tape-run { to { transform: translateX(-50%); } }
+.wc-ticket { border-radius: 24px; -webkit-mask: radial-gradient(circle 14px at 0 calc(100% - var(--stub, 104px)), #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 14px at 100% calc(100% - var(--stub, 104px)), #0000 98%, #000) 100% 0 / 51% 100% no-repeat; mask: radial-gradient(circle 14px at 0 calc(100% - var(--stub, 104px)), #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 14px at 100% calc(100% - var(--stub, 104px)), #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
+.wc-dare-today { animation: wc-tg-wait 1.8s ease-in-out infinite; }
+.wc-dare-shake { animation: wc-dare-shake 3s ease-in-out infinite; }
+@keyframes wc-dare-shake { 0%, 70%, 100% { rotate: 0deg; } 76%, 88% { rotate: -14deg; } 82%, 94% { rotate: 14deg; } }
+@media (prefers-reduced-motion: reduce) { .wc-fit-rays, .wc-fit-crown, .wc-fit-step, .wc-fight-left, .wc-fight-right, .wc-fight-vs, .wc-tape-run, .wc-dare-today, .wc-dare-shake { animation: none; } }
+
 /* Movie night: velvet curtains hold for a moment, then part. */
 .wc-curtain { position: absolute; top: 0; bottom: 0; width: 51%; background: linear-gradient(to bottom, rgb(0 0 0 / 0.35), transparent 30%, transparent 65%, rgb(0 0 0 / 0.55)), repeating-linear-gradient(90deg, #4d0208 0, #a10d18 14px, #d3202c 24px, #a10d18 34px, #4d0208 48px); box-shadow: 0 0 40px rgb(0 0 0 / 0.7); transform-origin: left; animation: wc-curtain 2.3s 1.7s cubic-bezier(0.65, 0, 0.25, 1) forwards; }
 .wc-curtain-right { transform-origin: right; }

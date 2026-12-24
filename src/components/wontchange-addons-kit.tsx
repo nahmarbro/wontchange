@@ -186,9 +186,9 @@ export function ProfileRoleTags({
   const hasContent = details.profession || details.business || details.interests.length > 0;
 
   return (
-    <div style={{ marginTop: 6, fontSize: 12, color: "#b5b5b5" }}>
+    <div style={{ marginTop: 6, fontSize: 12, color: "var(--foreground)" }}>
       {(details.profession || details.business) && (
-        <p style={{ margin: "0 0 4px", color: "#e5e5e5", fontWeight: 500 }}>
+        <p style={{ margin: "0 0 4px", color: "var(--foreground)", fontWeight: 500 }}>
           {[details.profession, details.business].filter(Boolean).join(" · ")}
         </p>
       )}
@@ -197,7 +197,7 @@ export function ProfileRoleTags({
           {details.interests.map((tag) => (
             <span
               key={tag}
-              style={{ border: "1px solid #2a2a2a", padding: "2px 8px", fontSize: 11, color: "#cfcfcf" }}
+              style={{ border: "1px solid var(--border)", borderRadius: 9999, padding: "3px 10px", fontSize: 12, color: "var(--foreground)" }}
             >
               {tag}
             </span>
@@ -208,7 +208,7 @@ export function ProfileRoleTags({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          style={{ background: "none", border: "none", padding: 0, marginTop: 6, color: "#888", fontSize: 11, textDecoration: "underline", cursor: "pointer" }}
+          style={{ background: "none", border: "none", padding: 0, marginTop: 6, color: "var(--muted-foreground)", fontSize: 12, textDecoration: "underline", cursor: "pointer" }}
         >
           {hasContent ? "Edit work & interests" : "+ Add profession, business, or interests"}
         </button>

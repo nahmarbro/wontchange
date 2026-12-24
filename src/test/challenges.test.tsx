@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { DAILY_PROMPTS, WEEKLY_PROMPTS, dailyChallenge, timeLeft, weeklyChallenge } from "@/lib/challenges";
 
@@ -49,4 +49,13 @@ it("shows the prompt, the hashtag and the entries for a challenge", async () => 
   expect(await screen.findByText("my fit #x")).toBeInTheDocument();
   expect(screen.getByLabelText("daily challenge")).toHaveTextContent("1 entry");
   expect(getFeed).toHaveBeenCalledWith({ data: { tag: dailyChallenge(new Date("2026-12-07T10:00:00Z")).tag } });
+});
+
+it("keeps tomorrow's challenge a surprise until you peek", async () => {
+  const { Tomorrow } = await import("@/routes/challenges");
+  const next = dailyChallenge(new Date("2026-12-08T10:00:00Z"));
+  render(<Tomorrow challenge={next} />);
+  expect(screen.queryByText(next.title)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Peek at tomorrow/ }));
+  expect(screen.getByText(next.title)).toBeInTheDocument();
 });

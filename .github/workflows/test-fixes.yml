@@ -23,6 +23,7 @@ on:
       - feature/prompt-stickers-duos
       - feature/live
       - feature/slick-profiles
+      - feature/fit-challenges-look
   workflow_dispatch:
 
 permissions:
