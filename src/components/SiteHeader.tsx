@@ -207,11 +207,8 @@ export function SiteHeader() {
         <Link to="/music" className={navClass} activeProps={active}>
           MUSIC
         </Link>
-        {admin.data && (
-          <Link to="/backstage" className={navClass} activeProps={active}>
-            BACKSTAGE
-          </Link>
-        )}
+        {admin.data && <Link to="/admin" className={navClass} activeProps={active}>MODERATE</Link>}
+        {admin.data && <Link to="/backstage" className={navClass} activeProps={active}>BACKSTAGE</Link>}
         {user ? (
           <button type="button" onClick={signOut} className={navClass}>
             SIGN OUT
