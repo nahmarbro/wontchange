@@ -326,8 +326,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 ## Claude update: pictures wait for a mod when the checker is down (2026-12-24)
 - Profile pictures and backgrounds used to be thrown away whenever the picture check couldn't run, most likely because Workers AI's free daily allowance (10,000 neurons, back at 00:00 UTC) had run out. Now the rest of the profile saves and the picture waits for staff, like held posts.
 - `held-pictures.server.ts` keeps them as open `moderation_flags` rows: source `held picture:avatar` or `held picture:background`, the path in `excerpt`. No database change. They show in Backstage and in the Safety Center's REVIEW tab. The old picture stays until somebody approves the new one, and a newer upload replaces one that's waiting.
-- Pictures the checker does look at and blocks are still blocked. Public live picture checks share the same daily allowance (up to 60 a day, `wc70_settings.day_checks`).
-- `live-checks.sql` (run after live-steady.sql) halved the public live checks at the owner's request: one every 2 minutes, 60 a day, and a live ends after 6 minutes without a passed check. This replaces the older numbers above.
+- Pictures the checker does look at and blocks are still blocked. Public live picture checks share the same daily allowance (up to 20 a day, `wc70_settings.day_checks`).
+- `live-checks.sql` (run after live-steady.sql and co-owner.sql): the owner chose lighter checks on public video lives, one every 10 minutes and 20 a day. Running out never closes a live or blocks a new one. A check that sees something bad, reports, and staff still end lives. This replaces the older numbers above.
 
 ## Claude update: custom tags (2026-12-24)
 - `/tags` is the owner's own tab (not co-owners, not staff). `tags.sql` (`wc93_`, run after owner.sql, co-owner.sql and backstage.sql) checks `wc82_is_top()` on every change.
@@ -335,5 +335,3 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - What a tag can come with: moving name, profile entrance, entrance when they go up in a live, moving glow, picking their own colors, changing their own words. None of it gives any staff power.
 - `useAnyLook()` in `tags.ts` is for drawing somebody. `useLookOf()` and `useLooks()` in `owner.ts` still mean "runs the app" and gate things, so never add members to them.
 - Words a member picks only go in through `saveMyTagWords` (safety check, no staff-sounding words); `wc93_my_words()` is service role only.
-- Pictures the checker does look at and blocks are still blocked. Public live picture checks share the same daily allowance (up to 20 a day, `wc70_settings.day_checks`).
-- `live-checks.sql` (run after live-steady.sql and co-owner.sql): the owner chose lighter checks on public video lives, one every 10 minutes and 20 a day. Running out never closes a live or blocks a new one. A check that sees something bad, reports, and staff still end lives. This replaces the older numbers above.
