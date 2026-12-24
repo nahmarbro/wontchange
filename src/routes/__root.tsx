@@ -16,7 +16,6 @@ import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
 import { CallDock } from "@/components/CallDock";
-import { ChristmasDecor, ChristmasHello } from "@/components/Christmas";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
 import { AppAnnouncementBanner } from "@/components/AppAnnouncementBanner";
@@ -176,7 +175,6 @@ function RootComponent() {
         <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />
         <div className="flex min-h-screen flex-col">
           <SiteHeader />
-          <ChristmasDecor />
           <div className="flex-1">
             <Outlet />
           </div>
@@ -185,7 +183,6 @@ function RootComponent() {
         <LiveDock />
         <CallDock />
         <AppAnnouncementBanner />
-        <ChristmasHello />
         <Toaster position="top-center" />
       </BagProvider>
     </QueryClientProvider>
