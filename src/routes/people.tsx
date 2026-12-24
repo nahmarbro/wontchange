@@ -83,7 +83,7 @@ function People() {
   return (
     <main className="mx-auto max-w-6xl overflow-x-clip px-4 py-6 sm:px-8 sm:py-10">
       <div className="flex items-end justify-between gap-3">
-        <h1 className="font-display text-[clamp(2.5rem,12vw,6rem)] font-extrabold leading-none tracking-tight">PEOPLE.</h1>
+        <h1 className="font-display text-[clamp(1.75rem,9.5vw,6rem)] font-extrabold leading-none tracking-tight">PEOPLE.</h1>
         {pile.length > 0 && <button type="button" onClick={surprise} aria-label="Surprise me with somebody's profile" className="wc-dice grid size-14 shrink-0 place-items-center rounded-2xl bg-foreground text-background transition-transform active:scale-90"><Dices aria-hidden className="size-7" /></button>}
       </div>
       {!term && <PeoplePile members={pile} follow={follow} />}
