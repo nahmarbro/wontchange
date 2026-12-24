@@ -1,5 +1,6 @@
 import { livePrefs, onComputer } from "./live-prefs";
 import { getSound, type Playable } from "./live-sounds";
+import type { MusicLine } from "./live-decks";
 
 /**
  * Mixes the soundboard into your voice, and turns your microphone up or down.
@@ -12,6 +13,8 @@ export class VoiceMixer {
   private source: MediaStreamAudioSourceNode | null = null;
   private mic: MediaStreamTrack | null = null;
   private playing: AudioBufferSourceNode | null = null;
+  /** The DJ booth is open, so the mix goes out for as long as it is. */
+  private music = false;
   constructor(private changed: () => void) { document.addEventListener("visibilitychange", this.away); }
   /** Leaving the app on a phone puts the mixer to sleep, so drop the sound and go straight back to the plain microphone. */
   private away = () => {
@@ -31,7 +34,7 @@ export class VoiceMixer {
   /** The track to send right now for this microphone. */
   track(mic: MediaStreamTrack): MediaStreamTrack {
     const loud = onComputer() ? livePrefs().micVolume / 100 : 1;
-    if (typeof AudioContext === "undefined" || (loud === 1 && !this.playing)) return mic;
+    if (typeof AudioContext === "undefined" || (loud === 1 && !this.playing && !this.music)) return mic;
     const ctx = this.open();
     void ctx.resume().catch(() => undefined);
     if (this.mic !== mic) { this.source?.disconnect(); this.source = ctx.createMediaStreamSource(new MediaStream([mic])); this.source.connect(this.gain!); this.mic = mic; }
@@ -54,6 +57,14 @@ export class VoiceMixer {
     this.changed();
     sound.start(ctx.currentTime + 0.05);
   }
+  /** A way in for the DJ booth's decks. */
+  line(): MusicLine {
+    const ctx = this.open(), input = ctx.createGain();
+    void ctx.resume().catch(() => undefined);
+    input.connect(this.out!);
+    this.music = true; this.changed();
+    return { ctx, input, release: () => { input.disconnect(); this.music = false; if (this.ctx === ctx) this.changed(); } };
+  }
   stop() { this.playing?.stop(); }
-  close() { document.removeEventListener("visibilitychange", this.away); this.playing = null; void this.ctx?.close().catch(() => undefined); this.ctx = null; this.mic = null; }
+  close() { document.removeEventListener("visibilitychange", this.away); this.playing = null; this.music = false; void this.ctx?.close().catch(() => undefined); this.ctx = null; this.mic = null; }
 }

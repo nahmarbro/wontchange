@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 export type LivePrefs = {
   mic: string; speaker: string; camera: string;
   /** Percent. The microphone can go up to 200. */
-  micVolume: number; speakerVolume: number; soundVolume: number;
+  micVolume: number; speakerVolume: number; soundVolume: number; /** The radio bot, just for you. */ radioVolume: number;
   echo: boolean; noise: boolean; autoGain: boolean; mirror: boolean;
   pushToTalk: boolean; talkKey: string;
   /** What's behind you: "off", "blur", "picture" (finds you by itself) or "green" (a real green screen). */
@@ -12,7 +12,7 @@ export type LivePrefs = {
   /** How loud each person is for you, by user id. */
   people: Record<string, number>;
 };
-export const DEFAULT_PREFS: LivePrefs = { mic: "", speaker: "", camera: "", micVolume: 100, speakerVolume: 100, soundVolume: 60, echo: true, noise: true, autoGain: true, mirror: true, pushToTalk: false, talkKey: "KeyV", background: "off", blur: 55, backdrop: "sunset", keyColor: "#00b140", keyStrength: 45, keySoft: 30, people: {} };
+export const DEFAULT_PREFS: LivePrefs = { mic: "", speaker: "", camera: "", micVolume: 100, speakerVolume: 100, soundVolume: 60, radioVolume: 100, echo: true, noise: true, autoGain: true, mirror: true, pushToTalk: false, talkKey: "KeyV", background: "off", blur: 55, backdrop: "sunset", keyColor: "#00b140", keyStrength: 45, keySoft: 30, people: {} };
 
 const KEY = "wc-voice-video";
 let prefs: LivePrefs | null = null;
