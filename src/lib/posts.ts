@@ -3,7 +3,7 @@ import type { FeedPost } from "./posts.server";
 /** Feeds stay fresh for a minute: going back and forth between pages is instant and the signed media links stay the same, so browsers reuse the images they already have. Posting and deleting invalidate them. */
 export const FEED_STALE_MS = 60_000;
 import { getFriendStories } from "./close-friends.functions";
-import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getProfileExtras, getStories, getTrendingTags } from "./posts.functions";
+import { FEED_PAGE_SIZE, getAppAnnouncement, getFeed, getPinnedPost, getProfileExtras, getStories, getTrendingTags } from "./posts.functions";
 
 /** Paged feeds ask for one post more than they show, so "load older" only appears when there is something older. */
 const nextPage = (page: FeedPost[]) => {
@@ -32,6 +32,7 @@ export const pagedFeedQuery = () =>
     getNextPageParam: nextPage, select: withoutExtra,
   });
 
+export const pinnedPostQuery = () => queryOptions({ queryKey: ["feed", "pinned"], staleTime: FEED_STALE_MS, retry: false, queryFn: () => getPinnedPost() });
 export const storiesQuery = (username?: string) =>
   queryOptions({ queryKey: ["stories", username ?? ""], queryFn: () => getStories({ data: username ? { username } : {} }) });
 export const friendStoriesQuery = (userId: string) =>

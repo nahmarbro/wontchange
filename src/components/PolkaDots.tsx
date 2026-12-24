@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-const PASTELS = ["#ffc2d9", "#ffd9b8", "#fff1b3", "#c9f2c7", "#b8ecec", "#bfd9ff", "#d6c8ff", "#f7c6f4"];
+export const PASTELS = ["#ffc2d9", "#ffd9b8", "#fff1b3", "#c9f2c7", "#b8ecec", "#bfd9ff", "#d6c8ff", "#f7c6f4"];
 export type Dot = { x: number; y: number; r: number; speed: number; color: string };
 type Bit = { x: number; y: number; vx: number; vy: number; r: number; color: string; age: number };
 
@@ -11,15 +11,19 @@ export function dotAt(dots: Dot[], x: number, y: number) {
 }
 
 /** Pastel polka dots falling behind the page. Touch one and it pops. */
-export function PolkaDots() {
+export function PolkaDots({ colors = PASTELS }: { colors?: string[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [popped, setPopped] = useState(0);
+  const palette = useRef(colors), repaint = useRef(() => {});
+  const picked = colors.join();
+  useEffect(() => { palette.current = picked.split(","); repaint.current(); }, [picked]);
   useEffect(() => {
     const el = canvas.current, ctx = el?.getContext("2d");
     if (!el || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let w = 0, h = 0, dots: Dot[] = [], bits: Bit[] = [], frame = 0, last = 0;
-    const make = (y: number): Dot => { const r = 9 + Math.random() ** 1.6 * 34; return { x: Math.random() * w, y, r, speed: 26 + r * 1.1 + Math.random() * 22, color: PASTELS[Math.floor(Math.random() * PASTELS.length)]! }; };
+    const any = () => palette.current[Math.floor(Math.random() * palette.current.length)]!;
+    const make = (y: number): Dot => { const r = 9 + Math.random() ** 1.6 * 34; return { x: Math.random() * w, y, r, speed: 26 + r * 1.1 + Math.random() * 22, color: any() }; };
     const above = () => { const d = make(0); d.y = -d.r - Math.random() * h * 0.35; return d; };
     const circle = (x: number, y: number, r: number, color: string) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
     const paint = () => {
@@ -61,6 +65,7 @@ export function PolkaDots() {
       if (still.matches) paint();
       setPopped((p) => p + 1);
     };
+    repaint.current = () => { for (const d of dots) if (!palette.current.includes(d.color)) d.color = any(); if (still.matches) paint(); };
     fit(); go();
     window.addEventListener("resize", fit); document.addEventListener("visibilitychange", go); still.addEventListener?.("change", go);
     window.addEventListener("pointerdown", touch); window.addEventListener("pointermove", touch);

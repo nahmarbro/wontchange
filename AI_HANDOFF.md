@@ -220,6 +220,11 @@ Supabase's leaked password setting needs the Pro plan, and the owner stays on fr
 - A live no longer needs its host. It stays on while somebody is on the panel, or for 10 minutes after the host left. Whoever is still here runs the housekeeping in `wc70_beat()`.
 - `was_up` lets people go back up without asking. The host's mutes and removals still count. The camera never turns on by itself for them.
 
+## Claude update: owner settings (2026-12-23)
+- `owner.sql` and `owner.ts`: one row of settings that only `wc3_roles.role = 'owner'` can change. `wc81_look()` is what every app reads to draw the owner's name, tag, glow, entrance, sign in dots and pinned post.
+- The owner can open any live and run it like its host. `extras.boss` tells everybody in it, always, even with the entrance off: keep it that way. A host who blocked the owner still keeps them out, and hosts can always end their own live.
+- `PinToFeed.tsx` is separate from `OwnerSettings.tsx` so the feed doesn't load the live code.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

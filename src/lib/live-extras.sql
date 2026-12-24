@@ -44,8 +44,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
     'up', case when public.wc72_may_step_up(p_user, l.id) and not exists (select 1 from public.wc70_people x where x.live_id = l.id and x.user_id = p_user and x.role = 'stage')
       then coalesce((select b.username from public.wc72_invites i join public.profiles b on b.id = i.by_id where i.live_id = l.id and i.user_id = p_user and i.status = 'yes'), (select h.username from public.profiles h where h.id = l.host_id)) end,
     'back', (select x.was_up from public.wc70_people x where x.live_id = l.id and x.user_id = p_user),
-    -- Only the host sees who is waiting to be let in by an invite.
-    'invites', case when l.host_id = p_user then coalesce((select jsonb_agg(jsonb_build_object('user_id', i.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'by', b.username) order by i.created_at)
+    -- The owner is in here. Shown to everybody.
+    'boss', (select b.username from public.wc70_people x join public.profiles b on b.id = x.user_id where x.live_id = l.id and x.user_id <> l.host_id and x.role <> 'removed' and x.beat_at > now() - interval '15 seconds' and public.wc70_is_owner(x.user_id) limit 1),
+    'invites', case when l.host_id = p_user or public.wc70_is_owner(p_user) then coalesce((select jsonb_agg(jsonb_build_object('user_id', i.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'by', b.username) order by i.created_at)
       from public.wc72_invites i join public.profiles u on u.id = i.user_id and not u.suspended join public.profiles b on b.id = i.by_id where i.live_id = l.id and i.status = 'wait' and not public.wc67_blocked(p_user, i.user_id)), '[]'::jsonb) end,
     'pinned', (select jsonb_build_object('id', c.id, 'username', u.username, 'body', c.body) from public.wc70_chat c join public.profiles u on u.id = c.user_id and not u.suspended
       where c.id = l.pinned_chat and not public.wc67_blocked(p_user, c.user_id)),
@@ -68,7 +69,7 @@ begin
   if not found or not public.wc70_can_talk(p_user, p_live) then raise exception 'This live is over'; end if;
   if p_kind = 'fit' then
     if not exists (select 1 from public.wc70_people where live_id = p_live and user_id = p_user and role = 'stage') then raise exception 'Join the live first to get your fit rated'; end if;
-  elsif l.host_id <> p_user then raise exception 'Only the host can do that'; end if;
+  elsif l.host_id <> p_user and not public.wc70_is_owner(p_user) then raise exception 'Only the host can do that'; end if;
   if exists (select 1 from public.wc71_votes where live_id = p_live and ends_at > now()) then raise exception 'Finish the vote that''s on first'; end if;
   if (select count(*) from public.wc71_votes where live_id = p_live and created_at > now() - interval '10 minutes') >= 30 then raise exception 'That''s a lot of votes. Take a short break'; end if;
   insert into public.wc71_votes (live_id, started_by, kind, question, options, ends_at)
@@ -94,7 +95,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
   update public.wc71_votes v set ends_at = least(v.ends_at, now()) from public.wc70_lives l
-    where v.id = p_vote and l.id = v.live_id and (v.started_by = auth.uid() or l.host_id = auth.uid());
+    where v.id = p_vote and l.id = v.live_id and (v.started_by = auth.uid() or l.host_id = auth.uid() or public.wc70_is_owner(auth.uid()));
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
@@ -104,7 +105,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
   if p_chat is not null and not exists (select 1 from public.wc70_chat where id = p_chat and live_id = p_live) then raise exception 'That message is gone'; end if;
-  update public.wc70_lives set pinned_chat = p_chat where id = p_live and host_id = auth.uid() and ended_at is null;
+  update public.wc70_lives set pinned_chat = p_chat where id = p_live and (host_id = auth.uid() or public.wc70_is_owner(auth.uid())) and ended_at is null;
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
@@ -112,7 +113,7 @@ create or replace function public.wc71_slow(p_live uuid, p_seconds int) returns 
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
-  update public.wc70_lives set slow_seconds = greatest(0, least(coalesce(p_seconds, 0), 60)) where id = p_live and host_id = auth.uid() and ended_at is null;
+  update public.wc70_lives set slow_seconds = greatest(0, least(coalesce(p_seconds, 0), 60)) where id = p_live and (host_id = auth.uid() or public.wc70_is_owner(auth.uid())) and ended_at is null;
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
@@ -121,7 +122,7 @@ create or replace function public.wc71_movie_night(p_live uuid, p_on boolean) re
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
-  update public.wc70_lives set movie_night = coalesce(p_on, false) where id = p_live and host_id = auth.uid() and ended_at is null;
+  update public.wc70_lives set movie_night = coalesce(p_on, false) where id = p_live and (host_id = auth.uid() or public.wc70_is_owner(auth.uid())) and ended_at is null;
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
@@ -129,7 +130,7 @@ create or replace function public.wc71_sounds(p_live uuid, p_on boolean) returns
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
-  update public.wc70_lives set allow_sounds = coalesce(p_on, true) where id = p_live and host_id = auth.uid() and ended_at is null;
+  update public.wc70_lives set allow_sounds = coalesce(p_on, true) where id = p_live and (host_id = auth.uid() or public.wc70_is_owner(auth.uid())) and ended_at is null;
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 

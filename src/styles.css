@@ -275,3 +275,13 @@
 .wc-curtain-title { color: #ffd98a; text-shadow: 0 3px 18px rgb(0 0 0 / 0.75), 0 1px 2px rgb(0 0 0 / 0.9); animation: wc-curtain-title 1.9s ease-out forwards; }
 @keyframes wc-curtain-title { 0% { opacity: 0; scale: 0.92; } 25%, 75% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wc-curtain, .wc-curtain-top { animation: none; } .wc-curtain-title { animation: none; } .wc-curtains { animation: wc-curtains-fade 900ms 2s ease-out forwards; } @keyframes wc-curtains-fade { to { opacity: 0; } } }
+
+/* The owner's things: --o1 to --o3 are the colors they picked. */
+.wc-owner-name { background: linear-gradient(90deg, var(--o1), var(--o2), var(--o3), var(--o1)) 0 50% / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: wc-owner-name 5s linear infinite; }
+@keyframes wc-owner-name { to { background-position: 150% 50%; } }
+@property --glow { syntax: "<color>"; inherits: true; initial-value: #fff; }
+.wc-owner-glow { animation: wc-owner-glow 4s linear infinite; }
+@keyframes wc-owner-glow { 0%, 100% { --glow: var(--o1); } 33% { --glow: var(--o2); } 66% { --glow: var(--o3); } }
+.wc-entrance { filter: drop-shadow(0 4px 20px rgb(0 0 0 / 0.8)); animation: wc-entrance 3.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes wc-entrance { 0% { opacity: 0; scale: 0.5; } 14%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.06; } }
+@media (prefers-reduced-motion: reduce) { .wc-owner-name, .wc-owner-glow { animation: none; } .wc-owner-glow { --glow: var(--o1); } .wc-entrance { animation: none; } }

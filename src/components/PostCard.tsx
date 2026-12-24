@@ -19,6 +19,8 @@ import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrown } from "@/components/FitCrown";
 import { NearViewport } from "@/components/NearViewport";
 import { FeedActions } from "@/components/FeedActions";
+import { OwnerName } from "@/components/OwnerName";
+import { PinToFeed } from "@/components/PinToFeed";
 import { ago } from "@/lib/ago";
 import { SaveToBoard } from "@/components/SaveToBoard";
 import {
@@ -336,7 +338,7 @@ export function PostCard({
             <Link to="/u/$username" params={{ username: post.author.username }} className="flex min-w-0 flex-1 items-center gap-2.5">
               <ProfileAvatar src={post.author.avatar_url} name={name} className="size-10" />
               <span className="min-w-0">
-                <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">@{post.author.username}</span>{post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}<FitCrown userId={post.author.id} className="text-xs" /></span>
+                <span className="flex items-center gap-1.5"><OwnerName userId={post.author.id} className="truncate text-sm font-bold">@{post.author.username}</OwnerName>{post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}<FitCrown userId={post.author.id} className="text-xs" /></span>
                 <span className="block text-xs text-muted-foreground"><time dateTime={post.created_at} suppressHydrationWarning>{ago(post.created_at)}</time>{post.status === "pending" && ", in review"}</span>
               </span>
             </Link>
@@ -346,6 +348,7 @@ export function PostCard({
           <NearViewport minHeight={48}>
             <FeedActions postId={String(post.id)} userId={user?.id ?? null} author={post.author} live={post.status === "published"} like={post.status === "published" ? <LikeButton postId={post.id} feed /> : null} more={<>
               <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
+              {mine && <PinToFeed postId={String(post.id)} userId={post.author.id} />}
               {mine ? <button type="button" disabled={remove.isPending} onClick={() => confirm("Delete this post?") && remove.mutate()} className="min-h-9 rounded-full border border-border px-4 font-bold text-destructive">Delete post</button>
                 : <button type="button" aria-expanded={reporting} onClick={() => setReporting((v) => !v)} className="min-h-9 rounded-full border border-border px-4 font-bold">Report</button>}
               {!mine && <BlockButton client={supabase} currentUserId={user?.id ?? null} targetUserId={post.author.id} />}
@@ -362,7 +365,7 @@ export function PostCard({
             className="flex min-w-0 items-center gap-2"
           >
             <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
-            <span className="truncate text-xs font-bold">@{post.author.username}</span>
+            <OwnerName userId={post.author.id} tag={false} className="truncate text-xs font-bold">@{post.author.username}</OwnerName>
             {post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}
             <FitCrown userId={post.author.id} className="text-xs" />
           </Link>

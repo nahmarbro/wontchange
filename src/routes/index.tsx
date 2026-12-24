@@ -3,10 +3,10 @@ import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/
 import { useEffect, useState } from "react";
 import { nobodyHere } from "@/lib/front-door";
 import { posts as brandPosts } from "@/lib/catalog";
-import { friendStoriesQuery, pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
+import { friendStoriesQuery, pagedFeedQuery, pinnedPostQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
 import { profileByIdQuery } from "@/lib/profiles";
-import { Plus } from "lucide-react";
+import { Pin, Plus } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
 import { Composer } from "@/components/Composer";
@@ -56,7 +56,8 @@ function Feed() {
   const { user } = useUser();
   const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const feed = useSuspenseInfiniteQuery(pagedFeedQuery());
-  const posts = feed.data.pages.flat();
+  const pinned = useQuery(pinnedPostQuery()).data ?? null;
+  const posts = feed.data.pages.flat().filter((p) => p.id !== pinned?.id);
   const { data: publicStories } = useSuspenseQuery(storiesQuery());
   const friendStories = useQuery(friendStoriesQuery(user?.id ?? ""));
   const stories = [...(friendStories.data ?? []), ...publicStories];
@@ -107,6 +108,7 @@ function Feed() {
 
       <h2 className={`mt-7 ${heading}`}>RECENT FITS</h2>
       <div className="mt-4 columns-1 gap-4 sm:columns-2 lg:columns-3" data-testid="masonry-feed">
+        {pinned && <div className="break-inside-avoid"><p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-muted-foreground"><Pin aria-hidden className="size-3.5" />Pinned</p><PostCard post={pinned} eager feedSound masonry /></div>}
         {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} feedSound masonry />)}
       </div>
 

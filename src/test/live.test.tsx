@@ -542,3 +542,15 @@ it("lets the host leave without ending it, and offers people their spot back whe
   fireEvent.click(screen.getByRole("button", { name: "Go up with camera off" }));
   expect(back.stepUp).toHaveBeenCalledWith(true);
 });
+
+it("gives the owner the host's controls in somebody else's live, and tells everybody they're there", () => {
+  room(state({ owner: true, staff: true }, { asking: [{ user_id: "w", username: "wendy", avatar_url: null }], people: [], extras: { slow: 0, pinned: null, vote: null, up: "nova", boss: "mar" } }), "mar");
+  expect(screen.getByText("You can go up any time.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "End live" })).toBeInTheDocument();
+  fireEvent.click(screen.getByText("1 wants to join"));
+  expect(screen.getByRole("button", { name: "Let in" })).toBeInTheDocument();
+  cleanup();
+  room(state({}, { extras: { slow: 0, pinned: null, vote: null, boss: "mar" } }));
+  expect(screen.getByText(/runs Wontchange, is here/)).toBeInTheDocument();
+  expect(screen.queryByText("End live")).toBeNull();
+});

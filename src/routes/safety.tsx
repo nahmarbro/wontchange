@@ -43,6 +43,7 @@ function Safety() {
           <li>Photos, videos and music are reviewed by an automatic safety checker before they go live.</li>
           <li>Anything the checker isn't sure about waits for a human moderator.</li>
           <li>Repeated or serious problems pause the account automatically.</li>
+          <li>The owner of WONTCHANGE can join any live to help or keep it safe, including friends lives. Everyone in it always sees when that happens.</li>
           <li>Tap the flag on any post to report it. Reports about children hide the post right away.</li>
         </ul>
       </section>

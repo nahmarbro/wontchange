@@ -130,6 +130,12 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.wc72_invites where live_id = p_live and user_id = p_user and status = 'yes');
 $$;
 
+-- The app's one owner. Admins and moderators don't count.
+create or replace function public.wc70_is_owner(p_user uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.wc3_roles r where r.user_id = p_user and r.role = 'owner');
+$$;
+
 create or replace function public.wc70_can_watch(p_user uuid, p_live uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
@@ -143,6 +149,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
       and (l.host_id = p_user
         or (not public.wc67_blocked(p_user, l.host_id) and (
           case when l.is_public then s.public_on else public.wc3_mutual(p_user, l.host_id) or public.wc72_invited(p_user, l.id) end
+          -- The owner can go into any live. Everybody in it is told. A host who blocked them still keeps them out.
+          or public.wc70_is_owner(p_user)
           -- Staff can step into any public live, and into a friends live once somebody has reported it.
           or (public.is_staff(p_user) and exists (select 1 from public.wc70_reports r where r.live_id = l.id)))))
   );
@@ -153,7 +161,7 @@ create or replace function public.wc70_can_talk(p_user uuid, p_live uuid) return
 language sql stable security definer set search_path = public, pg_temp as $$
   select public.wc70_can_watch(p_user, p_live)
     and exists (select 1 from public.wc70_lives l where l.id = p_live
-      and case when l.is_public then public.wc70_is_adult(p_user) else l.host_id = p_user or public.wc3_mutual(p_user, l.host_id) or public.wc72_invited(p_user, l.id) end);
+      and case when l.is_public then public.wc70_is_adult(p_user) else l.host_id = p_user or public.wc3_mutual(p_user, l.host_id) or public.wc72_invited(p_user, l.id) or public.wc70_is_owner(p_user) end);
 $$;
 
 -- ===== Called by the browser. auth.uid() decides who you are. =====
@@ -162,7 +170,7 @@ $$;
 drop function if exists public.wc70_beat(uuid, int, boolean);
 create or replace function public.wc70_beat(p_live uuid, p_hearts int default 0, p_quiet boolean default false, p_cam_off boolean default null, p_screen boolean default false) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams bigint; want_check boolean := false; host boolean; away boolean; room int; result jsonb;
+declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams bigint; want_check boolean := false; host boolean; away boolean; boss boolean; room int; result jsonb;
 begin
   perform public.wc61_assert_active();
   select * into l from public.wc70_lives where id = p_live;
@@ -174,11 +182,11 @@ begin
   if not public.wc70_can_watch(me, p_live) then
     return jsonb_build_object('over', case when l.beat_at <= now() - interval '2 minutes' then 'This live is over.' else 'You can''t watch this live.' end);
   end if;
-  host := l.host_id = me;
+  host := l.host_id = me; boss := public.wc70_is_owner(me);
   select * into p from public.wc70_people where live_id = p_live and user_id = me;
   if not found then
     select count(*) into room from public.wc70_people where live_id = p_live and beat_at > now() - interval '30 seconds';
-    if room >= 50 and not host then return jsonb_build_object('over', 'This live is full right now.'); end if;
+    if room >= 50 and not host and not boss then return jsonb_build_object('over', 'This live is full right now.'); end if;
     insert into public.wc70_people (live_id, user_id, role) values (p_live, me, case when host then 'stage' else 'watching' end)
       on conflict (live_id, user_id) do update set beat_at = now() returning * into p;
   end if;
@@ -233,7 +241,7 @@ begin
     'hearts', (select hearts from public.wc70_lives where id = p_live),
     'check', coalesce(want_check, false),
     'allow', jsonb_build_object('ask', l.allow_ask, 'chat', l.allow_chat, 'share', l.allow_share), 'extras', public.wc71_extras(me, p_live),
-    'me', jsonb_build_object('role', p.role, 'muted', p.muted, 'host', host, 'staff', public.is_staff(me), 'helper', p.helper, 'can_talk', public.wc70_can_talk(me, p_live)),
+    'me', jsonb_build_object('role', p.role, 'muted', p.muted, 'host', host, 'staff', public.is_staff(me), 'helper', p.helper, 'owner', boss, 'can_talk', public.wc70_can_talk(me, p_live)),
     'host', (select jsonb_build_object('id', h.id, 'username', h.username, 'avatar_url', h.avatar_url) from public.profiles h where h.id = l.host_id),
     'watching', (select count(*) from public.wc70_people x where x.live_id = p_live and x.role in ('watching', 'asking') and x.beat_at > now() - interval '30 seconds'),
     'stage', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url, 'muted', x.muted, 'quiet', x.quiet, 'cam_off', x.cam_off, 'screen', x.screen, 'share_muted', x.share_muted, 'share_off', x.share_off,
@@ -243,9 +251,9 @@ begin
       from public.wc70_people x join public.profiles u on u.id = x.user_id and not u.suspended
       -- Gone quiet for 15 seconds means the app was closed. Their picture goes away at once, and comes back if they do.
       where x.live_id = p_live and x.role = 'stage' and (x.user_id = me or (x.beat_at > now() - interval '15 seconds' and not public.wc67_blocked(me, x.user_id)))), '[]'::jsonb),
-    'asking', case when host then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url) order by x.beat_at)
+    'asking', case when host or boss then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url) order by x.beat_at)
       from public.wc70_people x join public.profiles u on u.id = x.user_id where x.live_id = p_live and x.role = 'asking'), '[]'::jsonb) end,
-    'people', case when host or p.helper then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username, 'helper', x.helper) order by u.username)
+    'people', case when host or boss or p.helper then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username, 'helper', x.helper) order by u.username)
       from public.wc70_people x join public.profiles u on u.id = x.user_id where x.live_id = p_live and x.user_id <> me and x.role <> 'removed' and x.beat_at > now() - interval '30 seconds'), '[]'::jsonb) end,
     'chat', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'user_id', c.user_id, 'username', c.username, 'avatar_url', c.avatar_url, 'body', c.body) order by c.created_at)
       from (select k.*, u.username, u.avatar_url from public.wc70_chat k join public.profiles u on u.id = k.user_id and not u.suspended
@@ -266,11 +274,6 @@ language sql security definer set search_path = public, pg_temp as $$
     from public.wc70_lives l where l.id = x.live_id and x.live_id = p_live and x.user_id = auth.uid() and x.role <> 'removed';
 $$;
 
--- The app's one owner. Admins and moderators don't count.
-create or replace function public.wc70_is_owner(p_user uuid) returns boolean
-language sql stable security definer set search_path = public, pg_temp as $$
-  select exists (select 1 from public.wc3_roles r where r.user_id = p_user and r.role = 'owner');
-$$;
 -- The owner can keep their own live at the top of everyone's list.
 create or replace function public.wc70_pin_live(p_live uuid, p_on boolean) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -313,7 +316,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare me uuid := auth.uid();
 begin
   perform public.wc61_assert_active();
-  perform 1 from public.wc70_lives where id = p_live and host_id = me and ended_at is null for update;
+  perform 1 from public.wc70_lives where id = p_live and (host_id = me or public.wc70_is_owner(me)) and ended_at is null for update;
   if not found then raise exception 'Only the host can do that'; end if;
   if not p_yes then update public.wc70_people set role = 'watching' where live_id = p_live and user_id = p_user and role = 'asking'; return; end if;
   if not public.wc70_can_talk(p_user, p_live) then raise exception 'They can''t join this one'; end if;
@@ -327,7 +330,8 @@ create or replace function public.wc70_mute(p_live uuid, p_user uuid, p_on boole
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
-  if not exists (select 1 from public.wc70_lives l where l.id = p_live and l.ended_at is null and (l.host_id = auth.uid() or (l.host_id <> p_user and public.wc72_is_helper(auth.uid(), p_live)))) then raise exception 'Only the host can do that'; end if;
+  if not exists (select 1 from public.wc70_lives l where l.id = p_live and l.ended_at is null and (l.host_id = auth.uid() or public.wc70_is_owner(auth.uid()) or (l.host_id <> p_user and public.wc72_is_helper(auth.uid(), p_live)))) then raise exception 'Only the host can do that'; end if;
+  if public.wc70_is_owner(p_user) and p_user <> auth.uid() then raise exception 'You can''t mute the owner'; end if;
   update public.wc70_people set muted = p_on where live_id = p_live and user_id = p_user and role = 'stage';
 end $$;
 
@@ -336,7 +340,7 @@ create or replace function public.wc70_options(p_live uuid, p_ask boolean, p_cha
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
-  update public.wc70_lives set allow_ask = p_ask, allow_chat = p_chat, allow_share = p_share where id = p_live and host_id = auth.uid() and ended_at is null;
+  update public.wc70_lives set allow_ask = p_ask, allow_chat = p_chat, allow_share = p_share where id = p_live and (host_id = auth.uid() or public.wc70_is_owner(auth.uid())) and ended_at is null;
   if not found then raise exception 'Only the host can do that'; end if;
 end $$;
 
@@ -345,7 +349,7 @@ create or replace function public.wc70_share(p_live uuid, p_user uuid, p_muted b
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
-  if not exists (select 1 from public.wc70_lives where id = p_live and host_id = auth.uid() and ended_at is null) then raise exception 'Only the host can do that'; end if;
+  if not exists (select 1 from public.wc70_lives where id = p_live and (host_id = auth.uid() or public.wc70_is_owner(auth.uid())) and ended_at is null) then raise exception 'Only the host can do that'; end if;
   update public.wc70_people set share_muted = p_muted, share_off = p_off where live_id = p_live and user_id = p_user;
 end $$;
 
@@ -406,7 +410,7 @@ begin
   if (select count(*) from public.wc70_lives where host_id = p_user and started_at > now() - interval '1 hour') >= 10 then raise exception 'That''s a lot of lives. Take a short break'; end if;
   update public.wc70_lives set ended_at = now(), end_reason = 'host' where ended_at is null and (host_id = p_user or beat_at < now() - interval '2 minutes');
   if (select count(*) from public.wc70_lives where ended_at is null) >= 10 then raise exception 'Too many lives are on right now. Try again soon'; end if;
-  insert into public.wc70_lives (host_id, title, is_public, voice) values (p_user, t, p_public, p_voice) returning id into lid;
+  insert into public.wc70_lives (host_id, title, is_public, voice, pinned) values (p_user, t, p_public, p_voice, public.wc70_is_owner(p_user) and coalesce((select o.auto_pin from public.wc81_owner o), false)) returning id into lid;
   insert into public.wc70_people (live_id, user_id, role) values (lid, p_user, 'stage');
   return lid;
 end $$;
@@ -457,7 +461,8 @@ begin
   select * into l from public.wc70_lives where id = p_live;
   if not found then raise exception 'This live is over'; end if;
   if p_target = l.host_id then raise exception 'The host can end the live instead'; end if;
-  if not (l.host_id = p_user or public.is_staff(p_user) or (public.wc72_is_helper(p_user, p_live) and not public.wc72_is_helper(p_target, p_live)) or (p_target = p_user and not p_remove)) then raise exception 'Only the host can do that'; end if;
+  if public.wc70_is_owner(p_target) and p_target <> p_user then raise exception 'You can''t take the owner off'; end if;
+  if not (l.host_id = p_user or public.wc70_is_owner(p_user) or public.is_staff(p_user) or (public.wc72_is_helper(p_user, p_live) and not public.wc72_is_helper(p_target, p_live)) or (p_target = p_user and not p_remove)) then raise exception 'Only the host can do that'; end if;
   select * into x from public.wc70_people where live_id = p_live and user_id = p_target for update;
   if not found then return null; end if;
   update public.wc70_people set role = case when p_remove or role = 'removed' then 'removed' else 'watching' end, sent = '[]'::jsonb, session_id = case when p_remove then null else session_id end, benched = benched or p_user <> p_target where id = x.id;
@@ -485,9 +490,9 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc67_assert_user(p_user);
   if not public.wc70_can_talk(p_user, p_live) then raise exception 'You can''t chat in this one'; end if;
-  if not exists (select 1 from public.wc70_lives where id = p_live and (allow_chat or host_id = p_user)) then raise exception 'The host turned chat off'; end if;
+  if not exists (select 1 from public.wc70_lives where id = p_live and (allow_chat or host_id = p_user or public.wc70_is_owner(p_user))) then raise exception 'The host turned chat off'; end if;
   if exists (select 1 from public.wc70_chat where live_id = p_live and user_id = p_user and created_at > now() - interval '1.5 seconds') then raise exception 'Slow down a little'; end if;
-  if exists (select 1 from public.wc70_lives l join public.wc70_chat c on c.live_id = l.id and c.user_id = p_user where l.id = p_live and l.host_id <> p_user and c.created_at > now() - l.slow_seconds * interval '1 second') then
+  if exists (select 1 from public.wc70_lives l join public.wc70_chat c on c.live_id = l.id and c.user_id = p_user where l.id = p_live and l.host_id <> p_user and not public.wc70_is_owner(p_user) and c.created_at > now() - l.slow_seconds * interval '1 second') then
     raise exception 'Slow chat is on. Wait a few seconds'; end if;
   insert into public.wc70_chat (live_id, user_id, body) values (p_live, p_user, btrim(p_body));
 end $$;

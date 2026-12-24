@@ -33,6 +33,9 @@ import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
 import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components/ProfileStyle";
 import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
 import { PostCard } from "@/components/PostCard";
+import { Entrance } from "@/components/Entrance";
+import { OwnerName } from "@/components/OwnerName";
+import { useOwnerLook } from "@/lib/owner";
 import { StoriesBar } from "@/components/StoriesBar";
 import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
@@ -83,6 +86,9 @@ function ProfilePage() {
   const u = username.toLowerCase();
   const [tab, setTab] = useState<"posts" | "pins">("posts");
   const { user } = useUser();
+  const look = useOwnerLook();
+  // Whose entrance already played, so changing tabs doesn't play it again.
+  const [greeted, setGreeted] = useState<string | null>(null);
   // An old look being shown in place of the current one.
   const [era, setEra] = useState<Era | null>(null);
   useEffect(() => { setTab("posts"); setEra(null); }, [u]);
@@ -179,13 +185,14 @@ function ProfilePage() {
           <div className="absolute inset-0 bg-background opacity-25 sm:opacity-[0.48]" />
         </div>
       )}
+      {look?.profile && look.id === p.id && greeted !== p.id && <div className="pointer-events-none fixed inset-0 z-50"><Entrance name={name} colors={look.colors} onDone={() => setGreeted(p.id)} /></div>}
       {era && <EraBanner key={era.id} era={era} userId={p.id} own={ownProfile} onClose={() => setEra(null)} />}
       <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
           <ProfileAvatar src={avatarUrl} name={name} className="size-28 text-3xl" blendWithBackdrop={!!backgroundUrl} />
           <div className="min-w-0 max-w-full sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
-              <span className="truncate">{name}</span>
+              <OwnerName userId={p.id}>{name}</OwnerName>
               {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>

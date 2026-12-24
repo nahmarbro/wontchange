@@ -58,6 +58,18 @@ export const getFeed = createServerFn({ method: "GET" })
     return toFeedPosts(rows ?? [], !data.username && !data.tag && !data.q);
   });
 
+/** The post the owner keeps at the top of the feed, if there is one. */
+export const getPinnedPost = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await admin();
+  const { POST_SELECT, toFeedPosts } = await import("./posts.server");
+  const look = await (db as unknown as import("@supabase/supabase-js").SupabaseClient).rpc("wc81_look");
+  const id = (look.data as { post?: string | null } | null)?.post;
+  if (look.error || !id) return null;
+  const { data, error } = await db.from("posts").select(POST_SELECT).eq("id", id).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
+  if (error) { logReadError("getPinnedPost", error); return null; }
+  return (await toFeedPosts(data ?? [], true))[0] ?? null;
+});
+
 export const APP_UPDATE_TAG = "appupdate";
 /** The database allows this limit plus the announcement marker. */
 export const ANNOUNCEMENT_MAX_CHARS = 10_000;

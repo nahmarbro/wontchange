@@ -15,13 +15,15 @@ import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
+import { OwnerSettings } from "@/components/OwnerSettings";
+import { useOwnerLook } from "@/lib/owner";
 import { BadgeChoice } from "@/components/BadgeChoice";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
 import { GlowSettings } from "@/components/GlowSettings";
 import { CloseFriendsManager } from "@/components/CloseFriendsManager";
-import { Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
+import { Crown, Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   loader: ({ context }) => context.queryClient.ensureQueryData(profileByIdQuery(context.userId)),
@@ -80,7 +82,7 @@ function usePicturePreview(file: File | null) {
   return url;
 }
 
-type Section = "connections" | "voice" | "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
+type Section = "owner" | "connections" | "voice" | "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
 
 function Settings() {
   const { userId } = Route.useRouteContext();
@@ -92,6 +94,7 @@ function Settings() {
   const mine = useQuery({ queryKey: ["my-posts", userId], queryFn: () => loadMine() });
   const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
   const [section, setSection] = useState<Section | null>(null);
+  const isOwner = useOwnerLook()?.id === userId;
   const [query, setQuery] = useState("");
 
   const [f, setF] = useState({ username: "", display_name: "", bio: "", theme_bg: "#111111", theme_fg: "#f5f5f5", theme_accent: "#4da3ff", theme_card: "#1c1c1c", music_title: "" });
@@ -170,6 +173,7 @@ function Settings() {
   if (!p) return <main className="p-10 text-sm text-muted-foreground">Your profile is still being set up. Refresh in a moment.</main>;
 
   const rows: { id: Section | "boards" | "challenges" | "fit"; group: string; label: string; hint: string; icon: ReactNode; to?: "/boards" | "/challenges" | "/fit" }[] = [
+    ...(isOwner ? [{ id: "owner" as const, group: "Only you", label: "Owner settings", hint: "Your look, your lives and the whole app", icon: <Crown className="size-6" aria-hidden="true" /> }] : []),
     { id: "profile", group: "Your account", label: "Edit profile", hint: "Picture, name, bio and profile song", icon: <User className="size-6" aria-hidden="true" /> },
     { id: "appearance", group: "Your account", label: "Colors & background", hint: "Themes, colors and a background picture", icon: <Palette className="size-6" aria-hidden="true" /> },
     { id: "connections", group: "Your account", label: "Connections", hint: "Spotify, SoundCloud and Instagram on your profile", icon: <Link2 className="size-6" aria-hidden="true" /> },
@@ -185,7 +189,7 @@ function Settings() {
   const needle = query.trim().toLowerCase();
   const shown = rows.filter((r) => !needle || `${r.label} ${r.hint}`.toLowerCase().includes(needle));
   const groups = [...new Set(shown.map((r) => r.group))];
-  const titles: Record<Section, string> = { connections: "Connections", voice: "Voice & video", profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
+  const titles: Record<Section, string> = { owner: "Owner settings", connections: "Connections", voice: "Voice & video", profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
   const rowClass = "flex w-full items-center gap-4 px-1 py-4 text-left focus-visible:outline focus-visible:outline-2";
   const saveButton = (
     <Button disabled={submit.isPending} className="h-auto w-full rounded-full py-3 text-xs font-bold tracking-wider">
@@ -323,6 +327,7 @@ function Settings() {
 
               </>
             )}
+            {section === "owner" && isOwner && <OwnerSettings userId={userId} />}
             {section === "connections" && <ConnectionsEditor userId={userId} />}
             {section === "voice" && <><VoiceSettings /><GlowSettings /><CameraSettings /><CustomSoundSettings /></>}
             {section === "notifications" && <NotificationSettings userId={userId} />}
