@@ -31,12 +31,12 @@ async function upload(userId: string, file: File, isAudio = false) {
   return path;
 }
 
-export function Composer({ userId, onDone, startWith = "" }: { userId: string; onDone?: () => void; /** Already typed in, like a challenge's hashtag. */ startWith?: string }) {
+export function Composer({ userId, onDone, startWith = "", startFiles = [] }: { userId: string; onDone?: () => void; /** Already typed in, like a challenge's hashtag. */ startWith?: string; /** Already picked, like a recap picture. */ startFiles?: File[] }) {
   const qc = useQueryClient();
   const create = useServerFn(createPost);
   const [kind, setKind] = useState<"post" | "story">("post");
   const [caption, setCaption] = useState(startWith);
-  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
+  const [mediaFiles, setMediaFiles] = useState<File[]>(startFiles);
   const [music, setMusic] = useState<File | null>(null);
   const [musicTitle, setMusicTitle] = useState("");
   const [track, setTrack] = useState<LibraryTrack | null>(null);
