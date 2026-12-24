@@ -16,7 +16,7 @@ import { LivePanel } from "@/components/Live";
 import { NextPlan } from "@/components/Plans";
 import { TurnOnAlerts } from "@/components/TurnOnAlerts";
 import { DailyQuestion } from "@/components/DailyQuestion";
-import { circleFirst, circleQuery } from "@/lib/circle";
+import { circleFirst, circleQuery, circleSet } from "@/lib/circle";
 import { InstallPrompt } from "@/components/InstallPrompt";
 
 export const Route = createFileRoute("/")({
@@ -67,7 +67,7 @@ function Feed() {
   const { data: publicStories } = useSuspenseQuery(storiesQuery());
   const friendStories = useQuery(friendStoriesQuery(user?.id ?? ""));
   const circle = useQuery(circleQuery(user?.id ?? "")).data;
-  const stories = circleFirst([...(friendStories.data ?? []), ...publicStories], circle && new Set(circle.circle.map((p) => p.id)), (s) => s.author.id);
+  const stories = circleFirst([...(friendStories.data ?? []), ...publicStories], circleSet(circle, "id"), (s) => s.author.id);
   const { data: trending } = useSuspenseQuery(trendingQuery());
   const [composing, setComposing] = useState(false);
   const navigate = useNavigate();

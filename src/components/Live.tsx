@@ -1,4 +1,4 @@
-import { circleFirst, circleQuery } from "@/lib/circle";
+import { circleFirst, circleQuery, circleSet } from "@/lib/circle";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -33,7 +33,7 @@ export function LivePanel({ userId, grid = false }: { userId: string; grid?: boo
   if (!lives.data || (!lives.data.on && !lives.data.lives.length)) return null;
   const { lives: all, on, can_pin } = lives.data;
   // Pinned stays on top, then your Circle, then everybody else.
-  const list = [...all.filter((l) => l.pinned), ...circleFirst(all.filter((l) => !l.pinned), circle && new Set(circle.circle.map((p) => p.username)), (l) => l.username)];
+  const list = [...all.filter((l) => l.pinned), ...circleFirst(all.filter((l) => !l.pinned), circleSet(circle, "username"), (l) => l.username)];
   const size = grid ? "min-h-32" : "h-28 w-56 shrink-0 snap-start";
   return (
     <section aria-label="Live now" className={grid ? "" : "mt-6"}>

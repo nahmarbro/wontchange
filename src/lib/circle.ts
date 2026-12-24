@@ -19,6 +19,9 @@ export const circleWithQuery = (userId: string, other: string) => queryOptions({
 export const CODE = /^[a-z0-9]{6,20}$/;
 export const inviteLink = (origin: string, code: string) => `${origin}/join/${code}`;
 
+/** The people in your Circle. The feed and lives use this, so anything odd just means nobody goes first. */
+export const circleSet = (home: CircleHome | undefined, by: "id" | "username") => new Set((home?.circle ?? []).map((p) => p[by]));
+
 /** Your Circle first, and everything else in the order it was already in. */
 export function circleFirst<T>(items: T[], ids: Set<string> | undefined, idOf: (item: T) => string) {
   if (!ids?.size) return items;
