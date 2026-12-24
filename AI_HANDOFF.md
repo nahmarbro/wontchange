@@ -303,3 +303,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `owner-kick.sql` (run after live-steady.sql, replaces `wc70_take_off()`): the owner can kick or ban anybody in a group they're in, creator included, and then runs that group. Bans are in `wc88_group_bans` and hold on both joining and inviting. The owner and co-owners can take a live's host out; the live goes on, `host_id` stays the same, and triggers stop the removed host from ending or running it.
 - Groups the owner isn't in stay private on purpose.
 - `bring-up.sql` (`wc89_here()`): anybody in a live sees who is watching and can bring them up, from Invite people or from the bar that shows for 10 seconds when somebody joins (`LiveHere.tsx`). It still sends `wc72_invite()`, and the person has to tap Go up.
+
+## Claude update: servers (2026-12-24)
+- `servers.sql` (`wc91_`, run after co-owner.sql and together.sql) also makes the first eight servers, run by the owner. Running it again changes nothing already there.
+- Ranks: 5 owner, 4 staff and co-owners, 3 runs the server, 2 its mods, 1 member. `wc91_act()` only works on somebody below you. Kicking whoever runs a server makes you run it.
+- Messages, names and photos are only written by `servers.functions.ts`, after the safety check. Photos use the private `group-pictures` bucket, like Together.
+- To go easy on the free database, a new message sends an empty signal over Supabase broadcast, and phones looking at that channel fetch the newest 50 at most every 1.5 seconds. Every 25 seconds is the fallback. There are no alerts for servers.
+- Only Spotify and SoundCloud links open. Other links stay plain text on purpose.

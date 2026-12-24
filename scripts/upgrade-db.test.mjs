@@ -553,3 +553,146 @@ test("Anybody in a live can see who could come up, and nobody they shouldn't", a
     await db.close();
   }
 });
+
+test("Servers: who can read, write and run them", async () => {
+  const db = new PGlite();
+  const names = ["mar", "jae", "cy", "bo", "dee", "out"];
+  const id = Object.fromEntries(names.map((n, i) => [n, `${i + 1}0000000-0000-4000-8000-000000000001`]));
+  const run = async (who, ask, role) => {
+    const all = await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${role === "service_role" ? "" : id[who]}', false); set role ${role}; select to_jsonb(${ask}) as v;`);
+    return all.at(-1).rows[0].v;
+  };
+  const as = (who, ask) => run(who, ask, "authenticated");
+  const app = (ask) => run(null, ask, "service_role");
+  const sql = (text) => db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); ${text}`);
+  const one = async (text) => (await sql(`select to_jsonb((${text})) as v`)).at(-1).rows[0].v;
+  const list = (who) => as(who, "public.wc91_list()");
+  const open = (who, slug = "skate") => as(who, `public.wc91_open('${slug}')`);
+  const quote = (v) => (v === null ? "null" : `'${v}'`);
+  const say = (who, channel, body, path = null, reply = null) => app(`public.wc91_say('${id[who]}', '${channel}', '${body}', ${quote(path)}, ${quote(reply)})`);
+  const read = (who, channel, before = null) => app(`public.wc91_read('${id[who]}', '${channel}', ${quote(before)})`);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth, public to anon, authenticated, service_role;
+      create table public.profiles (id uuid primary key, username text, display_name text default '', avatar_url text, suspended boolean not null default false);
+      create table public.wc3_roles (user_id uuid, role text);
+      create table public.wc3_blocks (blocker_id uuid, blocked_id uuid);
+      create table public.reports (reporter_id uuid, profile_id uuid, reason text check (char_length(reason) between 1 and 500));
+      create function public.wc61_assert_active() returns void language plpgsql security definer as 'begin if auth.uid() is null or exists (select 1 from public.profiles where id = auth.uid() and suspended) then raise exception ''This account is paused''; end if; end';
+      create function public.wc67_assert_user(p uuid) returns void language plpgsql security definer as 'begin if not exists (select 1 from public.profiles where id = p and not suspended) then raise exception ''An active profile is required''; end if; end';
+      create function public.wc67_blocked(p_a uuid, p_b uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_blocks where (blocker_id = p_a and blocked_id = p_b) or (blocker_id = p_b and blocked_id = p_a))';
+      create function public.wc82_is_top(p uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_roles where user_id = p and role = ''owner'')';
+      create function public.wc70_is_owner(p uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_roles where user_id = p)';
+      create function public.is_staff(p uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_roles where user_id = p)';
+      insert into public.profiles (id, username) values ${names.map((n) => `('${id[n]}', '${n}')`).join(", ")};
+      insert into public.wc3_roles values ('${id.mar}', 'owner'), ('${id.jae}', 'moderator');
+    `);
+    const migration = await readSql("servers.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+
+    // The first eight, once each, run by the owner.
+    assert.equal((await list("cy")).servers.length, 8);
+    assert.equal(await one("select count(*) from public.wc91_channels"), 24);
+    assert.equal((await list("mar")).servers.every((s) => s.joined), true);
+    for (const table of ["servers", "channels", "members", "bans", "messages", "hearts"]) await assert.rejects(as("cy", `(select count(*) from public.wc91_${table})`), /permission denied/);
+    for (const call of [`wc91_say('${id.mar}', '${id.mar}', 'x', null, null)`, `wc91_read('${id.mar}', '${id.mar}', null)`, `wc91_remove('${id.mar}', '${id.mar}')`, `wc91_make('${id.mar}', 'x', '', '', '#ffd400')`, `wc91_rank('${id.mar}', null)`]) await assert.rejects(as("cy", `public.${call}`), /permission denied/);
+
+    // Read first, join, then talk.
+    const s = await open("cy");
+    const [talk, , photos] = s.channels.map((c) => c.id);
+    await assert.rejects(say("cy", talk, "hi"), /Join the server/);
+    await as("cy", `public.wc91_join('${s.id}', true)::text`);
+    await as("bo", `public.wc91_join('${s.id}', true)::text`);
+    const first = await say("cy", talk, "hi");
+    await assert.rejects(say("cy", photos, "no photo"), /for photos/);
+    await say("cy", photos, "", "p/1.jpg");
+    await say("bo", talk, "hey", null, first);
+    let seen = await read("dee", talk);
+    assert.deepEqual(seen.map((m) => m.body), ["hi", "hey"]);
+    assert.equal(seen[1].reply.username, "cy");
+    assert.equal(seen[0].can_remove, false);
+    assert.equal((await list("cy")).servers.find((x) => x.slug === "skate").fresh, true);
+    await as("dee", `public.wc91_heart('${first}', true)::text`);
+    assert.equal((await read("cy", talk))[0].hearts, 1);
+    assert.equal((await read("cy", talk, seen[1].at)).length, 1);
+
+    // Blocked people don't see each other. Paused ones aren't shown.
+    await sql(`insert into public.wc3_blocks values ('${id.dee}', '${id.bo}')`);
+    assert.deepEqual((await read("dee", talk)).map((m) => m.body), ["hi"]);
+    await sql(`update public.profiles set suspended = true where id = '${id.cy}'`);
+    assert.deepEqual((await read("bo", talk)).map((m) => m.body), ["hey"]);
+    await assert.rejects(say("cy", talk, "x"), /active profile/);
+    await sql(`update public.profiles set suspended = false where id = '${id.cy}'`);
+
+    // Taking messages down.
+    await assert.rejects(app(`public.wc91_remove('${id.bo}', '${first}')`), /can't remove/);
+    await as("bo", `public.wc91_report('${first}', 'Spam')::text`);
+    assert.match(await one("select reason from public.reports"), /^SERVER Skate #talk "hi": Spam$/);
+    await app(`public.wc91_remove('${id.jae}', '${first}')`);
+    assert.equal(await one(`select body from public.wc91_messages where id = '${first}'`), "hi");
+    assert.deepEqual((await read("cy", talk)).map((m) => [m.body, m.reply?.body]), [["hey", ""]]);
+
+    // Members ask, staff answer.
+    const make = (who, name) => app(`public.wc91_make('${id[who]}', '${name}', '', '', '#ffd400')`);
+    assert.equal(await make("jae", "Chess Club"), "chess-club");
+    await assert.rejects(make("jae", "chess club"), /already a server/);
+    assert.equal(await make("cy", "Cars"), null);
+    await assert.rejects(make("cy", "Trucks"), /already asked/);
+    assert.equal(await open("cy", "cars"), null);
+    assert.equal((await list("bo")).asked.length, 0);
+    const cars = (await list("jae")).asked[0].id;
+    await assert.rejects(as("bo", `public.wc91_decide('${cars}', true)::text`), /Only staff/);
+    await assert.rejects(as("cy", `public.wc91_decide('${cars}', true)::text`), /Only staff/);
+    await as("jae", `public.wc91_decide('${cars}', true)::text`);
+    assert.equal((await open("cy", "cars")).rank, 3);
+
+    // Cy runs Cars. Mods come from Cy, and nobody acts on somebody at their level or above.
+    const act = (who, user, what) => as(who, `public.wc91_act('${cars}', '${id[user]}', '${what}')::text`);
+    for (const who of ["bo", "dee"]) await as(who, `public.wc91_join('${cars}', true)::text`);
+    await assert.rejects(act("bo", "dee", "kick"), /can't do that/);
+    await act("cy", "bo", "mod");
+    await assert.rejects(act("bo", "dee", "mod"), /can't do that/);
+    await assert.rejects(act("bo", "cy", "kick"), /can't do that/);
+    for (const boss of ["mar", "jae"]) await assert.rejects(act("cy", boss, "ban"), /can't do that/);
+    await assert.rejects(act("jae", "mar", "ban"), /can't do that/);
+    const garage = (await open("cy", "cars")).channels[0].id;
+    await act("bo", "dee", "mute");
+    await assert.rejects(say("dee", garage, "x"), /muted/);
+    await assert.rejects(as("dee", `public.wc91_join('${cars}', false)::text`), /mute is over/);
+    await act("bo", "dee", "unmute");
+    await say("dee", garage, "spam");
+    await act("bo", "dee", "ban");
+    assert.equal(await open("dee", "cars"), null);
+    assert.equal((await list("dee")).servers.some((x) => x.slug === "cars"), false);
+    await assert.rejects(read("dee", garage), /can't see/);
+    await assert.rejects(as("dee", `public.wc91_join('${cars}', true)::text`), /can't join/);
+    assert.equal((await read("cy", garage)).length, 0);
+    assert.equal((await open("bo", "cars")).banned.length, 1);
+    await act("bo", "dee", "unban");
+    assert.equal((await open("dee", "cars")).rank, 0);
+
+    // The owner can take out whoever made it, and then runs it.
+    await assert.rejects(as("cy", `public.wc91_join('${cars}', false)::text`), /You run this/);
+    await act("mar", "cy", "ban");
+    assert.equal((await open("bo", "cars")).people[0].username, "mar");
+    assert.equal(await open("cy", "cars"), null);
+
+    // Changing and closing.
+    await assert.rejects(app(`public.wc91_edit('${id.bo}', '${cars}', 'Mine', '', '', '#ffd400')`), /Only whoever runs/);
+    await app(`public.wc91_channel('${id.mar}', '${cars}', 'builds', 'photos')`);
+    await assert.rejects(app(`public.wc91_channel('${id.mar}', '${cars}', 'builds', 'photos')`), /already a channel/);
+    await assert.rejects(as("bo", `public.wc91_close('${cars}')::text`), /Only staff/);
+    await as("jae", `public.wc91_close('${cars}')::text`);
+    assert.equal(await open("mar", "cars"), null);
+
+    // Not too fast.
+    for (let i = 0; i < 14; i++) await say("bo", talk, `m${i}`);
+    await assert.rejects(say("bo", talk, "one more"), /going fast/);
+  } finally {
+    await db.close();
+  }
+});
