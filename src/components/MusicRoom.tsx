@@ -42,7 +42,7 @@ function CoverPick({ picture, onPick, onBusy }: { picture: string | null; onPick
     setOpening(true); onBusy?.(true);
     try { onPick(await squareCover(file)); } catch (e) { problem(e); } finally { setOpening(false); onBusy?.(false); }
   };
-  return <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-current px-4 text-center text-sm font-bold focus-within:outline-2"><ImagePlus aria-hidden className="size-5 shrink-0" />{opening ? "Opening…" : picture ? "Choose a different picture" : "Choose a picture"}<input type="file" aria-label="Album cover" accept="image/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} /></label>;
+  return <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-current px-4 text-center text-sm font-bold focus-within:outline-2"><ImagePlus aria-hidden className="size-5 shrink-0" />{opening ? "Opening…" : picture ? "Choose a different cover" : "Add an album cover"}<input type="file" aria-label="Album cover" accept="image/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} /></label>;
 }
 
 /** Try a cover on the sleeve and the record before saving it. */
@@ -75,7 +75,7 @@ function CoverEditor({ song, onClose, onSaved }: { song: Song; onClose: () => vo
 function Sleeve({ song, cover, className = "" }: { song: Song; cover?: string | null; className?: string }) {
   return (
     <span className={`wc-sleeve-cover overflow-hidden rounded-lg text-left text-black ${className}`} style={{ "--sleeve": colorOf(song.id) } as CSSProperties}>
-      {cover ? <img src={cover} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="m-3 line-clamp-4 break-words font-display text-lg font-extrabold leading-[1.05] sm:text-xl">{song.title}</span>}
+      {cover ? <img src={cover} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="m-3 line-clamp-3 break-words font-display text-lg font-extrabold leading-[1.05] sm:text-xl">{song.title}</span>}
     </span>
   );
 }
@@ -109,7 +109,7 @@ function Publish({ userId, onDone }: { userId: string; onDone: () => void }) {
       <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-black px-4 text-center text-sm font-bold focus-within:outline-2"><span className="truncate">{file?.name ?? "Choose the audio file"}</span><input type="file" aria-label="Audio file" accept={MUSIC_ACCEPT} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       <div className="flex items-center gap-3">
         {picture && <img src={picture} alt="Your album cover" className="size-20 shrink-0 rounded-lg object-cover" />}
-        <div className="grid min-w-0 flex-1 gap-1"><CoverPick picture={picture} onPick={setPicture} onBusy={setOpening} /><p className="text-xs">Album cover, if you have one</p></div>
+        <div className="grid min-w-0 flex-1"><CoverPick picture={picture} onPick={setPicture} onBusy={setOpening} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="size-5 accent-black" />I have permission to share this audio</label>
       <button type="submit" disabled={send.isPending || opening || !rights || !file || !title.trim()} className="min-h-12 rounded-full bg-black text-sm font-bold text-white disabled:opacity-40">{send.isPending ? "Adding…" : "Put it in the library"}</button>
@@ -217,14 +217,14 @@ export function MusicRoom({ userId }: { userId: string | null }) {
           return (
             <li key={s.id} className="relative min-w-0">
               {/* The record slides out of its sleeve while it plays. */}
-              <button type="button" aria-label={`${spinning ? "Pause" : "Play"} ${s.title}${s.artist ? ` by ${s.artist}` : ""}`} onClick={() => void play(s)} data-on={on} className="wc-sleeve relative block aspect-square w-full pr-[14%]" style={{ "--sleeve": colorOf(s.id) } as CSSProperties}>
+              <button type="button" aria-label={`${spinning ? "Pause" : "Play"} ${s.title}${s.artist ? ` by ${s.artist}` : ""}`} onClick={() => void play(s)} data-on={on} className="wc-sleeve relative block aspect-[100/86] w-full pr-[14%]" style={{ "--sleeve": colorOf(s.id) } as CSSProperties}>
                 <span className="wc-sleeve-disc absolute inset-y-[5%] right-[2%] aspect-square"><Record color={colorOf(s.id)} cover={s.cover} spinning={spinning} className="size-full" /></span>
                 <span className="relative block size-full">
                   <Sleeve song={s} cover={s.cover} className="block size-full" />
                   <span className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-full bg-black text-white">{spinning ? <Pause aria-hidden className="size-4 fill-current" /> : <Play aria-hidden className="size-4 fill-current" />}</span>
                 </span>
               </button>
-              {userId && (runsApp || s.uploader_id === userId) && <span className="pointer-events-none absolute inset-x-0 top-0 aspect-square pr-[14%]"><span className="relative block size-full"><button type="button" aria-label={`${s.cover ? "Change" : "Add"} the cover for ${s.title}`} onClick={() => setCovering(s)} className="pointer-events-auto absolute bottom-2 right-2 grid size-11 place-items-center rounded-full bg-white text-black shadow-md transition-transform active:scale-90"><ImagePlus aria-hidden className="size-5" /></button></span></span>}
+              {userId && (runsApp || s.uploader_id === userId) && <span className="pointer-events-none absolute inset-x-0 top-0 aspect-[100/86] pr-[14%]"><span className="relative block size-full"><button type="button" aria-label={`${s.cover ? "Change" : "Add"} the cover for ${s.title}`} onClick={() => setCovering(s)} className="pointer-events-auto absolute bottom-2 right-2 grid size-11 place-items-center rounded-full bg-white text-black shadow-md transition-transform active:scale-90"><ImagePlus aria-hidden className="size-5" /></button></span></span>}
               <div className="mt-2 flex items-start gap-1">
                 <p className="min-w-0 flex-1 text-sm"><span className="block truncate font-bold">{s.title}</span><span className="block truncate text-xs text-muted-foreground">{s.artist || "Unknown artist"}</span></p>
                 {userId && <button type="button" aria-label={`${saved.includes(s.id) ? "Unsave" : "Save"} ${s.title}`} aria-pressed={saved.includes(s.id)} disabled={save.isPending} onClick={() => save.mutate(s)} className="grid size-10 shrink-0 place-items-center rounded-full transition-transform active:scale-90"><Bookmark aria-hidden className={`size-[18px] ${saved.includes(s.id) ? "fill-current" : ""}`} /></button>}
