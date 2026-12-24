@@ -551,6 +551,6 @@ it("gives the owner the host's controls in somebody else's live, and tells every
   expect(screen.getByRole("button", { name: "Let in" })).toBeInTheDocument();
   cleanup();
   room(state({}, { extras: { slow: 0, pinned: null, vote: null, boss: "mar" } }));
-  expect(screen.getByText(/runs Wontchange, is here/)).toBeInTheDocument();
+  expect(screen.getByText("@mar").parentElement).toHaveTextContent("@mar is here");
   expect(screen.queryByText("End live")).toBeNull();
 });
