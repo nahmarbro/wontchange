@@ -35,6 +35,7 @@ on:
       - feature/direct-calls
       - fix/held-profile-pictures
       - feature/custom-tags
+      - fix/lives-stay-open
   workflow_dispatch:
 
 permissions:
