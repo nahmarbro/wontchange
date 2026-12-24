@@ -281,3 +281,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Chat, mutes and votes nudge everybody over a Supabase broadcast channel (`live-<id>`), so they show right away. It carries no content. The 3 second check-in is still what decides everything.
 - Supabase says SIGNED_IN every time the app comes back to the front. `__root.tsx` used to reload every query on it; now only when the person changes.
 - `stable-links.ts`: a refresh keeps the signed link already on screen while it has 10 minutes left, so pictures aren't downloaded again.
+
+## Claude update: download page for computers (2026-12-23)
+- `public/download.html` is a plain page outside React, all white, with its pictures in `public/download-page/`. The owner puts the computer app's links in `public/download-links.js`; while they're empty it says coming soon.
+- `front-door.ts` sends signed-out computers from `/` to it, and phones, iPads and installed copies to `/auth`. Anything with "Electron" in its user agent also goes to `/auth`, so a computer app never opens on its own download page.
+- app.wontchange.com is only a forward to the Worker's front page and drops the path, so `app.wontchange.com/download` can't be linked directly.

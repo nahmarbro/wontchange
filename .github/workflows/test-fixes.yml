@@ -31,6 +31,7 @@ on:
       - feature/bag-checkout
       - feature/album-covers
       - fix/live-kicks-and-lag
+      - feature/download-page
   workflow_dispatch:
 
 permissions:

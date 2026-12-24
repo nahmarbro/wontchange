@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { nobodyHere } from "@/lib/front-door";
+import { nobodyHere, toDownloadPage } from "@/lib/front-door";
 import { posts as brandPosts } from "@/lib/catalog";
 import { friendStoriesQuery, pagedFeedQuery, pinnedPostQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
@@ -28,8 +28,12 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  // The front door: people who aren't signed in start at the sign in page. Every other page still opens from its own link.
-  beforeLoad: async () => { if (typeof window !== "undefined" && (await nobodyHere())) throw redirect({ to: "/auth", replace: true }); },
+  // The front door: people who aren't signed in start at the download page on a computer, or the sign in page on a phone. Every other page still opens from its own link.
+  beforeLoad: async () => {
+    if (typeof window === "undefined" || !(await nobodyHere())) return;
+    if (toDownloadPage()) await new Promise(() => {}); // The browser is leaving, so don't draw the feed.
+    throw redirect({ to: "/auth", replace: true });
+  },
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureInfiniteQueryData(pagedFeedQuery()),
@@ -64,7 +68,7 @@ function Feed() {
   const { data: trending } = useSuspenseQuery(trendingQuery());
   const [composing, setComposing] = useState(false);
   const navigate = useNavigate();
-  useEffect(() => { void nobodyHere().then((yes) => { if (yes) void navigate({ to: "/auth", replace: true }); }, () => undefined); }, [navigate]);
+  useEffect(() => { void nobodyHere().then((yes) => { if (yes && !toDownloadPage()) void navigate({ to: "/auth", replace: true }); }, () => undefined); }, [navigate]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-12 sm:py-10">

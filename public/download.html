@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Get the App — WONTCHANGE</title>
+<meta name="description" content="Get Wontchange on your computer or phone, or open it in your browser.">
+<meta property="og:title" content="Get the App — WONTCHANGE">
+<meta property="og:description" content="Get Wontchange on your computer or phone, or open it in your browser.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Space+Grotesk:wght@400;500;700&family=Syne:wght@800&display=swap">
+<style>
+  :root { --navy: #0a1150; --blue: #2136d0; --soft: #4a5078; }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #fff; color-scheme: light; }
+  body { min-height: 100vh; color: var(--navy); font: 400 18px/1.55 Outfit, system-ui, sans-serif; overflow-x: hidden; }
+  a { color: inherit; }
+  img { display: block; }
+  #dots { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 24px; max-width: 1240px; margin: 0 auto; padding: 24px 32px; }
+  .name { font: 800 19px/1 Syne, sans-serif; text-decoration: none; }
+  nav { display: flex; align-items: center; gap: 28px; font-weight: 500; font-size: 16px; }
+  nav a { text-decoration: none; white-space: nowrap; }
+  nav a:not(.button):hover, footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 30px; border-radius: 999px; border: 2px solid var(--blue); background: #fff; color: var(--blue); font-weight: 600; font-size: 18px; text-decoration: none; transition: transform .15s, background-color .15s; }
+  .button:hover { background: #eef0ff; }
+  .button:active { transform: scale(.97); }
+  .button.main { background: var(--blue); color: #fff; }
+  .button.main:hover { background: #1829ad; }
+  .button.small { min-height: 44px; padding: 0 20px; font-size: 16px; }
+  .soon { display: inline-flex; align-items: center; min-height: 58px; padding: 0 28px; border-radius: 999px; background: #eceef6; color: var(--soft); font-weight: 500; }
+  [hidden] { display: none !important; }
+
+  .hero { padding: clamp(12px, 3vh, 40px) 24px 0; text-align: center; }
+  .hero .logo { width: 116px; height: auto; margin: 0 auto; }
+  h1 { margin-top: 18px; font-weight: 500; font-size: clamp(52px, 7vw, 92px); line-height: 1.05; letter-spacing: -.02em; }
+  h1 span { color: var(--blue); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 28px; }
+  .others { margin-top: 14px; font-size: 16px; color: var(--soft); }
+  .others a { color: var(--blue); }
+  .phones { width: min(880px, 100%); height: auto; margin: 44px auto 0; -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent); }
+
+  .phone-row { display: grid; grid-template-columns: auto minmax(0, 420px); align-items: center; justify-content: center; gap: clamp(48px, 9vw, 130px); padding: 110px 32px 120px; }
+  h2 { font-weight: 500; font-size: clamp(36px, 4.2vw, 54px); line-height: 1.1; letter-spacing: -.015em; text-wrap: balance; }
+  .phone-row p { margin-top: 16px; color: var(--soft); }
+  .qr { width: 188px; height: 188px; margin-top: 26px; border: 2px solid #dfe2f2; border-radius: 22px; background: #fff; padding: 4px; }
+
+  /* The sign in screen, drawn here so it stays sharp at any size. */
+  .phone { position: relative; display: block; width: 312px; height: 646px; border-radius: 54px; background: #050505; border: 3px solid #8d9099; box-shadow: inset 0 0 0 8px #000, 0 34px 70px -24px rgba(10, 17, 80, .42); overflow: hidden; color: #fff; text-align: left; text-decoration: none; font-family: "Space Grotesk", sans-serif; transition: transform .25s; }
+  .phone:hover { transform: translateY(-6px); }
+  .phone canvas { position: absolute; inset: 8px; border-radius: 44px; }
+  .phone > div { position: absolute; }
+  .island { top: 20px; left: 50%; width: 88px; height: 25px; margin-left: -44px; border-radius: 99px; background: #000; }
+  .time { top: 22px; left: 36px; font-weight: 700; font-size: 14px; line-height: 21px; }
+  .battery { top: 26px; right: 34px; width: 25px; height: 13px; border-radius: 4px; background: linear-gradient(90deg, #ffd60a 45%, #55575e 45%); }
+  .bar { top: 62px; left: 26px; right: 26px; display: flex; align-items: center; justify-content: space-between; font: 800 12px/1 Syne, sans-serif; }
+  .bar i { width: 28px; height: 28px; border-radius: 50%; background: #1b1b1b linear-gradient(#fff, #fff) no-repeat 50% 50% / 12px 1.5px; box-shadow: inset 0 0 0 1px #333; position: relative; }
+  .bar i::before, .bar i::after { content: ""; position: absolute; left: 8px; width: 12px; height: 1.5px; background: #fff; }
+  .bar i::before { top: 9.25px; } .bar i::after { bottom: 9.25px; }
+  .card { top: 172px; left: 22px; right: 22px; padding: 24px 18px 22px; border: 1px solid #2b2b2b; border-radius: 22px; background: rgba(6, 6, 6, .86); }
+  .card b { display: block; font: 800 30px/1 Syne, sans-serif; white-space: nowrap; }
+  .card span { display: flex; align-items: center; height: 42px; margin-top: 10px; padding: 0 14px; border: 1px solid #2f2f2f; border-radius: 12px; background: #141414; color: #9a9a9a; font-size: 13px; }
+  .card b + span { margin-top: 20px; }
+  .card span.go { justify-content: center; border: 0; border-radius: 99px; background: #f2f2f2; color: #0a0a0a; font-weight: 700; font-size: 12px; }
+  .card small { display: block; margin-top: 14px; font-size: 12px; font-weight: 700; }
+  .home { bottom: 17px; left: 50%; width: 104px; height: 4px; margin-left: -52px; border-radius: 9px; background: #fff; }
+
+  footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 30px; padding: 26px 24px 34px; font-size: 16px; color: var(--soft); }
+  footer a { text-decoration: none; }
+
+  @media (max-width: 800px) {
+    header { padding: 18px 20px; }
+    nav a:not(.button) { display: none; }
+    .hero { padding-inline: 16px; }
+    .phone-row { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 72px 24px 80px; text-align: center; }
+    .phone { order: 2; }
+    .qr { margin-inline: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="dots" aria-hidden="true"></canvas>
+
+<header>
+  <a class="name" href="/download.html">WONTCHANGE</a>
+  <nav aria-label="Main">
+    <a href="https://wontchange.com/store">Store</a>
+    <a href="/safety">Safety</a>
+    <a class="button small" href="/auth">Open Wontchange</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <img class="logo" src="/download-page/logo.webp" width="288" height="284" alt="">
+    <h1>Get <span>the App</span></h1>
+    <div class="actions">
+      <a class="button main" id="download" href="#" hidden></a>
+      <a class="button main" id="open" href="/auth">Open in your browser</a>
+      <span class="soon" id="soon">Computer app coming soon</span>
+    </div>
+    <p class="others" id="others" hidden></p>
+    <img class="phones" src="/download-page/phones.webp" width="1680" height="702" alt="Three phones showing a Wontchange profile, a live, and Change My Mind">
+  </section>
+
+  <section class="phone-row">
+    <a class="phone" href="/auth" aria-label="Open the Wontchange sign in page">
+      <canvas aria-hidden="true"></canvas>
+      <div class="island"></div><div class="time">6:43</div><div class="battery"></div>
+      <div class="bar">WONTCHANGE<i></i></div>
+      <div class="card" aria-hidden="true"><b>SIGN IN.</b><span>EMAIL</span><span>PASSWORD</span><span class="go">SIGN IN</span><small>Forgot password?</small></div>
+      <div class="home"></div>
+    </a>
+    <div>
+      <h2>Use it on your phone now</h2>
+      <p>Point your phone's camera at this code to open Wontchange. Add it to your Home Screen and it works like an app.</p>
+      <img class="qr" src="/download-page/qr.svg" width="188" height="188" alt="QR code for app.wontchange.com">
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a href="/auth">Sign in or join</a>
+  <a href="https://wontchange.com/store">Store</a>
+  <a href="/safety">Safety</a>
+</footer>
+
+<script src="/download-links.js"></script>
+<script>
+(function () {
+  // The download buttons. The links themselves are in download-links.js.
+  var links = window.WONTCHANGE_DOWNLOADS || {}, names = { windows: "Windows", mac: "Mac" };
+  var $ = function (id) { return document.getElementById(id); };
+  var link = function (os) { var url = String(links[os] || "").trim(); return /^https:\/\//i.test(url) ? url : ""; };
+  var ua = navigator.userAgent, phone = /Android|iP(hone|ad|od)|Mobi/i.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  var mine = phone ? "" : /Windows/.test(ua) ? "windows" : /Mac/.test(ua) ? "mac" : "";
+  var ready = Object.keys(names).filter(link);
+  if (mine && link(mine)) {
+    $("download").href = link(mine); $("download").textContent = "Download for " + names[mine]; $("download").hidden = false;
+    $("open").classList.remove("main"); $("soon").hidden = true;
+  } else if (mine && ready.length) $("soon").textContent = names[mine] + " app coming soon";
+  else if (ready.length) $("soon").hidden = true;
+  var rest = ready.filter(function (os) { return os !== mine; });
+  if (rest.length) {
+    $("others").hidden = false; $("others").append("Also for ");
+    rest.forEach(function (os, i) { var a = document.createElement("a"); a.href = link(os); a.textContent = names[os]; if (i) $("others").append(" and "); $("others").append(a); });
+    if (!mine) $("others").firstChild.textContent = "Download for ";
+  }
+
+  // Falling polka dots, the same as the sign in page. Click one and it pops.
+  var colors = ["#ffc2d9", "#ffd9b8", "#fff1b3", "#c9f2c7", "#b8ecec", "#bfd9ff", "#d6c8ff", "#f7c6f4"];
+  var still = matchMedia("(prefers-reduced-motion: reduce)");
+  function rain(el, size, biggest, room, pops) {
+    var ctx = el.getContext("2d"), w = 0, h = 0, dots = [], bits = [], frame = 0, last = 0, seen = true;
+    var make = function (y) { var r = biggest * (.22 + .78 * Math.pow(Math.random(), 1.6)); return { x: Math.random() * w, y: y, r: r, v: 14 + r * .8 + Math.random() * 16, c: colors[Math.floor(Math.random() * colors.length)] }; };
+    var above = function () { var d = make(0); d.y = -d.r - Math.random() * h * .3; return d; };
+    var circle = function (x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); };
+    var paint = function () {
+      ctx.clearRect(0, 0, w, h);
+      dots.forEach(function (d) { circle(d.x, d.y, d.r, d.c); });
+      bits.forEach(function (b) { ctx.globalAlpha = 1 - b.t / .55; circle(b.x, b.y, b.r, b.c); }); ctx.globalAlpha = 1;
+    };
+    var tick = function (now) {
+      var dt = Math.min(.05, (now - last) / 1000); last = now;
+      dots.forEach(function (d, i) { d.y += d.v * dt; if (d.y - d.r > h) dots[i] = above(); });
+      bits.forEach(function (b) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 520 * dt; });
+      bits = bits.filter(function (b) { return b.t < .55; });
+      paint(); frame = requestAnimationFrame(tick);
+    };
+    var go = function () { cancelAnimationFrame(frame); if (still.matches) paint(); else if (!document.hidden && seen) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+    var fit = function () {
+      var s = size(), scale = Math.min(2, devicePixelRatio || 1);
+      if (dots.length && s[0] === w && s[1] <= h) return;
+      var fresh = s[0] !== w; w = s[0]; h = s[1];
+      el.width = w * scale; el.height = h * scale; el.style.width = w + "px"; el.style.height = h + "px"; ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      if (fresh) dots = Array.from({ length: Math.round(Math.min(60, Math.max(12, w * h / room))) }, function () { return make(Math.random() * h); });
+      paint();
+    };
+    fit(); go();
+    addEventListener("resize", fit); document.addEventListener("visibilitychange", go); still.addEventListener("change", go);
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; go(); }).observe(el);
+    if (pops) addEventListener("pointerdown", function (e) {
+      if (e.target.closest("a")) return;
+      for (var i = dots.length - 1; i >= 0; i--) {
+        var d = dots[i]; if (Math.hypot(d.x - e.clientX, d.y - e.clientY) > d.r + 6) continue;
+        if (!still.matches) for (var n = 0; n < 10; n++) { var a = n / 10 * 6.283, v = 90 + Math.random() * 150; bits.push({ x: d.x, y: d.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + d.r * .16, c: d.c, t: 0 }); }
+        dots[i] = still.matches ? make(Math.random() * h) : above(); if (still.matches) paint(); return;
+      }
+    });
+  }
+  rain($("dots"), function () { return [document.documentElement.clientWidth, innerHeight]; }, 44, 26000, true);
+  rain(document.querySelector(".phone canvas"), function () { return [290, 624]; }, 26, 9000, false);
+})();
+</script>
+</body>
+</html>
