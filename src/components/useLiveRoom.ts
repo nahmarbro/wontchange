@@ -108,6 +108,7 @@ function openSlot(): Slot | null {
 export function useLiveRoom(liveId: string, userId: string) {
   const [state, setState] = useState<LiveState | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [moved, setMoved] = useState(false);
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
   const [sounds, setSounds] = useState<Record<string, MediaStream>>({});
   const [mine, setMine] = useState<MediaStream | null>(null);
@@ -228,6 +229,9 @@ export function useLiveRoom(liveId: string, userId: string) {
     const mix = mixer.current = new VoiceMixer(sendVoice);
     const timer = steadyTimer();
     let busy = false, misses = 0;
+    // The same account can have the live open twice, like an old tab left behind. The last one opened keeps it.
+    const copy = crypto.randomUUID();
+    let claimed = false;
     const beat = async () => {
       if (busy || !alive.current) return;
       busy = true; timer.clear();
@@ -243,6 +247,10 @@ export function useLiveRoom(liveId: string, userId: string) {
         misses = 0;
         if (!("over" in reply)) reply.extras ??= { slow: 0, pinned: null, vote: null };
         if ("over" in reply) { setOver(reply.over); alive.current = false; disconnect(); dropCamera(); return; }
+        if (!claimed) claimed = await liveRpc("wc84_here", { p_live: liveId, p_copy: copy }).then(() => true, () => false);
+        // Let go quietly. Saying goodbye here would take the other one off the panel too.
+        else if (reply.extras.copy && reply.extras.copy !== copy) { setMoved(true); setOver("You opened this live somewhere else."); alive.current = false; disconnect(); dropCamera(); return; }
+        if (!alive.current) return;
         sync(reply);
         latest.current = reply; setState(reply);
         if (reply.check) setCheckNo((n) => n + 1);
@@ -280,15 +288,15 @@ export function useLiveRoom(liveId: string, userId: string) {
     let token: string | undefined;
     void supabase.auth.getSession().then(({ data }) => { token = data.session?.access_token; }, () => undefined);
     const auth = supabase.auth.onAuthStateChange((_e, session) => { token = session?.access_token; }).data.subscription;
-    const closing = () => goodbye(liveId, token, true);
+    const closing = () => { if (alive.current) goodbye(liveId, token, true); };
     // A Home Screen app on an iPhone is cut off as soon as you leave it, so it can't talk or be heard anyway.
-    const paused = () => { if (document.visibilityState === "hidden" && (navigator as Navigator & { standalone?: boolean }).standalone === true) goodbye(liveId, token, false); };
+    const paused = () => { if (alive.current && document.visibilityState === "hidden" && (navigator as Navigator & { standalone?: boolean }).standalone === true) goodbye(liveId, token, false); };
     window.addEventListener("pagehide", closing); document.addEventListener("visibilitychange", paused);
     void beat();
     // Keep the screen on while the live is open, where phones allow it.
     let lock: { release(): Promise<void> } | undefined;
     void (navigator as Navigator & { wakeLock?: { request(kind: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").then((l) => { if (alive.current) lock = l; else void l.release(); }, () => undefined);
-    return () => { if (alive.current) closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); document.removeEventListener("visibilitychange", paused); alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
+    return () => { closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); document.removeEventListener("visibilitychange", paused); alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
   }, [liveId, sync, swap, sendVoice, disconnect, dropCamera]);
 
   // Settings changed during the live take effect right away. The first run is just the starting values.
@@ -324,7 +332,7 @@ export function useLiveRoom(liveId: string, userId: string) {
   const takeCamera = useCallback((stream: MediaStream) => { camera.current = stream; sending.current = false; setMine(stream); quietRef.current = false; setQuiet(false); gate(); if (latest.current) sync(latest.current); }, [gate, sync]);
 
   return {
-    state, over, streams, sounds, mine, quiet, sharing, movie, shareSound, trouble, checkNo,
+    state, over, moved, streams, sounds, mine, quiet, sharing, movie, shareSound, trouble, checkNo,
     /** Mutes just the sound of your screen, for everybody. Your voice keeps going. */
     setShareSound: (on: boolean) => { shareMuted.current.me = !on; tune(); setShareSound((s) => (s === "none" ? s : on ? "on" : "muted")); },
     refresh: () => wake.current(),

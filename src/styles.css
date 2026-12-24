@@ -340,6 +340,24 @@
 @media (hover: hover) { .wc-rack:not([data-open="true"]):hover img { transform: rotate(-2.5deg) scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .wc-board-card, .wc-tonearm, .wc-sleeve-disc, .wc-rack img { transition: none; } .wc-eq > i, .wc-hang { animation: none; } }
 
+/* People: a pile you throw from, and portraits that light up in their own color. */
+.wc-people-shade { background: linear-gradient(transparent, rgb(0 0 0 / 0.55) 38%, rgb(0 0 0 / 0.88)); }
+.wc-pile-top { rotate: var(--lean); box-shadow: 0 18px 40px rgb(0 0 0 / 0.45); cursor: grab; }
+.wc-pile-top[data-free="true"] { transition: translate 260ms cubic-bezier(0.3, 0.7, 0.4, 1), rotate 260ms cubic-bezier(0.3, 0.7, 0.4, 1); }
+.wc-pile-under { transition: rotate 260ms cubic-bezier(0.2, 0.8, 0.3, 1), scale 260ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.wc-pile-1 { rotate: 4deg; scale: 0.96; }
+.wc-pile-2 { rotate: -5deg; scale: 0.93; }
+.wc-pile-1[data-up="true"] { rotate: 0deg; scale: 1; }
+.wc-pile-2[data-up="true"] { rotate: 4deg; scale: 0.96; }
+.wc-person img { transition: scale 420ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.wc-person::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--mine); opacity: 0; transition: opacity 200ms; pointer-events: none; }
+.wc-person:active::after, .wc-person:focus-within::after { opacity: 1; }
+.wc-person:active img { scale: 1.05; }
+@media (hover: hover) { .wc-person:hover::after { opacity: 1; } .wc-person:hover img { scale: 1.05; } .wc-dice:hover > svg { rotate: 90deg; } }
+.wc-dice > svg { transition: rotate 420ms cubic-bezier(0.2, 0.8, 0.3, 1.2); }
+.wc-dice:active > svg { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { .wc-pile-top[data-free="true"], .wc-pile-under, .wc-person img, .wc-dice > svg { transition: none; } }
+
 /* Notes: bubbles drift over people's heads. */
 .wc-note { animation: wc-note 5s ease-in-out infinite; }
 @keyframes wc-note { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }

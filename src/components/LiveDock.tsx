@@ -8,7 +8,7 @@ const LiveRoom = lazy(() => import("@/components/Live").then((m) => ({ default: 
 /** Keeps your live going on every page: full size on its own page, a small window everywhere else. */
 export function LiveDock() {
   const { user, ready } = useUser();
-  const { id } = useLiveDock();
+  const { id, turn } = useLiveDock();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const router = useRouter();
   // Plain links reload the whole app, which would hang up. While you're in a live, follow them without reloading.
@@ -29,5 +29,5 @@ export function LiveDock() {
   const signedOut = ready && !user;
   useEffect(() => { if (signedOut) leaveLive(); }, [signedOut]);
   if (!user || !id) return null;
-  return <Suspense fallback={null}><LiveRoom key={`${user.id} ${id}`} liveId={id} userId={user.id} mini={path.replace(/\/$/, "") !== `/live/${id}`} /></Suspense>;
+  return <Suspense fallback={null}><LiveRoom key={`${user.id} ${id} ${turn}`} liveId={id} userId={user.id} mini={path.replace(/\/$/, "") !== `/live/${id}`} /></Suspense>;
 }

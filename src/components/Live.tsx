@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
 import { BackgroundError, redress } from "@/lib/background";
 import { useLivePrefs } from "@/lib/live-prefs";
-import { leaveLive, setHosting, useLiveDock } from "@/lib/live-dock";
+import { leaveLive, reopenLive, setHosting, useLiveDock } from "@/lib/live-dock";
 import type { LiveFound, LiveList, LiveStaffState } from "@/lib/live";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
@@ -205,7 +205,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     <div role="status" className="dark fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-2xl bg-neutral-900 py-1 pl-4 pr-1 text-sm text-white shadow-lg">{over ?? room.trouble ?? "Joining the live…"}<button type="button" aria-label={over ? "Close" : "Leave live"} onClick={leave} className="grid size-11 shrink-0 place-items-center"><X aria-hidden className="size-5" /></button></div>
   );
   if (over) return (
-    <main className="fixed inset-0 z-[70] bg-background px-5 py-24 text-center"><h1 className="font-display text-3xl font-extrabold">{done.current ? "Your live is over." : over}</h1><button type="button" onClick={leave} className="mt-6 text-sm underline">Back to the feed</button></main>
+    <main className="fixed inset-0 z-[70] bg-background px-5 py-24 text-center"><h1 className="font-display text-3xl font-extrabold">{done.current ? "Your live is over." : over}</h1>{room.moved && <button type="button" onClick={reopenLive} className="mx-auto mt-6 block min-h-12 rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground">Use it here instead</button>}<button type="button" onClick={leave} className="mt-6 text-sm underline">Back to the feed</button></main>
   );
   if (!state) return <main className="fixed inset-0 z-[70] bg-background px-5 py-24 text-center text-sm text-muted-foreground"><p>{room.trouble ?? "Joining…"}</p><button type="button" onClick={leave} className="mt-6 min-h-11 underline">Back to the feed</button></main>;
 

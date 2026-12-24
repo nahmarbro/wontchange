@@ -257,3 +257,7 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Shop: the same products and sizes. The bag only counts; there's no checkout.
 - Chat (`wontchange-v6-social.tsx`, CSS under "v84"): tap a message for its buttons, double tap for a heart. Notes open big, and answering one sends a normal message through `wc3_create_chat` and `wc3_send`.
 - `public-boards.sql`: boards are public unless the owner hides one (`is_public`). The browser asks `wc83_*` for ids as the viewer, so blocks and hidden pins count; `getPostsByIds` then loads the posts. `private_pin_board` in Settings still hides somebody's pins.
+
+## Claude update: one live in one place, and the People page (2026-12-23)
+- `one-live.sql` (runs after co-owner.sql): each open copy of a live has its own id. The last one opened calls `wc84_here()`; the older one sees a different `extras.copy` and lets go WITHOUT saying goodbye, because `wc70_leave()` is per person and would take the new copy off the panel. "Use it here instead" is `reopenLive()`.
+- People: `PeopleWall.tsx` has the pile (swipe or tap, a new order each UTC day) and the portrait grid. Paused accounts are left out.
