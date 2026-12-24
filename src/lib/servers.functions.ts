@@ -48,7 +48,7 @@ export const sayInServer = createServerFn({ method: "POST" })
       await rpc("wc91_may_say", { p_user: me, p_channel: data.channel });
       const { moderate } = await import("./moderation.server");
       const media = data.photo ? await (await import("./chat-background-review.server")).readBackgroundForReview(db, data.photo, GROUP_PICTURE_BUCKET) : null;
-      const verdict = media ? await moderate(data.body || "A photo in a public server", media, { requireMediaReview: true, workersImageReview: true }) : await moderate(data.body, [], { liveChat: true });
+      const verdict = media ? await moderate(data.body || "A photo in a public server", media, { requireMediaReview: true, workersImageReview: true }) : await moderate(data.body);
       if (media && verdict.needsReview) throw new Error("We couldn't safety-check that right now. Please try again.");
       if (!verdict.allowed || verdict.needsReview) throw new Error(blockedMessage(verdict));
       return { id: await rpc<string>("wc91_say", { p_user: me, p_channel: data.channel, p_body: data.body, p_path: data.photo, p_reply: data.reply }, "Couldn't send that. Try again.") };
