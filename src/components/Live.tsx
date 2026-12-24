@@ -1,3 +1,4 @@
+import { circleFirst, circleQuery, circleSet } from "@/lib/circle";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -26,10 +27,13 @@ let handoff: { id: string; stream: MediaStream } | null = null;
 export function LivePanel({ userId, grid = false }: { userId: string; grid?: boolean }) {
   const qc = useQueryClient();
   const lives = useQuery(livesQuery(userId));
+  const circle = useQuery(circleQuery(userId)).data;
   const pin = useMutation({ mutationFn: (v: { id: string; on: boolean }) => liveRpc("wc70_pin_live", { p_live: v.id, p_on: v.on }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["lives", userId] }), onError: problem });
   // The feed should never depend on this loading.
   if (!lives.data || (!lives.data.on && !lives.data.lives.length)) return null;
-  const { lives: list, on, can_pin } = lives.data;
+  const { lives: all, on, can_pin } = lives.data;
+  // Pinned stays on top, then your Circle, then everybody else.
+  const list = [...all.filter((l) => l.pinned), ...circleFirst(all.filter((l) => !l.pinned), circleSet(circle, "username"), (l) => l.username)];
   const size = grid ? "min-h-32" : "h-28 w-56 shrink-0 snap-start";
   return (
     <section aria-label="Live now" className={grid ? "" : "mt-6"}>

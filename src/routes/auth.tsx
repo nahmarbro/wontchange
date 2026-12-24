@@ -6,6 +6,7 @@ import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontcha
 import { resetPhonePassword } from "@/lib/wontchange-v64-phone.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { circleRpc, keptInvite, type CirclePerson } from "@/lib/circle";
 import { hasLeaked, LEAKED } from "@/lib/leaked-password";
 import { useLooks } from "@/lib/owner";
 import { PolkaDots } from "@/components/PolkaDots";
@@ -30,7 +31,16 @@ function Auth() {
   const resetPhone = useServerFn(resetPhonePassword);
   const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
   const [interactive, setInteractive] = useState(false);
-  useEffect(() => { setInteractive(true); }, []);
+  // Came from somebody's invite link: open on Join, and say who it was.
+  const [invite, setInvite] = useState<string | null>(null);
+  const [host, setHost] = useState<CirclePerson | null>(null);
+  useEffect(() => {
+    setInteractive(true);
+    const code = keptInvite();
+    if (!code) return;
+    setInvite(code); setMode("up");
+    circleRpc<CirclePerson | null>("wc90_who", { p_code: code }).then(setHost, () => undefined);
+  }, []);
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,7 +63,7 @@ function Auth() {
           email: cleanEmail,
           password,
           options: {
-            data: { username: username.toLowerCase() },
+            data: { username: username.toLowerCase(), ...(invite ? { invite } : {}) },
             emailRedirectTo: `${window.location.origin}/auth`,
           },
         });
@@ -108,6 +118,7 @@ function Auth() {
     <main data-auth-ready={interactive ? "true" : "false"} className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col justify-center px-4 py-10">
       <div data-dots-stop className="rounded-3xl border border-border bg-background/90 p-6 shadow-2xl shadow-black/40 sm:p-8">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">{mode === "in" ? "SIGN IN." : "JOIN."}</h1>
+      {host && mode === "up" && <p className="mt-3 rounded-2xl bg-[#ffd400] px-4 py-3 text-sm font-bold text-black">@{host.username} invited you</p>}
       <div role="group" aria-label="Sign in or join" className="mt-6 flex gap-1 rounded-full bg-muted p-1 text-xs font-bold tracking-wider">
         {([["in", "SIGN IN"], ["up", "JOIN"]] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={mode === id} disabled={!interactive} onClick={() => { setMode(id); setMsg(null); }} className={`flex-1 rounded-full py-2 ${mode === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
