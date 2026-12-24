@@ -445,7 +445,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                   {!voice && <Toggle label="Camera" on={!camOff && !sharing} disabled={busy} onChange={act.setCamera} />}
                   {!voice && <Toggle label="Share your screen" note={!canShare ? "Phones can't share a screen from a web app. It works on a computer." : shareStopped ? "The host turned this off." : undefined} on={sharing} disabled={busy || !canShare || (shareStopped && !sharing)} onChange={(on) => (on ? setPanel("share") : act.setSharing(false))} />}
                   {sharing && shareSound !== "none" && <Toggle label="Your screen's sound" on={shareSound === "on"} onChange={act.setShareSound} />}
-                  {homeScreenApp && <p className="py-2 text-xs text-white/70">iPhones cut the mic when you leave a Home Screen app. Leaving the app takes you off the live until you open it again. To keep talking while you use other apps, open Wontchange in Safari.</p>}
+                  {homeScreenApp && <p className="py-2 text-xs text-white/70">iPhones cut the mic when you leave a Home Screen app. Leaving the app takes you off the live until you open it again. Opening Wontchange in Safari may let you keep talking while you use other apps.</p>}
                 </>}
                 <Toggle label="Show chat" on={!hideChat} onChange={(on) => setHideChat(!on)} />
               </Section>
