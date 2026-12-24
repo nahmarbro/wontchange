@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { stillFirework } from "./fireworks";
 import { postLikes } from "./post-lookups";
 
 export type Recap = { username: string; joined: string; fits: number; likes: number; followers: number; topTag: string | null; bestMonth: string | null };
@@ -44,22 +45,19 @@ export async function loadRecap(userId: string, username: string, joined: string
 const W = 1080, H = 1350, PAD = 80;
 const count = (n: number) => (n >= 10000 ? `${Math.floor(n / 1000)}K` : n.toLocaleString("en-US"));
 
-/** The three lines on the card, biggest first. A quiet year still gets a card worth posting. */
-export function recapLines(r: Recap): { big: string; small: string }[] {
-  if (!r.fits) return [{ big: count(r.followers), small: r.followers === 1 ? "follower" : "followers" }, { big: "2027", small: "is when my first fit drops" }];
-  return [
-    { big: count(r.fits), small: r.fits === 1 ? "fit posted" : "fits posted" },
-    { big: count(r.likes), small: r.likes === 1 ? "like" : "likes" },
-    { big: count(r.followers), small: r.followers === 1 ? "follower" : "followers" },
-  ];
-}
-export function recapNotes(r: Recap) {
+/** What's on the card, top to bottom. A quiet year still gets a card worth posting. */
+export function recapRows(r: Recap): [label: string, value: string][] {
   const joined = new Date(r.joined);
-  return [
-    r.topTag && `Most used tag: #${r.topTag}`,
-    r.fits > 1 && r.bestMonth && `Biggest month: ${r.bestMonth}`,
-    joined.getFullYear() === 2026 && `Here since ${joined.toLocaleString("en-US", { month: "long" })}`,
-  ].filter((x): x is string => !!x);
+  const rows: [string, string | null][] = [
+    ["Fits", r.fits ? count(r.fits) : null],
+    ["Likes", r.fits ? count(r.likes) : null],
+    ["Followers", count(r.followers)],
+    ["Top tag", r.topTag && `#${r.topTag}`],
+    ["Biggest month", r.fits > 1 ? r.bestMonth : null],
+    ["First fit", r.fits ? null : "2027"],
+    ["Here since", joined.getFullYear() === 2026 ? joined.toLocaleString("en-US", { month: "long" }) : null],
+  ];
+  return rows.filter((row): row is [string, string] => !!row[1]);
 }
 
 /** Draws the card on the phone. Nothing is uploaded until somebody posts it. */
@@ -68,34 +66,38 @@ export async function drawRecap(r: Recap): Promise<Blob> {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no canvas");
-  await Promise.all([document.fonts?.load("800 90px Syne").catch(() => null), document.fonts?.load("500 40px 'Space Grotesk'").catch(() => null)]);
+  await Promise.all(["800 90px Syne", "500 40px 'Space Grotesk'", "700 40px 'Space Grotesk'"].map((f) => document.fonts?.load(f).catch(() => null)));
+  const display = "Syne, 'Space Grotesk', sans-serif", body = "'Space Grotesk', sans-serif";
   const fit = (text: string, weight: number, size: number, font: string, width: number) => {
     do ctx.font = `${weight} ${size}px ${font}`; while (ctx.measureText(text).width > width && (size -= 2) > 20);
   };
-  const display = "Syne, 'Space Grotesk', sans-serif", body = "'Space Grotesk', sans-serif";
-  ctx.fillStyle = "#141a5e"; ctx.fillRect(0, 0, W, H);
-  // One firework, going off behind the year.
-  ctx.lineCap = "round"; ctx.lineWidth = 10;
-  const colors = ["#ffd400", "#ff7ebd", "#ffffff"];
-  for (let i = 0; i < 27; i++) {
-    const a = (i / 27) * Math.PI * 2, near = 130, far = [330, 260, 390][i % 3]!, x = 850, y = 250;
-    ctx.strokeStyle = colors[i % 3]!;
-    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * near, y + Math.sin(a) * near); ctx.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far); ctx.stroke();
+  const rows = recapRows(r), step = 92, first = H - PAD - (rows.length - 1) * step, year = first - 130;
+  ctx.fillStyle = "#050507"; ctx.fillRect(0, 0, W, H);
+  stillFirework(ctx, 230, year - 330, 260, "150,200,255", 77);
+  stillFirework(ctx, 700, year - 300, 520, "255,196,92", 2026);
+  // Dark behind the words, so no spark runs through a number.
+  for (const [from, to, y, h] of [[0.85, 0, 0, 220], [0, 0.94, year + 10, 60]] as const) {
+    const shade = ctx.createLinearGradient(0, y, 0, y + h);
+    shade.addColorStop(0, `rgba(5,5,7,${from})`); shade.addColorStop(1, `rgba(5,5,7,${to})`);
+    ctx.fillStyle = shade; ctx.fillRect(0, y, W, h);
   }
+  ctx.fillStyle = "rgba(5,5,7,0.94)"; ctx.fillRect(0, year + 70, W, H);
+
   ctx.fillStyle = "#ffffff";
-  ctx.font = `800 40px ${display}`; ctx.fillText("WONTCHANGE", PAD, 122);
-  ctx.lineJoin = "round"; ctx.lineWidth = 28; ctx.strokeStyle = "#141a5e";
-  ctx.font = `800 170px ${display}`;
-  for (const [text, y] of [["My", 330], ["2026", 490]] as const) { ctx.strokeText(text, PAD - 6, y); ctx.fillText(text, PAD - 6, y); }
-  const lines = recapLines(r);
-  lines.forEach((line, i) => {
-    const y = 660 + i * 140;
-    ctx.fillStyle = "#ffd400"; fit(line.big, 800, 130, display, 460); ctx.fillText(line.big, PAD, y);
-    const x = PAD + ctx.measureText(line.big).width + 28;
-    ctx.fillStyle = "#ffffff"; fit(line.small, 700, 48, body, W - PAD - x); ctx.fillText(line.small, x, y);
+  ctx.font = `800 38px ${display}`; ctx.fillText("WONTCHANGE", PAD, 116);
+  const brand = ctx.measureText("WONTCHANGE").width;
+  ctx.textAlign = "right";
+  fit(`@${r.username}`, 500, 38, body, W - PAD * 2 - brand - 40); ctx.fillText(`@${r.username}`, W - PAD, 116);
+  ctx.textAlign = "left";
+  fit("2026", 800, 420, display, W - PAD * 2);
+  ctx.fillText("2026", PAD - 8, year);
+
+  rows.forEach(([label, value], i) => {
+    const y = first + i * step;
+    ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(PAD, y - 64, W - PAD * 2, 2);
+    ctx.fillStyle = "#b9b9c0"; ctx.font = `500 40px ${body}`; ctx.fillText(label, PAD, y);
+    const room = W - PAD * 2 - ctx.measureText(label).width - 40;
+    ctx.fillStyle = "#ffffff"; ctx.textAlign = "right"; fit(value, 700, 54, body, room); ctx.fillText(value, W - PAD, y); ctx.textAlign = "left";
   });
-  const notes = recapNotes(r);
-  notes.forEach((note, i) => { fit(note, 500, 38, body, W - PAD * 2); ctx.fillText(note, PAD, 1240 - 62 - (notes.length - 1 - i) * 52); });
-  ctx.fillStyle = "#ffffff"; fit(`@${r.username}`, 700, 44, body, W - PAD * 2); ctx.fillText(`@${r.username}`, PAD, H - PAD);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png"));
 }

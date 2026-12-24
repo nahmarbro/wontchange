@@ -1,27 +1,44 @@
 /* New Year's. NewYear.tsx only draws these on December 31 and January 1. */
-.wc-ny-card { margin-top: 1.25rem; border-radius: 1.5rem; padding: 1.25rem; background: #141a5e; color: #fff; }
-.wc-ny-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.wc-ny-card h2 { font-family: var(--font-display); font-size: clamp(1.75rem, 8vw, 3.25rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
-.wc-ny-top p:not(.wc-ny-clock) { margin-top: 0.5rem; font-size: 1rem; font-weight: 500; }
-.wc-ny-clock { display: flex; gap: 0.375rem; }
-.wc-ny-clock span { display: grid; justify-items: center; width: 3.75rem; border-radius: 0.75rem; padding: 0.5rem 0; background: #ffd400; color: #111; font-size: 0.75rem; }
-.wc-ny-clock b { font-size: 1.375rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.wc-ny-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; margin-top: 1.25rem; font-size: 0.875rem; font-weight: 700; }
-.wc-ny-actions > * { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: 4px; }
-.wc-ny-actions > .wc-ny-main { justify-content: center; flex: 1 1 100%; min-height: 3.25rem; border-radius: 99px; padding: 0 1.75rem; background: #fff; color: #111; font-size: 1rem; text-decoration: none; }
-.wc-ny-card :is(button, a):focus-visible { outline: 3px solid #ffd400; outline-offset: 2px; }
-.wc-ny-recap { margin-top: 1.25rem; max-width: 24rem; }
-.wc-ny-recap img { width: 100%; border-radius: 1rem; border: 2px solid rgb(255 255 255 / 0.25); }
-.wc-ny-composer { margin-top: 1rem; border-radius: 1rem; padding: 0.75rem; background: var(--background); color: var(--foreground); }
-@media (min-width: 640px) { .wc-ny-card { padding: 2rem; } .wc-ny-actions > .wc-ny-main { flex: none; } }
+@property --wc-ny-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.wc-ny-card { margin-top: 1.25rem; max-width: 42rem; padding: 2px; border-radius: 1.75rem; color: #fff; background: conic-gradient(from var(--wc-ny-turn), #2c2a26 0 50%, #ffc45c 74%, #fff 84%, #2c2a26 94%); animation: wc-ny-turn 6s linear infinite; }
+@keyframes wc-ny-turn { to { --wc-ny-turn: 360deg; } }
+.wc-ny-face { position: relative; overflow: hidden; border-radius: calc(1.75rem - 2px); background: #050507; container-type: inline-size; }
+.wc-ny-fireworks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.wc-ny-face > .wc-ny-fireworks { height: 24rem; }
+.wc-ny-front { position: relative; padding: 9.5rem 1.25rem 1rem; }
+.wc-ny-card h2 { font-size: 1.125rem; font-weight: 500; }
+.wc-ny-clock { display: flex; margin-top: 0.25rem; margin-left: -0.03em; font-family: var(--font-display); font-size: min(15.5cqw, 6rem); font-weight: 800; line-height: 1; }
+.wc-ny-clock span { display: flex; }
+.wc-ny-clock span + span::before { content: ":"; width: 0.38em; text-align: center; color: #ffc45c; }
+.wc-ny-clock i { width: 0.82em; text-align: center; font-style: normal; animation: wc-ny-tick 260ms cubic-bezier(0.2, 1, 0.3, 1); }
+.wc-ny-clock.wc-ny-big { font-size: min(29cqw, 11rem); line-height: 0.95; letter-spacing: -0.03em; }
+@keyframes wc-ny-tick { from { transform: translateY(-0.22em); opacity: 0; } }
+.wc-ny-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin-top: 1rem; font-size: 0.875rem; font-weight: 500; color: #d0d0d5; }
+.wc-ny-actions > * { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.wc-ny-actions > .wc-ny-main { justify-content: center; flex: 1 1 100%; margin-bottom: 0.25rem; min-height: 3.25rem; border-radius: 99px; padding: 0 1.75rem; background: #fff; color: #000; font-size: 1rem; font-weight: 700; transition: transform 150ms; }
+.wc-ny-actions > .wc-ny-main:active { transform: scale(0.97); }
+.wc-ny-card :is(button, a):focus-visible { outline: 3px solid #ffc45c; outline-offset: 2px; }
+.wc-ny-recap { margin: 0.75rem 0 0.25rem; max-width: 24rem; }
+.wc-ny-recap img { width: 100%; border-radius: 1rem; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22); animation: wc-ny-rise 500ms cubic-bezier(0.2, 1, 0.3, 1); }
+.wc-ny-composer { margin: 0.75rem 0 0.25rem; border-radius: 1rem; padding: 0.75rem; background: var(--background); color: var(--foreground); }
+@keyframes wc-ny-rise { from { opacity: 0; transform: translateY(20px); } }
 
-/* Midnight. It never blocks a tap. */
-.wc-ny-fireworks { position: fixed; left: 0; top: 0; z-index: 91; pointer-events: none; }
-.wc-ny-midnight { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1.5rem; text-align: center; color: #fff; pointer-events: none; }
-.wc-ny-midnight b { font-family: var(--font-display); font-size: clamp(7rem, 48vw, 20rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.04em; color: #ffd400; -webkit-text-stroke: 0.09em #141a5e; paint-order: stroke fill; animation: wc-ny-pop 300ms ease-out; }
-.wc-ny-midnight[data-here="true"] { background: rgb(20 26 94 / 0.94); animation: wc-ny-away 8s ease-in both; }
-.wc-ny-midnight[data-here="true"] b { font-size: clamp(5rem, 30vw, 18rem); }
-.wc-ny-midnight p { font-family: var(--font-display); font-size: clamp(1.5rem, 7vw, 3.5rem); font-weight: 800; }
-@keyframes wc-ny-pop { from { scale: 0.6; opacity: 0; } }
-@keyframes wc-ny-away { 0% { opacity: 0; } 4%, 85% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .wc-ny-midnight, .wc-ny-midnight b { animation: none !important; } }
+/* Midnight. The page gets darker every second. The countdown never blocks a tap. */
+.wc-ny-last, .wc-ny-show { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow: hidden; color: #fff; }
+.wc-ny-last { pointer-events: none; background: rgb(0 0 0 / calc(0.45 + var(--dark, 1) * 0.5)); transition: background 900ms linear; animation: wc-ny-in 500ms; }
+.wc-ny-last > * { grid-area: 1 / 1; }
+.wc-ny-last > b { font-family: var(--font-display); font-size: min(40vw, 40vh, 18rem); font-weight: 800; line-height: 1; letter-spacing: -0.05em; animation: wc-ny-hit 1s cubic-bezier(0.1, 0.9, 0.2, 1) both; }
+.wc-ny-last > svg { width: min(82vw, 70vh, 34rem); rotate: -90deg; }
+.wc-ny-last circle { fill: none; stroke: #ffc45c; stroke-width: 1; stroke-linecap: round; stroke-dasharray: 1; animation: wc-ny-ring 1s linear both; }
+.wc-ny-last[data-busy] { background: none; text-shadow: 0 2px 24px rgb(0 0 0 / 0.8); }
+.wc-ny-show { background: #000; animation: wc-ny-in 250ms, wc-ny-in 900ms 7.2s reverse forwards; }
+.wc-ny-words { position: relative; display: grid; justify-items: center; gap: 0.75rem; }
+.wc-ny-year { display: flex; font-family: var(--font-display); font-size: min(27vw, 17rem); font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.wc-ny-year span { display: grid; height: 1em; overflow: hidden; }
+.wc-ny-year i { font-style: normal; animation: wc-ny-roll 900ms 500ms cubic-bezier(0.7, 0, 0.15, 1) both; }
+.wc-ny-words p { text-shadow: 0 0 6px #000, 0 0 18px #000, 0 0 30px #000; font-size: clamp(1.25rem, 5.5vw, 2.25rem); font-weight: 500; animation: wc-ny-rise 700ms 1.2s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
+@keyframes wc-ny-in { from { opacity: 0; } }
+@keyframes wc-ny-hit { 0% { opacity: 0; scale: 1.5; } 25%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.92; } }
+@keyframes wc-ny-ring { to { stroke-dashoffset: 1; } }
+@keyframes wc-ny-roll { to { transform: translateY(-100%); } }
+@media (prefers-reduced-motion: reduce) { .wc-ny-card, .wc-ny-card *, .wc-ny-last, .wc-ny-last *, .wc-ny-show, .wc-ny-show * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .wc-ny-last > b, .wc-ny-show { animation: none; } }

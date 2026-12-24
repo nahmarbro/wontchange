@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NewYearCard, NewYearMidnight } from "@/components/NewYear";
 import { clockParts, midnightMoment, newYearOn, secondsLeft, setFireworks } from "@/lib/new-year";
-import { addUp, recapLines, recapNotes } from "@/lib/recap";
+import { addUp, recapRows } from "@/lib/recap";
 
 vi.mock("@/components/Composer", () => ({ Composer: () => <p>composer</p> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -18,7 +18,7 @@ it("only December 31 and January 1 count, on this phone's clock", () => {
   expect(newYearOn(new Date(2027, 0, 2))).toBeNull();
   expect(newYearOn(new Date(2027, 11, 31))).toBeNull();
   expect(clockParts(secondsLeft(new Date(2026, 11, 31, 22, 58, 57)))).toEqual([1, 1, 3]);
-  expect([11, 10, 1, 0, -7, -8].map(midnightMoment)).toEqual([null, 10, 1, "2027", "2027", null]);
+  expect([11, 10, 1, 0, -9, -10].map(midnightMoment)).toEqual([null, 10, 1, "2027", "2027", null]);
 });
 
 it("counts down to 2027 on any page without a reload, then goes away", () => {
@@ -30,7 +30,7 @@ it("counts down to 2027 on any page without a reload, then goes away", () => {
   act(() => { vi.advanceTimersByTime(9500); });
   expect(screen.getByRole("status").textContent).toBe("Happy New Year");
   expect(screen.getByTestId("fireworks")).toBeTruthy();
-  act(() => { vi.advanceTimersByTime(9000); });
+  act(() => { vi.advanceTimersByTime(11000); });
   expect(container.textContent).toBe("");
 });
 
@@ -50,6 +50,8 @@ it("the card changes at midnight and is gone on the 2nd", () => {
   expect(screen.getByRole("heading", { name: "Happy New Year" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Set off fireworks" }));
   expect(screen.getByTestId("fireworks")).toBeTruthy();
+  fireEvent.click(screen.getByText("Happy New Year", { selector: "p" }));
+  expect(screen.queryByTestId("fireworks")).toBeNull();
   vi.setSystemTime(new Date(2027, 0, 2, 0, 0, 1));
   act(() => { vi.advanceTimersByTime(1000); });
   expect(screen.queryByRole("heading")).toBeNull();
@@ -64,7 +66,6 @@ it("adds up a year without counting your own likes", () => {
   const sums = addUp("me", posts, [["me", "x"], ["x", "y"], []]);
   expect(sums).toEqual({ fits: 3, likes: 3, topTag: "archive", bestMonth: "December" });
   const r = { username: "mar", joined: "2026-07-15T12:00:00Z", followers: 1, ...sums };
-  expect(recapLines(r).map((l) => `${l.big} ${l.small}`)).toEqual(["3 fits posted", "3 likes", "1 follower"]);
-  expect(recapNotes(r)).toEqual(["Most used tag: #archive", "Biggest month: December", "Here since July"]);
-  expect(recapLines({ ...r, fits: 0 })).toHaveLength(2);
+  expect(recapRows(r)).toEqual([["Fits", "3"], ["Likes", "3"], ["Followers", "1"], ["Top tag", "#archive"], ["Biggest month", "December"], ["Here since", "July"]]);
+  expect(recapRows({ ...r, fits: 0, topTag: null }).map((x) => x[0])).toEqual(["Followers", "First fit", "Here since"]);
 });

@@ -15,9 +15,9 @@ export const secondsLeft = (now: Date) => Math.ceil((new Date(2027, 0, 1).getTim
 export const clockParts = (s: number): [number, number, number] => { const n = Math.max(0, s); return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]; };
 
 export type Moment = number | "2027" | null;
-/** What fills the screen at midnight: 10 down to 1, then 2027 for eight seconds. */
+/** What fills the screen at midnight: 10 down to 1, then 2027 for ten seconds. */
 export function midnightMoment(left: number): Moment {
-  return left >= 1 && left <= 10 ? left : left <= 0 && left > -8 ? "2027" : null;
+  return left >= 1 && left <= 10 ? left : left <= 0 && left > -10 ? "2027" : null;
 }
 
 /** Empty until the page wakes up, so the server's clock never argues with the phone's. */
@@ -40,7 +40,7 @@ export function useMidnight() {
       const left = secondsLeft(new Date());
       setMoment(midnightMoment(left));
       // Once a second is plenty until it's close. After it's over, stop looking.
-      if (left > -10) t = setTimeout(look, left <= 12 ? 100 : 1000);
+      if (left > -12) t = setTimeout(look, left <= 12 ? 100 : 1000);
     };
     look();
     return () => clearTimeout(t);
