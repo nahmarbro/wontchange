@@ -13,12 +13,12 @@ const GIFTS = [
   { name: "Green", paper: "#1faa59", ribbon: "#ffe9a8", text: "Find a fit you love and tell them.", to: "/explore", go: "Open Explore" },
 ] as const;
 
-/** Lights under the header and snow behind the page. Chats and lives keep their space, and snow stops while you're on a call or in a live. */
+/** Lights under the header and snow behind the page. Chats keep their space, a live hangs its own lights, and snow stops while you're on a call or in a live. */
 export function ChristmasDecor() {
   const day = useChristmas(), on = useDecorations();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const live = useLiveDock().id !== null, call = useCallDock() !== null;
-  if (!day || !on || path.startsWith("/messages") || path.startsWith("/live")) return null;
+  if (!day || !on || path.startsWith("/messages") || path.startsWith("/live/")) return null;
   return (
     <>
       <Lights />
@@ -40,9 +40,15 @@ export function ChristmasHello() {
   return <div role="status" className="wc-xmas-hello"><Lights /><p>Happy<br />Holidays</p></div>;
 }
 
-function Lights() {
+/** Lights under the top bar of a live. They hold still so the phone can spend itself on the video. */
+export function LiveLights() {
+  const day = useChristmas(), on = useDecorations();
+  return day && on ? <Lights still /> : null;
+}
+
+function Lights({ still = false }: { still?: boolean }) {
   return (
-    <div aria-hidden className="wc-xmas-lights">
+    <div aria-hidden data-testid="lights" data-still={still} className="wc-xmas-lights">
       {Array.from({ length: 48 }, (_, i) => (
         <svg key={i} viewBox="0 0 54 30" width="54" height="30" style={{ color: BULBS[i % BULBS.length], "--d": `${-(i * 7 % 10) * 0.32}s` } as React.CSSProperties}>
           <path d="M0 1 Q27 15 54 1" fill="none" stroke="#2f7d4f" strokeWidth="2" />
