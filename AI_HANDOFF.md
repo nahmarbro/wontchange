@@ -308,4 +308,11 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `circle.sql` (`wc90_`): `wc90_circle` has one row per pair and both have to agree. Unfollowing or blocking ends it. Circles are private: only `wc90_home()` lists them, and only your own.
 - Invite links are `/join/<code>`. The code goes into the new account's sign up data (`user_metadata.invite`), so it survives an email link opening in another browser. `InviteClaim` in `__root.tsx` calls `wc90_claim()` once: it only counts for accounts under 7 days old. app.wontchange.com drops the path, so invite links use the Worker's address.
 - "Went live" alerts already reach every follower, so Circle has no alert of its own.
-- Next: servers for interests (archive, skate, designer, music, underground music, movies, retro music, rave music; owner and staff make the first ones, public only at first), then a staff side called Backstage.
+- Next: a staff side called Backstage.
+
+## Claude update: servers (2026-12-24)
+- `servers.sql` (`wc91_`, run after co-owner.sql and together.sql) also makes the first eight servers, run by the owner. Running it again changes nothing already there.
+- Ranks: 5 owner, 4 staff and co-owners, 3 runs the server, 2 its mods, 1 member. `wc91_act()` only works on somebody below you. Kicking whoever runs a server makes you run it.
+- Messages, names and photos are only written by `servers.functions.ts`, after the safety check. Photos use the private `group-pictures` bucket, like Together.
+- To go easy on the free database, a new message sends an empty signal over Supabase broadcast, and phones looking at that channel fetch the newest 50 at most every 1.5 seconds. Every 25 seconds is the fallback. There are no alerts for servers.
+- Only Spotify and SoundCloud links open. Other links stay plain text on purpose.
