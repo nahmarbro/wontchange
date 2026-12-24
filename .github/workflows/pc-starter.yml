@@ -12,6 +12,7 @@ jobs:
         with: { node-version: 24 }
       - shell: bash
         run: |
+          set +e +o pipefail
           if [ "$RUNNER_OS" = Windows ]; then (cmd //c START-WINDOWS.bat < /dev/null > log.txt 2>&1 &) ; else (./START-MAC.command > log.txt 2>&1 &) ; fi
           for i in $(seq 100); do sleep 5; U=$(sed 's/\x1b\[[0-9;]*m//g' log.txt | grep -oE 'http://(localhost|127\.0\.0\.1):[0-9]+' | head -1); [ -n "$U" ] && break; done
           echo "LINK=$U"; sleep 5
