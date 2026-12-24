@@ -29,7 +29,7 @@ const small = "grid size-11 shrink-0 place-items-center rounded-full";
 const pill = "rounded-full px-4 py-2.5 text-xs font-bold disabled:opacity-40";
 
 /** Starts again after something else in the app paused it. Waits a moment each time, and gives up once the stream has ended. */
-function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, play: () => void) {
+export function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, play: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const again = () => { clearTimeout(timer); timer = setTimeout(() => { if (stream?.active) play(); }, 400); };
   node.addEventListener("pause", again);
@@ -37,7 +37,7 @@ function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, play: (
 }
 
 /** Plays one sound track, and starts it again when you come back to the page. */
-function useSound(stream: MediaStream | null, person: string, onBlocked: (sound: HTMLAudioElement) => void) {
+export function useSound(stream: MediaStream | null, person: string, onBlocked: (sound: HTMLAudioElement) => void) {
   const ref = useRef<HTMLAudioElement>(null);
   const { speaker, speakerVolume, people } = useLivePrefs(), loud = (speakerVolume * (people[person] ?? 100)) / 10_000;
   useEffect(() => { if (ref.current) ref.current.volume = loud; }, [loud]);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { CallButtons } from "@/components/CallButtons";
 import { InboxNotes } from "@/components/InboxNotes";
 import { ConversationBackground, ConversationTools } from "@/components/ConversationTools";
 import { MessagesPanel } from "@/components/wontchange-v6-social";
@@ -56,6 +57,7 @@ function Messages() {
         embedded
         threadBackground={(chatId) => <ConversationBackground chatId={chatId} />}
         threadTools={(chatId, kind) => <ConversationTools chatId={chatId} userId={userId} kind={kind} />}
+        directActions={(chatId, other) => <CallButtons chatId={chatId} peer={{ id: other.id, username: other.label, avatar_url: other.avatarUrl }} />}
         onActiveChange={setActiveChat}
         groupAvatars={pictures.data?.pictures ?? {}}
         onGroupIds={(ids) => setGroupIds((current) => (current.join(",") === ids.join(",") ? current : ids))}

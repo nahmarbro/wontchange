@@ -141,6 +141,8 @@ const CSS = `
 .wc6 .wc84-day{align-self:center;margin:8px 0;padding:4px 12px;border-radius:999px;background:var(--wc6-card);color:var(--wc6-fg);font-size:12px}
 .wc6.wc6-chat .wc6-chat-head h2{font-family:var(--font-display);font-weight:800}
 .wc6.wc6-chat .wc6-chat-head .wc6-icon{width:40px;height:40px}
+/* Phones: room for the name next to the call buttons. */
+@media(max-width:640px){.wc6.wc6-chat .wc6-chat-head{gap:4px;padding:10px 8px;flex-wrap:nowrap}.wc6.wc6-chat .wc6-chat-head .wc6-icon{width:36px;height:40px}.wc6.wc6-chat .wc6-chat-head .wc6-grow{padding-left:4px}.wc6.wc6-chat .wc6-chat-head h2,.wc6.wc6-chat .wc6-chat-head .wc6-muted{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .wc6.wc6-chat .wc6-bubble{animation:wc84-in 260ms cubic-bezier(.2,.8,.3,1) backwards}
 .wc6.wc6-chat .wc6-bubble-body{position:relative;font-size:15px;padding:11px 15px;cursor:pointer}
 .wc6 .wc65-actions{min-height:32px;overflow:hidden;transition:max-height 200ms,min-height 200ms,opacity 200ms;max-height:40px}
@@ -1021,6 +1023,8 @@ export function MessagesPanel(
     threadBackground?: (chatId: string) => React.ReactNode;
     /** Optional compact tools shown under the conversation header (e.g. Notes, background settings). */
     threadTools?: (chatId: string, kind: string) => React.ReactNode;
+    /** Optional buttons at the end of a direct message's header (e.g. calling the other person). */
+    directActions?: (chatId: string, other: { id: string; label: string; avatarUrl: string | null }) => React.ReactNode;
     /** Group picture URLs by chat id, supplied by the host (private, signed, already moderated). */
     groupAvatars?: Record<string, string>;
     /** Called with the ids of the viewer's group chats whenever the inbox loads. */
@@ -1634,6 +1638,10 @@ export function MessagesPanel(
                   {room.kind === "group" ? `${room.member_ids.length} members` : "Direct message"}
                 </span>
               </div>
+              {room.kind === "direct" && (() => {
+                const id = room.member_ids.find((x) => x !== p.currentUserId), who = person(id ?? null);
+                return id ? p.directActions?.(room.id, { id, label: who.label, avatarUrl: who.avatarUrl ?? null }) : null;
+              })()}
               <Button
                 className="wc6-icon"
                 aria-label={room.pinned ? "Unpin conversation" : "Pin conversation"}

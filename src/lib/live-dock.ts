@@ -11,4 +11,5 @@ export const joinLive = (id: string) => { if (dock.id !== id) set({ id, hosting:
 export const reopenLive = () => { if (dock.id) set({ ...dock, hosting: false, turn: dock.turn + 1 }); };
 export const leaveLive = () => { if (dock.id) set(none); };
 export const setHosting = (id: string, hosting: boolean) => { if (dock.id === id && dock.hosting !== hosting) set({ ...dock, hosting }); };
+export const inLive = () => dock.id !== null;
 export const useLiveDock = () => useSyncExternalStore((tell) => { watching.add(tell); return () => { watching.delete(tell); }; }, () => dock, () => none);

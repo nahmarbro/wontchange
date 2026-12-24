@@ -34,7 +34,7 @@ const serverApi = (liveId: string): LiveApi => ({
 
 const blanks = new WeakSet<MediaStreamTrack>();
 /** A plain black picture sent while your camera is off. It keeps your place, so turning the camera back on never drops anyone. */
-function blankVideo() {
+export function blankVideo() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
@@ -53,11 +53,11 @@ const rear = new WeakSet<MediaStreamTrack>();
 export const backCamera = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !!track && rear.has(track); };
 
 // In movie mode the sharer's mic must not pick up the movie from their speakers, whatever they chose in settings.
-const mic = (movie = false) => ({ ...micOptions(livePrefs()), ...(movie ? { echoCancellation: true, noiseSuppression: true, voiceIsolation: true } : {}) });
+export const mic = (movie = false) => ({ ...micOptions(livePrefs()), ...(movie ? { echoCancellation: true, noiseSuppression: true, voiceIsolation: true } : {}) });
 // The camera picked in settings stands in for the selfie camera.
 const picture = (facing: "user" | "environment") => ({ ...(facing === "user" && livePrefs().camera ? { deviceId: { ideal: livePrefs().camera } } : { facingMode: facing }), width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } });
 
-async function openLens(facing: "user" | "environment") {
+export async function openLens(facing: "user" | "environment") {
   const stream = await navigator.mediaDevices.getUserMedia({ video: picture(facing) }).catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
   const plain = stream.getVideoTracks()[0], got = plain?.getSettings().facingMode;
   const track = plain && await dress(plain);
@@ -85,12 +85,13 @@ function openMedia(voice: boolean) {
 }
 
 /** Says goodbye while the page is closing. An ordinary request would be cut off, so the browser is asked to finish this one by itself. */
-function goodbye(liveId: string, token: string | undefined, gone: boolean, copy: string) {
+export function sendWhileClosing(fn: string, args: Record<string, unknown>, token: string | undefined) {
   const { supabaseUrl, supabaseKey } = supabase as unknown as { supabaseUrl: string; supabaseKey: string };
   if (!token) return;
-  // If it doesn't get through, going quiet for 15 seconds does the same.
-  void fetch(`${supabaseUrl}/rest/v1/rpc/wc70_leave`, { method: "POST", keepalive: true, headers: { apikey: supabaseKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_live: liveId, p_gone: gone, p_copy: copy }) }).catch(() => undefined);
+  void fetch(`${supabaseUrl}/rest/v1/rpc/${fn}`, { method: "POST", keepalive: true, headers: { apikey: supabaseKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(args) }).catch(() => undefined);
 }
+// If it doesn't get through, going quiet for 15 seconds does the same.
+const goodbye = (liveId: string, token: string | undefined, gone: boolean, copy: string) => sendWhileClosing("wc70_leave", { p_live: liveId, p_gone: gone, p_copy: copy }, token);
 
 /** Phones can watch a shared screen but can't send theirs: their browsers either lack this or always refuse. */
 export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);

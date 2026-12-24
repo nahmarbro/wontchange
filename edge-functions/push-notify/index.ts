@@ -59,7 +59,10 @@ Deno.serve(async (req) => {
       body: text(body.body, 140),
       url: url.startsWith("/") && !url.startsWith("//") ? url : "/",
       tag: text(body.tag, 80) || undefined,
+      urgent: body.urgent === true,
     });
+    // A ringing call is useless a minute later, so it asks to be delivered right away or not at all.
+    const TTL = Number.isInteger(body.ttl) ? Math.min(3600, Math.max(0, body.ttl)) : 3600;
 
     const { data: subs, error } = await db.from("wc65_push_subscriptions").select("id,endpoint,p256dh,auth").in("user_id", recipients).limit(1000);
     if (error) return json({ error: "Could not load devices" }, 500);
@@ -69,7 +72,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     await Promise.allSettled((subs ?? []).map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: "normal" });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL, urgency: body.urgent === true ? "high" : "normal" });
         sent++;
       } catch (e) {
         const status = (e as { statusCode?: number }).statusCode;

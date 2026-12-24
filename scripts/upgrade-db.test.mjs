@@ -269,3 +269,131 @@ test("Restrictive pin policy enforces privacy and blocking", async () => {
     await db.close();
   }
 });
+
+test("Direct calls ring, connect, and only ever involve the two people in the chat", async () => {
+  const db = new PGlite();
+  const [ann, bo, cy] = ["a", "b", "c"].map((x) => `${x}0000000-0000-4000-8000-000000000001`);
+  const [annBo, annCy, group] = ["1", "2", "3"].map((x) => `d${x}000000-0000-4000-8000-000000000001`);
+  const [phone, laptop, boPhone] = ["1", "2", "3"].map((x) => `e${x}000000-0000-4000-8000-000000000001`);
+  // Runs as a signed-in person, in the browser's own role.
+  const as = async (who, ask, role = "authenticated") => {
+    const all = await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${who}', false); set role ${role}; select to_jsonb(${ask}) as v;`);
+    return all.at(-1).rows[0].v;
+  };
+  const sql = (text) => db.exec(`reset role; ${text}`);
+  const one = async (text) => (await sql(`select to_jsonb((${text})) as v`)).at(-1).rows[0].v;
+  const call = (who, chat, copy, video = false) => as(who, `public.wc87_call('${chat}', ${video}, '${copy}')`);
+  const beat = (who, id, copy) => as(who, `public.wc87_beat('${id}', '${copy}', false, true)`);
+  const notes = () => one("select count(*) from public.wc3_messages");
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth, public to anon, authenticated, service_role;
+      create table public.profiles (id uuid primary key, username text, avatar_url text, suspended boolean not null default false);
+      create table public.wc3_chats (id uuid primary key, kind text not null);
+      create table public.wc3_members (chat_id uuid references public.wc3_chats(id), user_id uuid, primary key (chat_id, user_id));
+      create table public.wc3_messages (id uuid primary key default gen_random_uuid(), chat_id uuid, sender_id uuid, body text);
+      create table public.wc3_blocks (blocker_id uuid, blocked_id uuid);
+      create table public.user_follows (follower_id uuid, following_id uuid);
+      create table public.wc70_usage (month date primary key, bytes bigint not null default 0);
+      create table public.over_limit (yes boolean);
+      create function public.wc70_over_limit() returns boolean language sql stable security definer as 'select exists (select 1 from public.over_limit)';
+      create function public.wc61_assert_active() returns void language plpgsql security definer as 'begin if exists (select 1 from public.profiles where id = auth.uid() and suspended) then raise exception ''This account is paused''; end if; end';
+      create function public.wc67_blocked(p_a uuid, p_b uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_blocks where (blocker_id = p_a and blocked_id = p_b) or (blocker_id = p_b and blocked_id = p_a))';
+      create function public.wc3_mutual(a uuid, b uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.user_follows where follower_id = a and following_id = b) and exists (select 1 from public.user_follows where follower_id = b and following_id = a)';
+      insert into public.profiles (id, username) values ('${ann}', 'ann'), ('${bo}', 'bo'), ('${cy}', 'cy');
+      insert into public.wc3_chats values ('${annBo}', 'direct'), ('${annCy}', 'direct'), ('${group}', 'group');
+      insert into public.wc3_members values ('${annBo}', '${ann}'), ('${annBo}', '${bo}'), ('${annCy}', '${ann}'), ('${annCy}', '${cy}'), ('${group}', '${ann}'), ('${group}', '${bo}');
+      insert into public.user_follows values ('${ann}', '${bo}'), ('${bo}', '${ann}'), ('${ann}', '${cy}');
+    `);
+    const migration = await readSql("calls.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+
+    // Who can call whom.
+    await assert.rejects(call(ann, annCy, phone), /both follow each other/);
+    await assert.rejects(call(ann, group, phone), /direct message/);
+    await assert.rejects(call(cy, annBo, phone), /direct message/);
+    await sql(`insert into public.user_follows values ('${cy}', '${ann}')`);
+
+    // Ringing, and nobody else can see or touch it.
+    let id = await call(ann, annBo, phone, true);
+    assert.deepEqual(await as(bo, "public.wc87_ringing()"), { id, video: true, peer: { id: ann, username: "ann", avatar_url: null } });
+    assert.equal(await as(cy, "public.wc87_ringing()"), null);
+    assert.equal(await as(cy, "(select count(*) from public.wc87_calls)"), 0);
+    assert.equal(await as(bo, "(select count(*) from public.wc87_calls)"), 1);
+    assert.deepEqual(await beat(cy, id, phone), { over: "gone" });
+    await assert.rejects(as(cy, `public.wc87_answer('${id}', true, '${phone}')`), /over/);
+    await assert.rejects(as(ann, `public.wc87_answer('${id}', true, '${phone}')`), /over/);
+    await assert.rejects(as(bo, "(select count(*) from public.wc87_sides)"), /permission denied/);
+    await assert.rejects(as(bo, `public.wc87_source('${bo}', '${id}')`), /permission denied/);
+    await assert.rejects(as(bo, `public.wc87_end('${id}', 'hungup')`), /permission denied/);
+    await assert.rejects(call(cy, annCy, laptop), /another call/);
+    await assert.rejects(call(ann, annCy, phone), /already on a call/);
+
+    // No camera or voice moves until they pick up.
+    assert.equal(await as(ann, `public.wc87_set_session('${ann}', '${id}', 's1')`, "service_role"), false);
+    await as(bo, `public.wc87_answer('${id}', true, '${boPhone}')`);
+    await assert.rejects(as(bo, `public.wc87_answer('${id}', true, '${laptop}')`), /somewhere else/);
+    assert.deepEqual(await beat(bo, id, laptop), { over: "moved" });
+    assert.equal(await as(ann, `public.wc87_set_session('${ann}', '${id}', 's1')`, "service_role"), true);
+    assert.equal(await as(ann, `public.wc87_sent('${ann}', '${id}', 'wrong', '[]')`, "service_role"), false);
+    assert.equal(await as(ann, `public.wc87_sent('${ann}', '${id}', 's1', '[{"mid":"0","name":"n","kind":"audio"}]')`, "service_role"), true);
+    assert.equal((await as(bo, `public.wc87_source('${bo}', '${id}')`, "service_role")).session, "s1");
+    assert.equal(await as(cy, `public.wc87_source('${cy}', '${id}')`, "service_role"), null);
+    const seen = await beat(bo, id, boPhone);
+    assert.equal(seen.status, "active");
+    assert.ok(seen.peer.key);
+    assert.ok(!JSON.stringify(seen).includes("s1\""));
+
+    // Hanging up from a copy that isn't on the call does nothing.
+    await as(ann, `public.wc87_hangup('${id}', '${laptop}')`);
+    assert.equal((await beat(ann, id, phone)).status, "active");
+    await as(ann, `public.wc87_hangup('${id}', '${phone}')`);
+    assert.equal((await beat(bo, id, boPhone)).over, "hungup");
+    assert.equal(await as(bo, `public.wc87_source('${bo}', '${id}')`, "service_role"), null);
+    assert.equal(await notes(), 0);
+
+    // Declined leaves no note. Cancelled and missed leave one each.
+    id = await call(ann, annBo, phone);
+    await as(bo, `public.wc87_answer('${id}', false, '${boPhone}')`);
+    assert.equal((await beat(ann, id, phone)).over, "declined");
+    assert.equal(await notes(), 0);
+    id = await call(ann, annBo, phone);
+    await as(ann, `public.wc87_hangup('${id}', '${phone}')`);
+    assert.equal(await as(bo, "public.wc87_ringing()"), null);
+    assert.equal(await notes(), 1);
+    id = await call(ann, annBo, phone);
+    await sql(`update public.wc87_calls set created_at = now() - interval '46 seconds' where id = '${id}'`);
+    assert.equal((await beat(ann, id, phone)).over, "missed");
+    assert.equal(await notes(), 2);
+    // The caller's phone died while ringing.
+    id = await call(ann, annBo, phone);
+    await sql(`update public.wc87_sides set beat_at = now() - interval '16 seconds' where call_id = '${id}'`);
+    assert.equal(await as(bo, "public.wc87_ringing()"), null);
+    assert.equal(await one(`select reason from public.wc87_calls where id = '${id}'`), "missed");
+    // Four unanswered in a row is enough. The other person can still call back.
+    await sql(`update public.wc87_calls set created_at = now() where answered_at is null`);
+    await assert.rejects(call(ann, annBo, phone), /few minutes/);
+
+    // Calling somebody who is already ringing you picks up.
+    id = await call(bo, annBo, boPhone);
+    assert.equal(await call(ann, annBo, phone), id);
+    assert.equal((await beat(bo, id, boPhone)).status, "active");
+    // Gone for a minute ends it. Blocking ends it. So does the monthly limit.
+    await sql(`update public.wc87_sides set beat_at = now() - interval '61 seconds' where call_id = '${id}' and user_id = '${ann}'`);
+    assert.equal((await beat(bo, id, boPhone)).over, "lost");
+    id = await call(bo, annBo, boPhone);
+    await as(ann, `public.wc87_answer('${id}', true, '${phone}')`);
+    await sql(`insert into public.wc3_blocks values ('${ann}', '${bo}')`);
+    assert.equal(await as(ann, `public.wc87_live('${ann}', '${id}')`, "service_role"), false);
+    assert.equal((await beat(bo, id, boPhone)).over, "stopped");
+    await assert.rejects(call(bo, annBo, boPhone), /can't call/);
+    await sql("delete from public.wc3_blocks; insert into public.over_limit values (true)");
+    await assert.rejects(call(bo, annBo, boPhone), /next month/);
+  } finally {
+    await db.close();
+  }
+});

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { profileExtrasQuery } from "@/lib/posts";
+import { useCallDock } from "@/lib/call-dock";
 import { useLiveDock } from "@/lib/live-dock";
 
 const KEY = "wc-people-sound";
@@ -17,10 +18,10 @@ export function usePileSong(username: string | null, next: string | null) {
   const [seen, setSeen] = useState(false);
   const [awake, setAwake] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const inLive = !!useLiveDock().id;
+  const live = useLiveDock(), call = useCallDock(), busy = !!live.id || !!call;
   const song = useQuery({ ...profileExtrasQuery(username ?? ""), enabled: !!username, staleTime: 10 * 60_000 });
   useQuery({ ...profileExtrasQuery(next ?? ""), enabled: !!next && seen && on, staleTime: 10 * 60_000 });
-  const url = (!inLive && username && song.data?.music_url) || null;
+  const url = (!busy && username && song.data?.music_url) || null;
 
   useEffect(() => { try { if (localStorage.getItem(KEY) === "off") setOn(false); } catch { /* Sound just starts on. */ } }, []);
   useEffect(() => {

@@ -15,6 +15,7 @@ import { APPEARANCE_EVENT, PhoneSafeArea, StaffAppearance } from "@/components/w
 import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
+import { CallDock } from "@/components/CallDock";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
 import { AppAnnouncementBanner } from "@/components/AppAnnouncementBanner";
@@ -180,6 +181,7 @@ function RootComponent() {
           <SiteFooter />
         </div>
         <LiveDock />
+        <CallDock />
         <AppAnnouncementBanner />
         <Toaster position="top-center" />
       </BagProvider>

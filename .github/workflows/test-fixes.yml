@@ -32,6 +32,7 @@ on:
       - feature/album-covers
       - fix/live-kicks-and-lag
       - feature/download-page
+      - feature/direct-calls
   workflow_dispatch:
 
 permissions:

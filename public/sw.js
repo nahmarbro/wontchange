@@ -17,6 +17,8 @@ self.addEventListener("push", (event) => {
       badge: "/icon-192.png",
       tag: typeof data.tag === "string" ? data.tag : undefined,
       data: { url },
+      // Somebody is calling: stay on the screen and buzz, where the phone allows it.
+      ...(data.urgent === true ? { requireInteraction: true, vibrate: [300, 200, 300, 200, 300] } : {}),
     }),
   );
 });
