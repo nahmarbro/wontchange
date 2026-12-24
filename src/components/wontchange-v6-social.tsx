@@ -148,7 +148,8 @@ const CSS = `
 .wc6 .wc65-act{display:grid;place-items:center;min-width:32px;height:32px;opacity:.8;border-radius:50%}
 .wc6 .wc65-chip{padding:4px 10px;transition:transform 150ms}.wc6 .wc65-chip:active{transform:scale(.88)}
 .wc6 .wc65-chip[aria-pressed="true"]{background:var(--wc6-accent);color:var(--wc6-on-accent)}
-.wc6 .wc65-picker{animation:wc84-pop 240ms cubic-bezier(.2,.9,.3,1.3)}.wc6 .wc65-picker button{min-width:40px;height:40px;font-size:22px;transition:transform 120ms}.wc6 .wc65-picker button:active{transform:scale(1.35)}
+.wc6 .wc65-picker{animation:wc84-pop 240ms cubic-bezier(.2,.9,.3,1.3)}.wc6.wc6-chat .wc6-inbox{border-right:0}
+.wc6 .wc65-picker{gap:0}.wc6 .wc65-picker button{min-width:38px;height:40px;font-size:22px;transition:transform 120ms}.wc6 .wc65-picker button:active{transform:scale(1.35)}
 .wc6 .wc84-heart{position:absolute;inset:auto auto 50% 50%;font-size:44px;line-height:1;pointer-events:none;animation:wc84-heart 700ms cubic-bezier(.2,.9,.3,1.2) forwards}
 .wc6.wc6-chat .wc6-composer .wc6-icon{width:38px;height:40px}
 .wc6.wc6-chat .wc6-composer input[aria-label=Message]{font-size:16px;padding:10px 4px}

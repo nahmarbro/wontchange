@@ -48,7 +48,7 @@ function Shop() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-5 sm:px-12 sm:py-10">
       <section aria-label="In the window" className="relative isolate overflow-hidden rounded-3xl bg-[#e6e6e6] text-black">
-        <h1 className="px-5 pt-5 font-display text-[clamp(2.5rem,12.4vw,9rem)] font-extrabold leading-[0.85] tracking-tight sm:px-8 sm:pt-8">THE SHOP.</h1>
+        <h1 className="px-5 pt-5 font-display text-[clamp(1.75rem,9.2vw,7rem)] font-extrabold leading-[0.85] tracking-tight sm:px-8 sm:pt-8">THE SHOP.</h1>
         <div className="relative">
           <button type="button" aria-label="Previous shirt" onClick={() => turn(-1)} className={`${arrow} left-3 sm:left-6`}><ChevronLeft aria-hidden className="size-5" /></button>
           <button type="button" aria-label={`Pick a size for ${star.name}`} onClick={() => { setTouched(true); setFilter("all"); setOpen(star.id); document.getElementById(`product-${star.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="block w-full">

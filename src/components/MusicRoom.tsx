@@ -119,7 +119,7 @@ export function MusicRoom({ userId }: { userId: string | null }) {
       <audio ref={audio} preload="none" onPlay={(e) => { setPlaying(true); document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((m) => { if (m !== e.currentTarget) m.pause(); }); }} onPause={() => setPlaying(false)} onEnded={() => step(1)} onLoadedMetadata={(e) => setLength(e.currentTarget.duration)} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />
 
       <section aria-label="Record player" className="relative isolate overflow-hidden rounded-3xl p-5 text-black transition-colors duration-700 sm:p-10" style={{ background: color }}>
-        <h1 className="relative z-10 font-display text-[clamp(3rem,16vw,8rem)] font-extrabold leading-[0.85] tracking-tight">MUSIC.</h1>
+        <h1 className="relative z-10 font-display text-[clamp(2.5rem,12.8vw,5.5rem)] font-extrabold leading-[0.85] tracking-tight">MUSIC.</h1>
         <div className="relative mx-auto mt-4 w-full max-w-md sm:absolute sm:-right-10 sm:top-1/2 sm:mt-0 sm:w-[26rem] sm:-translate-y-1/2">
           <button type="button" aria-label={top ? `${playing ? "Pause" : "Play"} ${top.title}` : "No songs yet"} disabled={!top || getting} onClick={() => top && void play(top)} className="block w-full rounded-full transition-transform active:scale-[0.98]"><Record color={color} spinning={playing} title={top?.title} className="w-full" /></button>
           <span aria-hidden data-on={playing} className="wc-tonearm absolute -top-2 right-[4%] h-[46%] w-3" />

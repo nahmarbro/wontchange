@@ -46,7 +46,7 @@ function NoteOpen({ note, onClose, onChat }: { note: Shared; onClose: () => void
   });
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Note from @${note.username}`} className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={`Note from @${note.username}`} className="fixed inset-0 z-50 grid grid-cols-1 place-items-center overflow-y-auto bg-black/80 p-4" onClick={onClose}>
       <div className="wc-tg-rise w-full max-w-sm rounded-3xl p-5 text-black" style={{ background: paperOf(note.user_id) }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3">
           <Link to="/u/$username" params={{ username: note.username }} className="flex min-w-0 flex-1 items-center gap-3"><NoteAvatar src={note.avatar_url ?? null} name={note.username} small /><span className="min-w-0"><span className="block truncate font-bold">@{note.username}</span><span className="text-xs">{ago(new Date(Date.parse(note.expires_at) - 86_400_000).toISOString())}</span></span></Link>
@@ -56,7 +56,7 @@ function NoteOpen({ note, onClose, onChat }: { note: Shared; onClose: () => void
         {note.photo_url && <img src={note.photo_url} alt={`Photo on @${note.username}'s note`} className="mt-4 max-h-[45dvh] w-full rounded-2xl object-contain" />}
         {note.song_title && <NoteSong ownerId={note.user_id} title={note.song_title} />}
         {note.music_link && <MusicLinkChip link={note.music_link} compact />}
-        <div className="mt-5 flex justify-between" role="group" aria-label="Quick answers">{["❤️", "😂", "🔥", "😮", "😢", "👀"].map((e) => <button key={e} type="button" aria-label={`Send ${e}`} disabled={send.isPending} onClick={() => send.mutate(e)} className="grid size-11 place-items-center rounded-full text-2xl transition-transform hover:scale-125 active:scale-150 disabled:opacity-40">{e}</button>)}</div>
+        <div className="mt-5 flex justify-between" role="group" aria-label="Quick answers">{["❤️", "😂", "🔥", "😮", "😢", "👀"].map((e) => <button key={e} type="button" aria-label={`Send ${e}`} disabled={send.isPending} onClick={() => send.mutate(e)} className="grid h-11 min-w-0 flex-1 place-items-center rounded-full text-2xl transition-transform hover:scale-125 active:scale-150 disabled:opacity-40">{e}</button>)}</div>
         <form className="mt-3 flex items-center gap-2 rounded-full bg-white p-1.5" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send.mutate(text.trim()); }}>
           <input aria-label={`Message @${note.username}`} maxLength={500} placeholder="Say something back" value={text} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-black/55" />
           <button type="submit" aria-label="Send" disabled={send.isPending || !text.trim()} className="grid size-11 shrink-0 place-items-center rounded-full bg-black text-white disabled:opacity-40"><ArrowUp aria-hidden className="size-5" /></button>
