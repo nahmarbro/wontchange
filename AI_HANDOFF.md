@@ -322,3 +322,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Mods used to be able to pause anybody, the owner included, and a co-owner could change the owner's role. `wc92_may_act()` now stops both: you can only act on somebody below you.
 - Mod of the week counts answered queue items only, Monday to Monday UTC, and never the owner. The spotlight lasts 24 hours, one pick per person a week.
 - Not built yet: staff notes, a staff chat, a list of new members, staff votes, confetti in lives, and badges.
+
+## Claude update: pictures wait for a mod when the checker is down (2026-12-24)
+- Profile pictures and backgrounds used to be thrown away whenever the picture check couldn't run, most likely because Workers AI's free daily allowance (10,000 neurons, back at 00:00 UTC) had run out. Now the rest of the profile saves and the picture waits for staff, like held posts.
+- `held-pictures.server.ts` keeps them as open `moderation_flags` rows: source `held picture:avatar` or `held picture:background`, the path in `excerpt`. No database change. They show in Backstage and in the Safety Center's REVIEW tab. The old picture stays until somebody approves the new one, and a newer upload replaces one that's waiting.
+- Pictures the checker does look at and blocks are still blocked. Public live picture checks share the same daily allowance (up to 60 a day, `wc70_settings.day_checks`).
+- `live-checks.sql` (run after live-steady.sql) halved the public live checks at the owner's request: one every 2 minutes, 60 a day, and a live ends after 6 minutes without a passed check. This replaces the older numbers above.

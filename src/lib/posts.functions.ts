@@ -492,12 +492,22 @@ export const saveProfile = createServerFn({ method: "POST" })
       media.push({ kind: "audio", dataUrl: f.dataUrl, filename: "song" });
     }
     const text = [`[USERNAME] ${data.username}`, `[DISPLAY NAME] ${data.display_name}`, `[BIO] ${data.bio}`, `[SONG TITLE] ${data.music_title}`].join("\n");
-    const v = await moderate(text, media, { workersImageReview: canUseImageFallback });
+    let v = await moderate(text, media, { workersImageReview: canUseImageFallback });
+    // The checker is down or out of its free daily allowance: save everything else, and let a mod look at the pictures.
+    const held: ("avatar" | "background")[] = [];
+    if (!v.allowed && v.needsReview && (data.avatarPath || data.backgroundPath)) {
+      const rest = await moderate(text, media.filter((m) => m.kind !== "image"));
+      if (rest.allowed || !rest.needsReview || data.musicPath) {
+        v = rest;
+        if (data.avatarPath) held.push("avatar");
+        if (data.backgroundPath) held.push("background");
+      }
+    }
     if (!v.allowed && !v.needsReview) {
       await recordFlag(userId, "profile", v, text);
       return { ok: false as const, message: blockedMessage(v) };
     }
-    if (!v.allowed && v.needsReview && (!data.musicPath || data.avatarPath || data.backgroundPath)) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
+    if (!v.allowed && v.needsReview && !data.musicPath) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
 
     const { error } = await db
       .from("profiles")
@@ -510,15 +520,22 @@ export const saveProfile = createServerFn({ method: "POST" })
         theme_accent: data.theme_accent,
         theme_card: data.theme_card,
         music_title: data.music_title,
-        ...(data.avatarPath !== undefined ? { avatar_url: data.avatarPath } : {}),
-        ...(data.backgroundPath !== undefined ? { background_path: data.backgroundPath } : {}),
+        ...(data.avatarPath !== undefined && !held.includes("avatar") ? { avatar_url: data.avatarPath } : {}),
+        ...(data.backgroundPath !== undefined && !held.includes("background") ? { background_path: data.backgroundPath } : {}),
         ...(data.musicPath !== undefined
           ? { music_path: data.musicPath, music_status: data.musicPath ? (v.allowed ? "approved" : "pending") : "none" }
           : {}),
       })
       .eq("id", userId);
     if (error) return { ok: false as const, message: error.code === "23505" ? "That username is taken." : "Couldn't save your profile." };
-    return { ok: true as const, message: v.allowed ? "Saved." : "Saved. Your song will play once a moderator checks it." };
+    const { dropHeld, holdPicture } = await import("./held-pictures.server");
+    for (const [slot, path] of [["avatar", data.avatarPath], ["background", data.backgroundPath]] as const) {
+      if (path === undefined) continue;
+      if (path && held.includes(slot)) await holdPicture(userId, slot, path);
+      else await dropHeld(userId, slot);
+    }
+    const waits = [held.length ? `Your new ${held.map((s) => (s === "avatar" ? "profile picture" : "background")).join(" and ")} will show up once a mod takes a quick look.` : "", v.allowed ? "" : "Your song will play once a moderator checks it."].filter(Boolean);
+    return { ok: true as const, message: ["Saved.", ...waits].join(" "), held };
   });
 
 // ---------- Moderators ----------
@@ -529,11 +546,13 @@ export const getModQueue = createServerFn({ method: "GET" })
     const { assertStaff, POST_SELECT, toFeedPosts, signPath } = await import("./posts.server");
     await assertStaff(context.userId);
     const db = await admin();
-    const [pending, flags, reports, songs] = await Promise.all([
+    const { HELD, heldPictures } = await import("./held-pictures.server");
+    const [pending, flags, reports, songs, pictures] = await Promise.all([
       db.from("posts").select(POST_SELECT).eq("status", "pending").order("created_at").limit(50),
-      db.from("moderation_flags").select("id, user_id, source, categories, severity, reason, excerpt, created_at").eq("resolved", false).order("created_at", { ascending: false }).limit(100),
+      db.from("moderation_flags").select("id, user_id, source, categories, severity, reason, excerpt, created_at").eq("resolved", false).not("source", "like", `${HELD}%`).order("created_at", { ascending: false }).limit(100),
       db.from("reports").select("id, post_id, profile_id, reason, created_at").eq("resolved", false).order("created_at", { ascending: false }).limit(100),
       db.from("profiles").select("id, username, music_path, music_title").eq("music_status", "pending").limit(50),
+      heldPictures(),
     ]);
     const ids = [...new Set((flags.data ?? []).map((f) => f.user_id).filter((x): x is string => !!x))];
     const { data: people } = ids.length ? await db.from("profiles").select("id, username, suspended").in("id", ids) : { data: [] };
@@ -541,6 +560,7 @@ export const getModQueue = createServerFn({ method: "GET" })
       pending: await toFeedPosts(pending.data ?? []),
       flags: (flags.data ?? []).map((f) => ({ ...f, person: (people ?? []).find((p) => p.id === f.user_id) ?? null })),
       reports: reports.data ?? [],
+      pictures,
       songs: await Promise.all((songs.data ?? []).map(async (s) => ({ id: s.id, username: s.username, title: s.music_title, url: await signPath("media", s.music_path) }))),
     };
   });
@@ -550,7 +570,7 @@ export const modAction = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
       .object({
-        action: z.enum(["approve_post", "remove_post", "resolve_flag", "resolve_report", "suspend", "unsuspend", "verify", "unverify", "approve_song", "reject_song"]),
+        action: z.enum(["approve_post", "remove_post", "resolve_flag", "resolve_report", "suspend", "unsuspend", "verify", "unverify", "approve_song", "reject_song", "approve_picture", "reject_picture"]),
         id: z.string().uuid(),
       })
       .parse(d),
@@ -575,6 +595,7 @@ export const modAction = createServerFn({ method: "POST" })
       case "verify": await db.from("profiles").update({ verified: true }).eq("id", id); break;
       case "unverify": await db.from("profiles").update({ verified: false }).eq("id", id); break;
       case "approve_song": await db.from("profiles").update({ music_status: "approved" }).eq("id", id); break;
+      case "approve_picture": case "reject_picture": await (await import("./held-pictures.server")).answerHeld(id, data.action === "approve_picture"); break;
       case "reject_song": {
         const { data: song } = await db.from("profiles").update({ music_status: "removed" }).eq("id", id).select("music_path").maybeSingle();
         // Take it out of their saved eras too, so it can't come back that way.
@@ -583,7 +604,7 @@ export const modAction = createServerFn({ method: "POST" })
       }
     }
     // A log that can't be written shouldn't undo what was done.
-    await log.rpc("wc92_did", { p_actor: context.userId, p_action: data.action, p_id: id }).then(undefined, () => undefined);
+    await log.rpc("wc92_did", { p_actor: context.userId, p_action: data.action.endsWith("_picture") ? "resolve_flag" : data.action, p_id: id }).then(undefined, () => undefined);
     return { ok: true };
   });
 
