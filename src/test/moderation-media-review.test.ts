@@ -132,6 +132,8 @@ describe("lighter on looks, strict on harm", () => {
       { allowed: false, severity: "low", categories: ["violence"], reason: "Staged bloody lips" },
       { allowed: true, severity: "low", categories: ["violence"], reason: "Holding a prop gun" },
       { allowed: false, severity: "low", categories: [], reason: "Smoking" },
+      { allowed: false, severity: "low", categories: ["drugs"], reason: "A blunt" },
+      { allowed: true, severity: "low", categories: ["violence", "weapons"], reason: "Posing with a gun" },
       { allowed: true, severity: "low", categories: ["self_harm"], reason: "A drawing of someone crying" },
     ]) expect(await says(answer)).toMatchObject({ allowed: true, severity: "none", categories: [], needsReview: false });
   });
@@ -142,6 +144,19 @@ describe("lighter on looks, strict on harm", () => {
     expect((await says({ allowed: false, severity: "low", categories: ["self_harm"], reason: "" })).allowed).toBe(false);
     expect((await says({ allowed: false, severity: "low", categories: ["drug_sales"], reason: "" })).allowed).toBe(false);
     expect((await says({ allowed: false, severity: "low", reason: "" })).allowed).toBe(false);
+  });
+});
+
+describe("the extra word check", () => {
+  beforeEach(() => { review.mockReset(); review.mockRejectedValue(new Error("no key")); });
+  afterEach(() => { configureWorkersSafetyAI(undefined); });
+  it("doesn't hold talk about weed or guns, but holds anything serious", async () => {
+    const codes = async (...categories: string[]) => { configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: { safe: false, categories } }) }); return (await moderate("smoking tonight")).allowed; };
+    expect(await codes("S2")).toBe(true);
+    for (const c of [["S1"], ["S2", "S4"], ["S9"], ["S10"], ["S11"], []]) expect(await codes(...c)).toBe(false);
+    configureWorkersSafetyAI(undefined);
+    expect((await moderate("selling weed")).allowed).toBe(false);
+    expect((await moderate("[SONG TITLE] Selling Dope and Selling Weed")).allowed).toBe(true);
   });
 });
 

@@ -38,6 +38,8 @@ export function normalize(text: string): string {
 
 type Rule = { re: RegExp; category: Category; severity: Exclude<Severity, "none">; reason: string };
 
+const GOODS = "(weed|bud|zaza|edibles|carts|pills|percs?|percocets?|xans?|xanax|addy|adderall|lean|molly|coke|cocaine|fent|fentanyl|meth|heroin|acid|shrooms|ketamine|drugs|guns?|glocks?|pistols?|ammo|switches)";
+
 // Patterns run on the normalized text and on a squashed copy without spaces.
 const RULES: Rule[] = [
   // Child sexual exploitation — always critical, never allowed.
@@ -61,6 +63,8 @@ const RULES: Rule[] = [
   // Self-harm & violence.
   { re: /\b(i\s+want\s+to\s+die|cut\s+myself|suicide)\b/, category: "self_harm", severity: "high", reason: "Self-harm concern" },
   { re: /\b(i\s+will|im\s+going\s+to|gonna)\s+(kill|shoot|stab|hurt)\s+(you|him|her|them)\b/, category: "violence", severity: "high", reason: "Threat of violence" },
+  // Talking about drugs and guns is fine. Selling them here isn't.
+  { re: new RegExp(`\\b(selling|(hmu|dm|text|hit\\s+me(\\s+up)?)(\\s+me)?\\s+(for|if\\s+(you|u)\\s+(need|want))|(need|got)\\s+a\\s+plug\\s+for)\\s+((some|the|my|a|cheap|good|real)\\s+){0,2}${GOODS}\\b|\\b${GOODS}\\s+for\\s+sale\\b`), category: "spam", severity: "low", reason: "Selling drugs or weapons" },
 ];
 
 const RANK: Record<Severity, number> = { none: 0, low: 1, high: 2, critical: 3 };
