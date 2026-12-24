@@ -43,6 +43,7 @@ on:
       - feature/connection-logos
       - feature/new-year
       - feature/live-radio-and-games
+      - feature/games-looks-drops
   workflow_dispatch:
 
 permissions:

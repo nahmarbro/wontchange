@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronUp, Pause, Play, Plus, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { liveRpc } from "@/components/useLiveRoom";
+import { useTracks, type Track } from "@/components/useTracks";
 import { supabase } from "@/integrations/supabase/client";
 import type { LiveList, LiveState } from "@/lib/live";
 import { Decks, PADS, type MusicLine, type Pad } from "@/lib/live-decks";
@@ -14,7 +15,6 @@ import { openPlayer, type Player } from "@/lib/radio-players";
 import { needsJump, sleeveColor, SOURCE_NAME, spotAt, type RadioSource, type RadioState, type RadioWho } from "@/lib/radio";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
-type Track = { id: string; title: string; artist: string; storage_path: string };
 /** The booth outlives its sheet, so you can close it to read the chat while your mix plays. */
 type Desk = { decks: Decks | null; loaded: Record<"a" | "b", Track | null>; pads: ReadonlySet<Pad>; fade: number; tell: (() => void) | null };
 const freshDesk = (): Desk => ({ decks: null, loaded: { a: null, b: null }, pads: new Set(), fade: 0, tell: null });
@@ -64,9 +64,9 @@ function talking() {
 }
 
 /** The bot on the live: its player, what's on, and who picked it. */
-export function RadioTile({ radio, mini, onOpen }: { radio: RadioHandle; mini: boolean; onOpen: () => void }) {
+export function RadioTile({ radio, mini, hush = false, onOpen }: { radio: RadioHandle; mini: boolean; /** A game is playing its own music. */ hush?: boolean; onOpen: () => void }) {
   const { data, skew, run } = radio, { song } = data, { radioVolume } = useLivePrefs();
-  const [listening, setListening] = useState(true), [note, setNote] = useState<"tap" | "broken" | null>(null);
+  const [wanted, setListening] = useState(true), listening = wanted && !hush, [note, setNote] = useState<"tap" | "broken" | null>(null);
   const box = useRef<HTMLDivElement>(null), player = useRef<Player | null>(null), now = useRef({ data, radioVolume, run });
   now.current = { data, radioVolume, run };
   const id = song?.id, source = song?.source, ref = song?.ref;
@@ -135,9 +135,9 @@ export function RadioTile({ radio, mini, onOpen }: { radio: RadioHandle; mini: b
         {!video && <span aria-hidden data-paused={!spinning} className="wc-vinyl wc-disc grid size-12 shrink-0 place-items-center rounded-full"><span className="size-[38%] rounded-full" style={{ background: color }} /></span>}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5"><span className="truncate font-display text-[15px] font-extrabold">{song ? song.title ?? "Mystery song" : "Radio"}</span><span className="shrink-0 rounded bg-black px-1.5 text-[11px] font-bold text-white">BOT</span></p>
-          <p role="status" className="truncate text-xs font-medium">{data.air ? `@${data.air} is playing this to every live` : !song ? "Nothing on. Add a song" : note === "tap" ? "Tap play to hear it" : note === "broken" ? "This one won't play here" : source === "spotify" ? "Tap play on Spotify to listen" : paused ? "Paused" : song.by ? `Picked by @${song.by}` : song.artist}</p>
+          <p role="status" className="truncate text-xs font-medium">{data.air ? `@${data.air} is playing this to every live` : !song ? "Nothing on. Add a song" : hush ? "Waiting for the game to finish" : note === "tap" ? "Tap play to hear it" : note === "broken" ? "This one won't play here" : source === "spotify" ? "Tap play on Spotify to listen" : paused ? "Paused" : song.by ? `Picked by @${song.by}` : song.artist}</p>
         </div>
-        {song && source !== "spotify" && <button type="button" aria-label={note === "tap" ? "Play the radio" : listening ? "Turn the radio off for me" : "Turn the radio on for me"} aria-pressed={!listening} onClick={() => { if (note === "tap") { setNote(null); player.current?.play(); } else setListening(!listening); }} className={dark}>{note === "tap" ? <Play aria-hidden fill="currentColor" className="size-5" /> : listening ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}</button>}
+        {song && source !== "spotify" && !hush && <button type="button" aria-label={note === "tap" ? "Play the radio" : listening ? "Turn the radio off for me" : "Turn the radio on for me"} aria-pressed={!listening} onClick={() => { if (note === "tap") { setNote(null); player.current?.play(); } else setListening(!listening); }} className={dark}>{note === "tap" ? <Play aria-hidden fill="currentColor" className="size-5" /> : listening ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}</button>}
         {song && !data.air && (data.runs
           ? <button type="button" aria-label="Skip this song" onClick={() => void run("wc95_do", { p_live: radio.liveId, p_do: "skip", p_song: song.id })} className={dark}><SkipForward aria-hidden className="size-5" /></button>
           : data.vote_skip && <button type="button" aria-pressed={song.my_skip} aria-label="Vote to skip" onClick={() => void run("wc95_tap", { p_song: song.id, p_kind: "skip", p_on: !song.my_skip })} className={`${pill} min-h-11 shrink-0 ${song.my_skip ? "bg-white text-black" : "bg-black text-white"}`}>Skip{song.skips > 0 && ` ${song.skips}`}</button>)}
@@ -164,18 +164,6 @@ const HINT: Record<RadioSource, string> = {
   youtube: "Plays for everyone at the same spot. The video stays on screen while it plays.", soundcloud: "Plays for everyone at the same spot, straight from SoundCloud.",
   spotify: "It pops up for the live, and each person taps play on their own Spotify.", library: "Songs people uploaded to the app.",
 };
-const useTracks = (text: string, on: boolean) => useQuery({
-  queryKey: ["radio-tracks", text.trim().toLowerCase()], enabled: on, staleTime: 60_000, retry: false,
-  queryFn: async () => {
-    const words = text.trim().replace(/[%_]/g, "");
-    let q = supabase.from("wc3_tracks").select("id,title,artist,storage_path").order("created_at", { ascending: false }).limit(20);
-    if (words) q = q.ilike("title", `%${words}%`);
-    const r = await q;
-    if (r.error) throw new Error("Couldn't load the music.");
-    return (r.data ?? []) as Track[];
-  },
-});
-
 function Songs({ radio, liveId }: { radio: RadioHandle; liveId: string }) {
   const { data, run, add } = radio, { radioVolume } = useLivePrefs();
   const [source, setSource] = useState<RadioSource>("youtube"), [text, setText] = useState("");

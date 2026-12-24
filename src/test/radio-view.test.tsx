@@ -95,3 +95,9 @@ it("checks a pasted link with the site itself, and its title with moderation, be
   await expect(addRadioSong({ data: { liveId, song: { link: "https://youtu.be/abcdefghi_1" } } })).rejects.toThrow("can't add songs");
   await waitFor(() => expect(net).not.toHaveBeenCalled());
 });
+
+it("waits quietly while a game plays its own music", () => {
+  wrap(<RadioTile radio={handle()} mini={false} hush onOpen={vi.fn()} />);
+  expect(h.open).not.toHaveBeenCalled();
+  expect(screen.getByText("Waiting for the game to finish")).toBeInTheDocument();
+});

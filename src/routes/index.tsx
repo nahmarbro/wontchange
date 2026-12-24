@@ -18,6 +18,7 @@ import { LivePanel } from "@/components/Live";
 import { NextPlan } from "@/components/Plans";
 import { TurnOnAlerts } from "@/components/TurnOnAlerts";
 import { DailyQuestion } from "@/components/DailyQuestion";
+import { DailyDrop } from "@/components/DailyDrop";
 import { circleFirst, circleQuery, circleSet } from "@/lib/circle";
 import { InstallPrompt } from "@/components/InstallPrompt";
 
@@ -104,6 +105,7 @@ function Feed() {
       {user && <NextPlan userId={user.id} />}
       <StoriesBar stories={stories} currentUserId={user?.id} />
       {user && <DailyQuestion userId={user.id} />}
+      {user && <DailyDrop userId={user.id} />}
 
       {trending.length > 0 && (
         <section className="mt-6">

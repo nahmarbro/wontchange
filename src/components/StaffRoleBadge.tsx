@@ -1,3 +1,4 @@
+import { readableOn } from "@/lib/readable-on";
 import { useState } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,11 +13,7 @@ export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 type StaffEntry = { role: StaffRole; color: string | null };
 
-/** Text colour that stays readable on whatever tag colour was chosen. */
-export function readableOn(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#111111" : "#ffffff";
-}
+export { readableOn };
 
 /** Who is staff is public (it is shown on profiles). The database returns only ids, a role label and the tag colour. */
 export const staffRolesQuery = () =>

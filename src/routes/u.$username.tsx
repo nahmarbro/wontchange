@@ -4,7 +4,7 @@ import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tans
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { Fragment, type CSSProperties, useCallback, useEffect, useState } from "react";
 import { FollowButton, FollowStats } from "@/components/wontchange-v6-social";
 import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +36,7 @@ import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRol
 import { ProfileActions, ProfilePicture, ProfilePosts, ProfileTabs, type PostsView, type ProfileTab } from "@/components/ProfileParts";
 import { Entrance } from "@/components/Entrance";
 import { OwnerName } from "@/components/OwnerName";
+import { PLAIN, useLookPick } from "@/lib/looks";
 import { BoardShelf } from "@/components/BoardShelf";
 import { useAnyLook } from "@/lib/tags";
 import { HighlightsRow } from "@/components/Highlights";
@@ -92,8 +93,9 @@ function ProfilePage() {
   const [greeted, setGreeted] = useState<string | null>(null);
   // An old look being shown in place of the current one.
   const [era, setEra] = useState<Era | null>(null);
-  useEffect(() => { setTab("posts"); setEra(null); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
+  const pick = useLookPick(p?.id), first = pick?.tab === "guestbook" && !user ? "posts" : pick?.tab ?? "posts";
+  useEffect(() => { setTab(first); setEra(null); }, [u, first]);
   const look = useAnyLook()(p?.id);
   const { data: posts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
   const { data: stories = [] } = useQuery(storiesQuery(u));
@@ -256,9 +258,13 @@ function ProfilePage() {
             <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={ownProfile} />
           </div>
         </div>
-        <WontChangePin key={p.id} userId={p.id} own={ownProfile} />
-        <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
-        <ErasRow key={`eras-${p.id}`} userId={p.id} own={ownProfile} viewing={era?.id ?? null} onView={(next) => { setEra(next); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+        {(pick?.rows ?? PLAIN.rows).map((row) => (
+          <Fragment key={row}>
+            {row === "pin" ? <WontChangePin key={p.id} userId={p.id} own={ownProfile} />
+              : row === "highlights" ? <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
+                : <ErasRow key={`eras-${p.id}`} userId={p.id} own={ownProfile} viewing={era?.id ?? null} onView={(next) => { setEra(next); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+          </Fragment>
+        ))}
         <ProfileTabs tab={tab} onTab={setTab} posts={posts.length} guestbook={!!user} view={view} onView={setView} />
         {tab === "pins" ? (
           <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />

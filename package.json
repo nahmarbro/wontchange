@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:database": "node --test scripts/upgrade-db.test.mjs scripts/radio-db.test.mjs"
+    "test:database": "node --test scripts/upgrade-db.test.mjs scripts/radio-db.test.mjs scripts/games-db.test.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",

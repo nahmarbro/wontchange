@@ -347,3 +347,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Songs come from YouTube, SoundCloud, Spotify and the music library. Each phone plays them in the site's own player at the same spot (`src/lib/radio-players.ts`). Spotify's rules don't allow one song for a whole room, so each person presses play on Spotify's own player.
 - The booth (owner and each co-owner, separately) mixes music library songs and sends them out with your voice (`src/lib/live-decks.ts`, `VoiceMixer.line()`).
 - `src/lib/live-party.ts` has the rules for Imposter, hot seat, hype and streaks. They aren't on any screen yet.
+
+## Claude update: live games, looks, daily drop and server battles (2026-12-24, from feature/games-looks-drops)
+- `src/lib/live-games.sql` (wc96_, 5 tables): Imposter, hot seat, guess the song, aux battle, the hype meter and win streaks. The database deals and keeps time; `wc96_see()` never sends anybody else's secret. Tests: `scripts/games-db.test.mjs`.
+- `src/lib/looks-and-drops.sql`: looks (wc97_), the daily drop (wc98_) and server battles (wc99_, worked out from messages, no table).
+- Picture frames find the owner from the picture's address (`ownerOfPicture`), so people without a picture don't get one.
+- Guess the song and aux battle only use the app's own music library. Spotify doesn't allow games with its songs.

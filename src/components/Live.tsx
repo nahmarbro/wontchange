@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BackgroundSettings } from "@/components/BackgroundSettings";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { Plans } from "@/components/Plans";
+import { Streaks, useParty } from "@/components/Party";
 import { useRadio } from "@/components/Radio";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
@@ -137,6 +138,7 @@ export function GoLive({ userId }: { userId: string }) {
           <button type="submit" disabled={go.isPending || !title.trim() || !agreed} className="bg-primary px-5 py-4 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">{go.isPending ? "STARTING…" : "GO LIVE"}</button>
         </form>
       )}
+      {list?.on && <Streaks userId={userId} />}
       {list?.on && <Plans userId={userId} canPublic={list.can_public} />}
     </div>
   );
@@ -162,7 +164,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
   const qc = useQueryClient();
   const room = useLiveRoom(liveId, userId);
   const { state, over, checkNo, refresh, nudge, giveUpSpot, takeCamera, dropCamera } = room;
-  const radio = useRadio(liveId, userId, state, nudge, room.musicLine);
+  const radio = useRadio(liveId, userId, state, nudge, room.musicLine), party = useParty(liveId, state, nudge);
   const stage = useRef<HTMLDivElement>(null);
   const done = useRef(false);
   const leave = () => { void qc.invalidateQueries({ queryKey: ["lives", userId] }); leaveLive(); if (!mini) void navigate({ to: "/" }); };
@@ -261,7 +263,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { nudge(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} />;
+  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} party={party} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

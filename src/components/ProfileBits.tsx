@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { BasicBadge } from "./BasicBadge";
 import { CustomVerificationBadge } from "./wontchange-v63-badges";
+import { frameClass, lookColor, ownerOfPicture, useLookPick, type LookPick } from "@/lib/looks";
 import { cn } from "@/lib/utils";
 
 export function VerifiedBadge({ className, userId, initialUrl }: { className?: string; userId?: string; initialUrl?: string }) {
@@ -14,7 +15,10 @@ export function ProfileAvatar({
   name,
   className,
   blendWithBackdrop = false,
+  look,
 }: {
+  /** Shows this look in place of the saved one, for trying it on. */
+  look?: Pick<LookPick, "frame" | "color">;
   src: string | null;
   name: string;
   className?: string;
@@ -30,14 +34,16 @@ export function ProfileAvatar({
     return () => { active = false; };
   }, [src]);
   const showCutout = !!src && transparentSrc === src && failedSrc !== src;
+  const saved = useLookPick(look ? null : ownerOfPicture(src)), worn = look ?? saved;
   // Keep the legacy prop accepted; transparency determines shape consistently.
   void blendWithBackdrop;
   return (
-    <div className={cn(
+    <div style={lookColor(worn)} className={cn(
       "flex size-10 shrink-0 items-center justify-center",
       showCutout ? "bg-transparent" : "overflow-hidden rounded-full border border-border bg-card",
       className,
       showCutout ? "rounded-none border-0 bg-transparent" : "rounded-full overflow-hidden",
+      !showCutout && frameClass(worn),
     )}>
       {src && failedSrc !== src ? (
         <img onError={() => setFailedSrc(src)} src={src} alt={`${name}'s profile picture`} className={cn("size-full", showCutout ? "object-contain" : "object-cover")} />

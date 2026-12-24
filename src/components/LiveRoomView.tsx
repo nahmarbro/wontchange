@@ -11,6 +11,8 @@ import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
 import { HereNow, JoinedBar, useHere, useJustJoined } from "@/components/LiveHere";
 import { LiveLights } from "@/components/Christmas";
 import { ProfileAvatar } from "@/components/ProfileBits";
+import { bubbleShape, lookFor } from "@/lib/looks";
+import { GameCard, HypeMeter, StartGames, StreakTag, Streaks, type PartyHandle } from "@/components/Party";
 import { RadioPanel, RadioTile, type RadioHandle } from "@/components/Radio";
 import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/live-prefs";
 import { SOUNDS, type Playable } from "@/lib/live-sounds";
@@ -201,7 +203,7 @@ function Invite({ friendsOnly, act, resolveAvatar, here }: { here: ReactNode; fr
 }
 
 /** Start a fit check, a quick game, or your own poll. */
-function Play({ host, onStage, on, busy, act, close }: { host: boolean; onStage: boolean; on: boolean; busy: boolean; act: LiveActions; close: () => void }) {
+function Play({ games, host, onStage, on, busy, act, close }: { games: ReactNode; host: boolean; onStage: boolean; on: boolean; busy: boolean; act: LiveActions; close: () => void }) {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const go = (ask: VoteAsk) => { act.startVote(ask); close(); };
@@ -209,6 +211,7 @@ function Play({ host, onStage, on, busy, act, close }: { host: boolean; onStage:
   const filled = options.map((o) => o.trim()).filter(Boolean), field = "w-full rounded-xl bg-white/12 px-3 py-2.5 text-base placeholder:text-white/60";
   return <>
     <h2 className="text-lg font-bold">Play</h2>
+    {games}
     {on && <p className="text-white/75">A vote is on right now. Finish it to start another.</p>}
     <div className="grid gap-2">
       {onStage && <button type="button" disabled={busy || on} onClick={() => go({ kind: "fit" })} className="rounded-2xl bg-white/10 px-4 py-3 text-left disabled:opacity-40"><strong>Fit check</strong><span className="block text-xs text-white/75">Everyone rates your outfit for 60 seconds</span></button>}
@@ -295,7 +298,8 @@ function useCorner() {
   };
 }
 
-export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar, radio = null }: {
+export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar, radio = null, party = null }: {
+  /** The games. Missing until they've been checked. */ party?: PartyHandle | null;
   /** Missing until the radio has been checked, and whenever it isn't available. */ radio?: RadioHandle | null; mini?: boolean; movie?: boolean; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
@@ -305,7 +309,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const lead = me.host || !!me.owner;
   const runs = lead || !!me.helper;
   const helps = (id: string) => !!state.people?.find((p) => p.user_id === id)?.helper;
-  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | "sounds" | "share" | "radio" | null>(null);
+  const [panel, setPanel] = useState<"people" | "report" | "leave" | "settings" | "play" | "invite" | "sounds" | "share" | "radio" | "streaks" | null>(null);
   const [page, setPage] = useState<"live" | "voice" | "camera" | "sounds">("live");
   const { mirror, pushToTalk, talkKey } = useLivePrefs();
   const corner = useCorner();
@@ -347,7 +351,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const own = people.find((p) => p.user_id === userId);
   const shareStopped = !!own && (own.share_off || !mayShare(own));
   // Leave room to actually see the outfit.
-  const rating = extras.vote?.kind === "fit" && extras.vote.open;
+  const rating = (extras.vote?.kind === "fit" && extras.vote.open) || !!party?.data.game;
   const playing = radio?.data.on ? radio : null, light = playing?.data.light, video = playing?.data.song?.source === "youtube";
   const canChat = me.can_talk && (allow.chat || lead);
 
@@ -373,7 +377,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && sharing && movie && shareSound !== "none" && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Movie mode is on</p>}
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
-      {playing && <RadioTile radio={playing} mini={mini} onOpen={() => setPanel("radio")} />}
+      {playing && <RadioTile radio={playing} mini={mini} hush={!!party?.data.game && "file" in party.data.game && !!party.data.game.file} onOpen={() => setPanel("radio")} />}
       <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : tight ? "mx-3 mt-3 gap-1.5" : "mx-3 mt-3 gap-2"} ${grid}`}>
         {people.map((p, i) => <Tile key={p.id} mini={mini} royal={glowOf(p.user_id)} tight={tight && single?.id !== p.id} focused={single?.id === p.id} aside={!!single && single.id !== p.id} onFocus={mini || people.length < 2 ? undefined : () => setFocus(single?.id === p.id ? null : p.user_id)} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
@@ -381,6 +385,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}
       </div>
       {!mini && extras.vote && <VoteCard vote={extras.vote} userId={userId} host={lead} busy={busy} act={act} />}
+      {!mini && party && <GameCard party={party} userId={userId} />}
+      {!mini && party && <HypeMeter party={party} />}
       {!mini && <Floating total={state.hearts} />}
 
       {!mini && <div className="relative z-10 grid grid-cols-1 gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
@@ -390,7 +396,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         {!hideChat && (
           <ul ref={chat} aria-label="Live chat" className={`mr-14 space-y-2 overflow-y-auto text-sm ${rating ? "h-[8dvh]" : "h-[22dvh]"}`}>
             {!state.chat.length && <li className="text-white/60">No messages yet.</li>}
-            {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5"><span className="flex items-center gap-1.5 text-[11px] font-bold text-white/70"><OwnerName userId={m.user_id}>{m.username}</OwnerName></span>{m.body}</p>{lead && extras.pinned?.id !== m.id && <button type="button" aria-label={`Pin ${m.username}'s message`} disabled={busy} onClick={() => act.pin(m.id)} className="grid size-8 shrink-0 place-items-center text-white/60"><Pin aria-hidden className="size-4" /></button>}</li>)}
+            {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5" style={bubbleShape(lookFor(m.user_id))}><span className="flex items-center gap-1.5 text-[11px] font-bold text-white/70"><OwnerName userId={m.user_id}>{m.username}</OwnerName><StreakTag n={party?.data.streaks[m.user_id]} /></span>{m.body}</p>{lead && extras.pinned?.id !== m.id && <button type="button" aria-label={`Pin ${m.username}'s message`} disabled={busy} onClick={() => act.pin(m.id)} className="grid size-8 shrink-0 place-items-center text-white/60"><Pin aria-hidden className="size-4" /></button>}</li>)}
           </ul>
         )}
         {joined.person && !rating && <JoinedBar key={joined.person.id} person={joined.person} full={stage.length >= PANEL} avatar={resolveAvatar(joined.person.avatar_url)} onGo={() => crowd.bringUp(joined.person!.id)} onClose={joined.dismiss} />}
@@ -445,7 +451,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
 
       {panel && !mini && (
         <div className="absolute inset-0 z-30 flex items-end bg-black/60 sm:items-center sm:justify-center" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard", share: "Share your screen", radio: "Radio" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
+          <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard", share: "Share your screen", radio: "Radio", streaks: "Win streaks" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
             {panel === "leave" && <>
               <h2 className="text-lg font-bold">End this live?</h2>
               <p className="text-white/75">It stops for everyone. Nothing was recorded.{me.host && " Or just leave: people can stay, and you can come back."}</p>
@@ -496,7 +502,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (lead || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
             {panel === "radio" && radio && <RadioPanel radio={radio} state={state} liveId={radio.liveId} userId={userId} onHorn={() => act.playSound("horn")} />}
             {panel === "invite" && <Invite friendsOnly={!state.is_public && !lead} act={act} resolveAvatar={resolveAvatar} here={<HereNow here={crowd.here ?? []} full={stage.length >= PANEL} avatar={resolveAvatar} onGo={crowd.bringUp} />} />}
-            {panel === "play" && <Play host={lead} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
+            {panel === "streaks" && <Streaks userId={userId} />}
+            {panel === "play" && <Play games={party && <StartGames party={party} stage={stage} close={() => setPanel(null)} onBoard={() => setPanel("streaks")} />} host={lead} onStage={me.role === "stage"} on={!!extras.vote?.open} busy={busy} act={act} close={() => setPanel(null)} />}
             {panel === "people" && runs && <>
               {invites.length > 0 && <Section title="Invited, waiting for your OK">
                 {invites.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1.5"><ProfileAvatar src={resolveAvatar(p.avatar_url)} name={p.username} className="size-9 text-xs" /><span className="min-w-0 flex-1"><span className="block truncate">@{p.username}</span><span className="block truncate text-xs text-white/70">invited by @{p.by}</span></span><button type="button" disabled={busy} aria-label={`Let @${p.username} in`} onClick={() => act.answerInvite(p.user_id, true)} className={`${pill} bg-white text-black`}>OK</button><button type="button" disabled={busy} aria-label={`Don't let @${p.username} in`} onClick={() => act.answerInvite(p.user_id, false)} className={`${pill} bg-white/15`}>No</button></div>)}
