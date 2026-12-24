@@ -3,15 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { CrownIcon } from "@/components/FitCrown";
 import { PostCard } from "@/components/PostCard";
 import { PostFill, PostPeek } from "@/components/PostPeek";
-import { crownColor, weekLabel, type FitWin } from "@/lib/fit";
+import { weekLabel, type FitWin } from "@/lib/fit";
 import type { FeedPost } from "@/lib/posts.server";
 
 export type BoardEntry = { rank: number; average: number; total: number; post: FeedPost };
-// Second on the left, first in the middle, third on the right.
+// Gold, cream and sand. Second on the left, first in the middle, third on the right.
 const STEP = [
   { place: "order-2", block: "min-h-40", color: "#ffc21a" },
-  { place: "order-1", block: "min-h-32", color: "#cfd6e0" },
-  { place: "order-3", block: "min-h-28", color: "#f0925f" },
+  { place: "order-1", block: "min-h-32", color: "#f6f1e6" },
+  { place: "order-3", block: "min-h-28", color: "#dccfb4" },
 ];
 
 /** The gold panel at the top, with last week's winner on it. */
@@ -23,7 +23,7 @@ export function FitHero({ winner }: { winner?: FitWin }) {
       {winner ? (
         <div className="mt-8 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <CrownIcon color={winner.number === 1 ? "#ffffff" : crownColor(winner.number)} className="wc-fit-crown size-14 sm:size-20" />
+            <CrownIcon color="#ffffff" className="wc-fit-crown size-14 sm:size-20" />
             <Link to="/u/$username" params={{ username: winner.username }} className="mt-1 block truncate font-display text-2xl font-extrabold leading-tight sm:text-5xl">@{winner.username}</Link>
             <p className="mt-1 text-sm">Last winner. {weekLabel(winner.weekStart)}</p>
           </div>
@@ -73,13 +73,13 @@ export function FitBoard({ board }: { board: BoardEntry[] }) {
   );
 }
 
-/** Every past winner, each on their own crown's color. */
+/** Every past winner. The latest one gets the gold card. */
 export function HallOfFame({ wins }: { wins: FitWin[] }) {
   return (
     <ul className="wc-feed-row -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scroll-padding-inline:1rem]">
-      {wins.map((w) => (
-        <li key={w.weekStart} className="w-40 shrink-0 snap-start rounded-2xl p-4 text-black" style={{ background: crownColor(w.number) }}>
-          <CrownIcon color="#ffffff" className="size-10" />
+      {wins.map((w, i) => (
+        <li key={w.weekStart} className="w-40 shrink-0 snap-start rounded-2xl p-4 text-black" style={{ background: i === 0 ? "#ffc21a" : "#f6f1e6" }}>
+          <CrownIcon color={i === 0 ? "#ffffff" : "#ffc21a"} className="size-10" />
           <Link to="/u/$username" params={{ username: w.username }} className="mt-6 block truncate font-display text-lg font-extrabold">@{w.username}</Link>
           <p className="font-display text-4xl font-extrabold leading-none tabular-nums">{w.average.toFixed(1)}</p>
           <p className="mt-3 text-xs">{weekLabel(w.weekStart)}</p>
