@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ChristmasCard, ChristmasDecor, ChristmasHello } from "@/components/Christmas";
+import { ChristmasCard, ChristmasDecor, ChristmasHello, LiveLights } from "@/components/Christmas";
 import { canOpen, christmasOn, setDecorations, untilMidnight } from "@/lib/christmas";
 
 let path = "/";
@@ -91,4 +91,16 @@ it("no greeting after Christmas", () => {
   at(26);
   render(<ChristmasHello />);
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("lights hang on the live page and inside a live, where they hold still", () => {
+  at(24); path = "/live";
+  const list = render(<ChristmasDecor />);
+  expect(screen.getByTestId("lights").dataset.still).toBe("false");
+  list.unmount();
+  path = "/live/abc";
+  render(<><ChristmasDecor /><LiveLights /></>);
+  expect(screen.getByTestId("lights").dataset.still).toBe("true");
+  act(() => setDecorations(false));
+  expect(screen.queryByTestId("lights")).toBeNull();
 });

@@ -1,8 +1,9 @@
 /* Christmas Eve and Christmas. Christmas.tsx only draws these on the 24th and 25th. */
-.wc-xmas-lights { display: flex; height: 30px; overflow: hidden; pointer-events: none; }
+.wc-xmas-lights { position: relative; z-index: 1; flex: none; display: flex; height: 30px; overflow: hidden; pointer-events: none; }
 .wc-xmas-lights > svg { flex: none; }
 .wc-xmas-glow { opacity: 0.22; animation: wc-xmas-twinkle 3.2s ease-in-out var(--d) infinite; }
 .wc-xmas-bulb { animation: wc-xmas-dim 3.2s ease-in-out var(--d) infinite; }
+.wc-xmas-lights[data-still="true"] :is(.wc-xmas-glow, .wc-xmas-bulb) { animation: none; }
 @keyframes wc-xmas-twinkle { 50% { opacity: 0.04; } }
 @keyframes wc-xmas-dim { 50% { opacity: 0.5; } }
 .wc-xmas-card { margin-top: 1.25rem; border-radius: 1.5rem; padding: 1.25rem; background: #b80f2b; color: #fff; }

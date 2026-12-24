@@ -7,6 +7,7 @@ import { OwnerName } from "@/components/OwnerName";
 import { ownerColors, useLooks } from "@/lib/owner";
 import { Curtains } from "@/components/Curtains";
 import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
+import { LiveLights } from "@/components/Christmas";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { keyName, onComputer, setLivePrefs, typing, useLivePrefs } from "@/lib/live-prefs";
 import { SOUNDS, type Playable } from "@/lib/live-sounds";
@@ -356,6 +357,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         <button type="button" aria-label="Settings" className={round} onClick={() => setPanel("settings")}><Settings aria-hidden className="size-5" /></button>
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} className={round} onClick={() => (me.host ? setPanel("leave") : act.leave())}><X aria-hidden className="size-5" /></button>
       </header>}
+      {!mini && <div className="mt-2 shrink-0"><LiveLights /></div>}
       {!mini && bosses.filter((b) => b.id !== userId).map((b) => <p key={b.id} className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs"><strong>@{b.username}</strong>, who {lookOf(b.id)?.top === false ? "helps run" : "runs"} Wontchange, is here</p>)}
       {!mini && (trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
       {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
