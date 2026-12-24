@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { profileByIdQuery } from "@/lib/profiles";
+import { fitGif } from "@/lib/gif-fit";
 import { myPosts, saveProfile } from "@/lib/posts.functions";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
@@ -125,8 +126,8 @@ function Settings() {
         if (error) throw new Error("Upload failed. Pictures must be under 5 MB, songs under 20 MB.");
         return path;
       };
-      const avatarPath = avatar ? await up("avatars", avatar, "avatar") : undefined;
-      const backgroundPath = bg ? await up("avatars", bg, "background") : clearBg ? null : undefined;
+      const avatarPath = avatar ? await up("avatars", await fitGif(avatar, "avatar"), "avatar") : undefined;
+      const backgroundPath = bg ? await up("avatars", await fitGif(bg, "background"), "background") : clearBg ? null : undefined;
       const result = await save({
         data: {
           ...f,
