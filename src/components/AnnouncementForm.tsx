@@ -47,7 +47,7 @@ export function AnnouncementForm() {
       />
       <p className="text-xs text-muted-foreground">{text.length.toLocaleString("en-US")} / {ANNOUNCEMENT_MAX_CHARS.toLocaleString("en-US")} characters</p>
       <p className="text-sm text-muted-foreground">Your announcement appears across the app for three hours. A reminder stays in Notifications.</p>
-      <p className="text-sm text-muted-foreground">Put the title on the first line with an empty line under it. A line in ALL CAPS starts a new colored box.</p>
+      <p className="text-sm text-muted-foreground">Put the title on the first line with an empty line under it. A line in ALL CAPS starts a new colored box. Web addresses can be tapped. It only gets the Christmas look if it mentions Christmas or the holidays.</p>
       <Button type="button" variant="outline" className="mr-2" disabled={!text.trim()} onClick={() => setPreview(true)}>Preview</Button>
       {preview && <AnnouncementCard id="preview" text={text.trim()} onClose={closePreview} />}
       <Button type="submit" disabled={!text.trim() || publish.isPending}>

@@ -7,6 +7,7 @@ import { isAdminQuery, isStaffQuery, membersQuery } from "@/lib/profiles";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { AnnouncementForm } from "@/components/AnnouncementForm";
 import { Button } from "@/components/ui/button";
+import { applicationsQuery, VerifyApplications } from "@/components/VerifyApplications";
 import { LiveStaff } from "@/components/Live";
 import { StaffDashboardPanel } from "@/components/wontchange-v5-staff";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,7 +47,7 @@ type Action =
   | "reject_song"
   | "approve_picture"
   | "reject_picture";
-const TABS = ["REVIEW", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "LIVES", "COLORS", "ANNOUNCEMENTS"] as const;
+const TABS = ["REVIEW", "APPLICATIONS", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "LIVES", "COLORS", "ANNOUNCEMENTS"] as const;
 
 function Admin() {
   const { userId } = Route.useRouteContext();
@@ -59,6 +60,7 @@ function Admin() {
     queryFn: () => load(),
     enabled: staff.data === true,
   });
+  const applications = useQuery({ ...applicationsQuery, enabled: staff.data === true });
   const members = useQuery({ ...membersQuery(), enabled: staff.data === true });
   const owner = useQuery(isAdminQuery(userId));
   const announcementAccess = useQuery({
@@ -111,6 +113,7 @@ function Admin() {
   const q = queue.data;
   const counts = {
     REVIEW: (q?.pending.length ?? 0) + (q?.pictures.length ?? 0),
+    APPLICATIONS: applications.data?.length ?? 0,
     FLAGS: q?.flags.length ?? 0,
     REPORTS: q?.reports.length ?? 0,
     SONGS: q?.songs.length ?? 0,
@@ -141,6 +144,8 @@ function Admin() {
       </div>
 
       {tab === "ANNOUNCEMENTS" && announcementAccess.data === true && <AnnouncementForm />}
+
+      {tab === "APPLICATIONS" && <VerifyApplications />}
 
       {tab === "LIVES" && <LiveStaff userId={userId} />}
 

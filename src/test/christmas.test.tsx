@@ -106,9 +106,12 @@ it("lights hang on the live page and inside a live, where they hold still", () =
   expect(screen.queryByTestId("lights")).toBeNull();
 });
 
-it("announcements come gift wrapped on Christmas only", () => {
+it("holiday announcements come gift wrapped on Christmas only", () => {
   at(24);
-  const text = "HI\n\nCALLS\nCall your friends.";
+  const text = "HAPPY HOLIDAYS\n\nCALLS\nCall your friends.";
+  const plain = render(<AnnouncementCard id="a" text={"HI\n\nCALLS\nCall your friends."} onClose={() => {}} />);
+  expect(screen.getByRole("button", { name: "See what's new" })).toBeTruthy();
+  plain.unmount();
   const first = render(<AnnouncementCard id="a" text={text} onClose={() => {}} />);
   expect(screen.getByRole("button", { name: "Unwrap it" })).toBeTruthy();
   first.unmount();

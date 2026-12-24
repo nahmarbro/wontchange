@@ -9,6 +9,6 @@ To take the code out, merge the open pull request called "Take out Christmas 202
 - `src/routes/__root.tsx`: remove the `Christmas` import, `<ChristmasDecor />` and `<ChristmasHello />`.
 - `src/routes/index.tsx`: remove the `ChristmasCard` import and `<ChristmasCard />`.
 - `src/components/LiveRoomView.tsx`: remove the `LiveLights` import and the line that uses it.
-- `src/components/AnnouncementCard.tsx`: remove the two Christmas imports and everything that uses `christmas`.
+- `src/components/AnnouncementCard.tsx`: remove the two Christmas imports and everything that uses `christmas`. `aboutHolidays()` in `src/lib/announcement.ts` goes too.
 
 Posts tagged #wontchangechristmas are people's own and stay.

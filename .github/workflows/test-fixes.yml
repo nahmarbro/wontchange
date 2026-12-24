@@ -36,6 +36,7 @@ on:
       - fix/held-profile-pictures
       - feature/custom-tags
       - fix/lives-stay-open
+      - feature/verify-application
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apply for verification — WONTCHANGE</title>
+<meta name="description" content="Tell us who you are and why your Wontchange account should be verified.">
+<meta property="og:title" content="Apply for verification — WONTCHANGE">
+<meta property="og:description" content="Tell us who you are and why your Wontchange account should be verified.">
+<meta property="og:type" content="website">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffd400">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@800&display=swap">
+<style>
+  :root { --sun: #ffd400; --ink: #0b0b0c; --soft: #55555c; --line: #c9c9cf; --blue: #1677e0; --bad: #b3121d; }
+  * { box-sizing: border-box; margin: 0; min-width: 0; }
+  html { background: var(--sun); color-scheme: light; }
+  body { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); color: var(--ink); font: 400 17px/1.5 "Space Grotesk", system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  h1, h2 { font-family: Syne, sans-serif; font-weight: 800; letter-spacing: -.03em; line-height: 1; text-wrap: balance; }
+
+  .top { display: flex; flex-direction: column; gap: 28px; padding: max(28px, env(safe-area-inset-top)) clamp(20px, 5vw, 72px) 36px; }
+  .top b { font: 800 18px/1 Syne, sans-serif; }
+  .top > div { position: sticky; top: 28px; margin-block: auto; }
+  h1 { font-size: clamp(40px, 5.4vw, 76px); }
+  .top p { margin-top: 18px; max-width: 32ch; font-size: 19px; font-weight: 500; }
+  .badge { display: block; width: clamp(110px, 17vw, 230px); margin-bottom: 26px; color: var(--blue); }
+  .you { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin-top: 28px; padding: 12px 18px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; font-size: 20px; }
+  .you span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .you svg { flex: none; width: 24px; color: #4aa3ff; }
+
+  main { padding: clamp(32px, 6vw, 80px) clamp(20px, 5vw, 72px) max(48px, env(safe-area-inset-bottom)); background: #fff; display: grid; align-content: center; justify-items: center; }
+  main > * { width: 100%; max-width: 520px; }
+  form { display: grid; gap: 28px; }
+  label, legend { display: block; padding: 0; font-weight: 700; }
+  fieldset { border: 0; padding: 0; }
+  small { display: block; font-size: 15px; font-weight: 400; color: var(--soft); }
+  input[type=text], input[type=url], textarea { display: block; width: 100%; margin-top: 8px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
+  input[type=text]:focus, input[type=url]:focus, textarea:focus { border-color: var(--ink); }
+  textarea { min-height: 170px; resize: vertical; }
+  .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .picks label { position: relative; display: grid; align-items: center; min-height: 52px; padding: 10px 16px; border: 2px solid var(--line); border-radius: 14px; font-weight: 500; line-height: 1.25; cursor: pointer; }
+  .picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .picks label:has(:checked) { border-color: var(--ink); background: var(--sun); font-weight: 700; }
+  .picks label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .trap { position: absolute; left: -9999px; }
+  button, .go { display: grid; place-items: center; width: 100%; min-height: 58px; padding: 0 24px; border: 2px solid var(--ink); border-radius: 99px; background: var(--ink); color: #fff; font: 700 18px/1.2 "Space Grotesk", sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: transform .15s; }
+  button:active, .go:active { transform: scale(.97); }
+  button:disabled { opacity: .55; cursor: default; }
+  .plain { background: #fff; color: var(--ink); }
+  .bad { color: var(--bad); font-weight: 700; }
+  #answer { display: grid; gap: 18px; }
+  #answer h2 { font-size: clamp(34px, 4.4vw, 52px); overflow-wrap: anywhere; }
+  .state { width: fit-content; padding: 7px 16px; border-radius: 99px; background: var(--sun); font-weight: 700; }
+  .state[data-is=approved] { background: var(--blue); color: #fff; }
+  .state[data-is=declined] { background: #e7e7ea; }
+  .note { padding: 16px 18px; border-radius: 14px; background: #f1f1f3; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  @media (max-width: 800px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .top { gap: 22px; padding-bottom: 28px; }
+    .top > div { position: static; margin: 0; }
+    .badge { width: 96px; margin-bottom: 18px; }
+    .you { margin-top: 20px; }
+    main { align-content: start; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>WONTCHANGE</b>
+  <div>
+    <svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1l2.6 2.1 3.3-.4 1 3.2 3 1.5-.9 3.2 1.7 2.9-2.5 2.2.1 3.4-3.3.6-1.7 2.9-3.2-1.2-3.2 1.2-1.7-2.9-3.3-.6.1-3.4L1.5 13.5l1.7-2.9-.9-3.2 3-1.5 1-3.2 3.3.4z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.3l3 3 6-6.3"/></svg>
+    <h1>Apply for verification</h1>
+    <p>Tell us who you are and why you deserve the check mark. A real person on our team reads every one.</p>
+    <div class="you" aria-hidden="true"><span id="preview">@yourname</span><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1l2.6 2.1 3.3-.4 1 3.2 3 1.5-.9 3.2 1.7 2.9-2.5 2.2.1 3.4-3.3.6-1.7 2.9-3.2-1.2-3.2 1.2-1.7-2.9-3.3-.6.1-3.4L1.5 13.5l1.7-2.9-.9-3.2 3-1.5 1-3.2 3.3.4z"/><path fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.3l3 3 6-6.3"/></svg></div>
+  </div>
+</header>
+
+<main>
+  <noscript>Turn on JavaScript to apply.</noscript>
+  <form id="form" hidden>
+    <label for="username">Your Wontchange username
+      <input id="username" type="text" required maxlength="25" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="@yourname">
+    </label>
+    <fieldset>
+      <legend>What's your status?</legend>
+      <small>Pick what describes you best.</small>
+      <div class="picks">
+        <label><input type="radio" name="standing" value="creator" required>Content creator</label>
+        <label><input type="radio" name="standing" value="artist">Music or art</label>
+        <label><input type="radio" name="standing" value="model">Model or stylist</label>
+        <label><input type="radio" name="standing" value="brand">Brand or shop</label>
+        <label><input type="radio" name="standing" value="community">Active on Wontchange</label>
+        <label><input type="radio" name="standing" value="other">Something else</label>
+      </div>
+    </fieldset>
+    <div>
+      <label for="reason">Why do you deserve it?</label>
+      <small>What you do, what you've made, or what you bring to Wontchange.</small>
+      <textarea id="reason" required minlength="40" maxlength="1000" aria-describedby="count"></textarea>
+      <small id="count" style="margin-top:6px">At least 40 characters</small>
+    </div>
+    <label for="link">A link that backs it up <small style="display:inline">(optional)</small>
+      <input id="link" type="text" inputmode="url" maxlength="290" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="instagram.com/yourname">
+    </label>
+    <div class="trap" aria-hidden="true"><label>Leave this empty<input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+    <p class="bad" id="bad" role="alert" hidden></p>
+    <button id="send">Send application</button>
+    <small>Don't put your address, phone number or passwords in here. Applying doesn't guarantee a check mark.</small>
+  </form>
+
+  <section id="answer" aria-live="polite" hidden>
+    <p class="state" id="state"></p>
+    <h2 id="title"></h2>
+    <p id="words"></p>
+    <p class="note" id="note" hidden></p>
+    <button id="copy" type="button">Copy your status link</button>
+    <a class="go plain" href="/">Open Wontchange</a>
+    <button class="plain" id="again" type="button" hidden>Apply again</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  // The same public address and key the app itself ships with. The database only lets them send an application or read one by its private code.
+  var API = "https://ozkmtafvxpzgdwrmhyrc.supabase.co/rest/v1/rpc/", KEY = "sb_publishable_kSSeetG5JudZSTma4sbUCg_-bbZClFZ";
+  var CODE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, SAVED = "wc-verify";
+  var $ = function (id) { return document.getElementById(id); };
+  var keep = function (code) { try { code ? localStorage.setItem(SAVED, code) : localStorage.removeItem(SAVED); } catch (e) { /* The link still works. */ } };
+  var kept = function () { try { return localStorage.getItem(SAVED); } catch (e) { return null; } };
+  var code = null;
+
+  function call(name, args) {
+    return fetch(API + name, { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY }, body: JSON.stringify(args) }).then(function (r) {
+      return r.json().then(function (data) {
+        if (r.ok) return data;
+        // P0001 is a message written for the person. Anything else isn't.
+        throw new Error(data && data.code === "P0001" ? data.message : "Something went wrong. Try again in a minute.");
+      });
+    });
+  }
+  function form() { $("answer").hidden = true; $("form").hidden = false; }
+  function problem(words) { $("bad").textContent = words; $("bad").hidden = !words; }
+
+  var SAY = {
+    waiting: ["Waiting for review", "We got it, ", "Your application is in line. Come back to this page to see your answer."],
+    approved: ["Approved", "You're verified, ", "The check mark is on your profile now."],
+    declined: ["Not this time", "Not this time, ", "We didn't verify this account. You can apply again when there's more to show."]
+  };
+  function show(a) {
+    var say = SAY[a.state] || SAY.waiting;
+    $("state").textContent = say[0]; $("state").dataset.is = a.state;
+    $("title").textContent = say[1] + "@" + a.username;
+    $("words").textContent = say[2];
+    $("note").textContent = a.note || ""; $("note").hidden = !a.note;
+    $("preview").textContent = "@" + a.username;
+    $("copy").hidden = a.state !== "waiting"; $("again").hidden = a.state !== "declined";
+    $("form").hidden = true; $("answer").hidden = false;
+  }
+  function open(next, fromLink) {
+    code = next;
+    call("wc94_status", { p_token: next }).then(function (a) {
+      if (a) return show(a);
+      if (!fromLink) keep(null);
+      form(); if (fromLink) problem("That status link doesn't work. You can send a new application here.");
+    }, function () { form(); problem("Your status didn't load. Refresh the page to try again."); });
+  }
+  function start() {
+    var link = location.hash.slice(1);
+    if (CODE.test(link)) open(link, true);
+    else if (CODE.test(kept() || "")) open(kept(), false);
+    else form();
+  }
+
+  $("username").addEventListener("input", function () { $("preview").textContent = "@" + (this.value.trim().replace(/^@+/, "") || "yourname"); });
+  $("reason").addEventListener("input", function () { var n = this.value.trim().length; $("count").textContent = n < 40 ? (40 - n) + " more to go" : this.value.length + " of 1,000"; });
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault(); problem("");
+    if ($("website").value) return;
+    var reason = $("reason").value.trim(), link = $("link").value.trim(), picked = document.querySelector("[name=standing]:checked");
+    if (reason.length < 40) { problem("Tell us a little more about why you deserve it."); $("reason").focus(); return; }
+    if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
+    $("send").disabled = true; $("send").textContent = "Sending…";
+    call("wc94_apply", { p: { username: $("username").value, standing: picked && picked.value, reason: reason, link: link } }).then(function (made) {
+      code = made; keep(made);
+      history.replaceState(null, "", location.pathname);
+      show({ state: "waiting", username: $("username").value.trim().replace(/^@+/, "").toLowerCase() });
+      window.scrollTo(0, 0); $("title").tabIndex = -1; $("title").focus();
+      $("form").reset();
+    }).catch(function (err) { problem(err instanceof TypeError ? "Couldn't connect. Check your internet and try again." : err.message); })
+      .then(function () { $("send").disabled = false; $("send").textContent = "Send application"; });
+  });
+  $("copy").addEventListener("click", function () {
+    var b = this, link = location.origin + location.pathname + "#" + code;
+    var done = function (words) { b.textContent = words; setTimeout(function () { b.textContent = "Copy your status link"; }, 2500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { done("Copied. Keep it private"); }, function () { done("Couldn't copy"); });
+    else done("Couldn't copy");
+  });
+  $("again").addEventListener("click", function () { keep(null); code = null; history.replaceState(null, "", location.pathname); problem(""); $("preview").textContent = "@yourname"; form(); });
+  window.addEventListener("hashchange", start);
+  start();
+})();
+</script>
+</body>
+</html>

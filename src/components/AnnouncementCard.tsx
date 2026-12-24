@@ -1,14 +1,17 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { announcementColor, headlineSize, readAnnouncement } from "@/lib/announcement";
+import { aboutHolidays, announcementColor, headlineSize, readAnnouncement, withLinks } from "@/lib/announcement";
 import { AnnouncementGift, Lights } from "@/components/Christmas";
 import { useChristmas } from "@/lib/christmas";
+
+// A new tab, so tapping one never hangs up a live or a call.
+const Linked = ({ text }: { text: string }) => <>{withLinks(text).map((w, i) => w.href ? <a key={i} href={w.href} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4">{w.text}</a> : w.text)}</>;
 
 /** What everybody sees when the owner announces something: a bold card at the top that opens into a poster. */
 export function AnnouncementCard({ id, text, onClose, onReading }: { id: string; text: string; onClose: () => void; /** Somebody is reading, so don't put it away. */ onReading?: (reading: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const closer = useRef<HTMLButtonElement>(null);
-  const christmas = useChristmas() !== null;
+  const christmas = useChristmas() !== null && aboutHolidays(text);
   const { title, parts } = readAnnouncement(text);
   const names = parts.flatMap((p) => p.title ?? []);
   const short = !names.length && text.length <= 220;
@@ -40,7 +43,7 @@ export function AnnouncementCard({ id, text, onClose, onReading }: { id: string;
         <h2 style={{ fontSize: headlineSize(heading, 2.5) }}>{heading}</h2>
         {names.length > 0
           ? <ul className="wc-news-names">{names.slice(0, 4).map((n, i) => <li key={i}>{n}</li>)}{names.length > 4 && <li>+{names.length - 4} more</li>}</ul>
-          : <p className={short ? "wc-news-words" : "wc-news-words wc-news-start"}>{parts.map((p) => p.body).join("\n\n")}</p>}
+          : <p className={short ? "wc-news-words" : "wc-news-words wc-news-start"}><Linked text={parts.map((p) => p.body).join("\n\n")} /></p>}
         {!short && (
           <div className="wc-news-row">
             <button type="button" aria-expanded={false} className="wc-news-go" onClick={() => setOpen(true)}>{christmas ? "Unwrap it" : "See what's new"}</button>
@@ -62,8 +65,8 @@ export function AnnouncementCard({ id, text, onClose, onReading }: { id: string;
           </header>
           <div className="wc-news-parts">
             {parts.map((p, i) => p.title
-              ? <article key={i} className="wc-news-part" style={{ background: announcementColor(id, i + 1), "--i": Math.min(i, 8) } as React.CSSProperties}><h3 style={{ fontSize: headlineSize(p.title, 1.375) }}>{p.title}</h3>{p.body && <p>{p.body}</p>}</article>
-              : <p key={i} className="wc-news-plain">{p.body}</p>)}
+              ? <article key={i} className="wc-news-part" style={{ background: announcementColor(id, i + 1), "--i": Math.min(i, 8) } as React.CSSProperties}><h3 style={{ fontSize: headlineSize(p.title, 1.375) }}>{p.title}</h3>{p.body && <p><Linked text={p.body} /></p>}</article>
+              : <p key={i} className="wc-news-plain"><Linked text={p.body} /></p>)}
           </div>
         </div>
         <div className="wc-news-foot"><button type="button" className="wc-news-go" onClick={onClose}>Got it</button></div>

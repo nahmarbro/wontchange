@@ -335,3 +335,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - What a tag can come with: moving name, profile entrance, entrance when they go up in a live, moving glow, picking their own colors, changing their own words. None of it gives any staff power.
 - `useAnyLook()` in `tags.ts` is for drawing somebody. `useLookOf()` and `useLooks()` in `owner.ts` still mean "runs the app" and gate things, so never add members to them.
 - Words a member picks only go in through `saveMyTagWords` (safety check, no staff-sounding words); `wc93_my_words()` is service role only.
+
+## Claude update: applying for verification (2026-12-24)
+- `public/verify.html` is a plain page outside React, like the download page. Nobody signs in. Link people to `/verify.html` on the Worker's address, because app.wontchange.com drops the path.
+- `verify-apply.sql` (`wc94_`, run after backstage.sql): anonymous visitors can only call `wc94_apply()` and `wc94_status()`. The status needs a private code, kept on their phone and in their status link.
+- Nobody proves the account is theirs. Staff check that when they answer, in the Safety Center's APPLICATIONS tab. Approving verifies the account that was named, never whoever sent it.
+- Web addresses in announcements can be tapped now, and only announcements that mention the holidays get the Christmas look.
