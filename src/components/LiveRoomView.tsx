@@ -383,7 +383,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
           <button type="button" aria-label="Invite people" onClick={() => setPanel("invite")} className={round}><UserPlus aria-hidden className="size-5" /></button>
           {runs && <button type="button" onClick={() => setPanel("people")} className={`${pill} flex h-12 items-center gap-1.5 ${asking ? "bg-white text-black" : "bg-white/12"}`}><Users aria-hidden className="size-4" />{asking ? `${asking} ${asking === 1 ? "wants" : "want"} to join` : "People"}</button>}
           {!me.host && me.can_talk && me.role === "watching" && (extras.up ? <>
-            <p className="w-full text-sm"><strong>@{extras.up}</strong> invited you up.</p>
+            <p className="w-full text-sm">{extras.back ? "Welcome back. Your spot is still here." : <><strong>@{extras.up}</strong> invited you up.</>}</p>
             <button type="button" disabled={busy} onClick={() => act.stepUp(false)} className={`${pill} bg-white text-black`}>Go up</button>
             {!voice && <button type="button" disabled={busy} onClick={() => act.stepUp(true)} className={`${pill} bg-white/12`}>Go up with camera off</button>}
           </> : allow.ask ? <>
@@ -422,8 +422,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
           <div role="dialog" aria-modal="true" aria-label={{ people: "People", report: "Report this live", leave: "End this live", settings: "Settings", play: "Play", invite: "Invite people up", sounds: "Soundboard", share: "Share your screen" }[panel]} className={`grid max-h-[75dvh] w-full grid-cols-1 gap-4 overflow-y-auto rounded-t-3xl bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl ${panel === "settings" ? "content-start sm:h-[36rem] sm:max-w-3xl sm:p-6" : panel === "sounds" ? "sm:max-w-xl" : "sm:max-w-md"}`}>
             {panel === "leave" && <>
               <h2 className="text-lg font-bold">End this live?</h2>
-              <p className="text-white/75">It stops for everyone. Nothing was recorded.</p>
-              <div className="flex gap-2"><button type="button" disabled={busy} onClick={act.end} className={`${pill} bg-[#e5173f]`}>End live</button><button type="button" onClick={() => setPanel(null)} className={`${pill} bg-white/15`}>Keep going</button></div>
+              <p className="text-white/75">It stops for everyone. Nothing was recorded.{me.host && " Or just leave: people can stay, and you can come back."}</p>
+              <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={act.end} className={`${pill} bg-[#e5173f]`}>End live</button>{me.host && <button type="button" onClick={act.leave} className={`${pill} bg-white text-black`}>Just leave</button>}<button type="button" onClick={() => setPanel(null)} className={`${pill} bg-white/15`}>Keep going</button></div>
             </>}
             {panel === "report" && <>
               <h2 className="text-lg font-bold">What's wrong?</h2>
@@ -445,7 +445,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                   {!voice && <Toggle label="Camera" on={!camOff && !sharing} disabled={busy} onChange={act.setCamera} />}
                   {!voice && <Toggle label="Share your screen" note={!canShare ? "Phones can't share a screen from a web app. It works on a computer." : shareStopped ? "The host turned this off." : undefined} on={sharing} disabled={busy || !canShare || (shareStopped && !sharing)} onChange={(on) => (on ? setPanel("share") : act.setSharing(false))} />}
                   {sharing && shareSound !== "none" && <Toggle label="Your screen's sound" on={shareSound === "on"} onChange={act.setShareSound} />}
-                  {homeScreenApp && <p className="py-2 text-xs text-white/70">iPhones cut the mic when you leave a Home Screen app. Open Wontchange in Safari to keep talking while you use other apps. Your spot is held for 2 minutes either way.</p>}
+                  {homeScreenApp && <p className="py-2 text-xs text-white/70">iPhones cut the mic when you leave a Home Screen app. Leaving the app takes you off the live until you open it again. To keep talking while you use other apps, open Wontchange in Safari.</p>}
                 </>}
                 <Toggle label="Show chat" on={!hideChat} onChange={(on) => setHideChat(!on)} />
               </Section>

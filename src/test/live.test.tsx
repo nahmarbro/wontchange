@@ -529,3 +529,16 @@ it("makes one person big when you tap them, and puts everyone back on a second t
   fireEvent.click(screen.getByLabelText("Back to everyone"));
   expect(tiles[1]!.className).not.toContain("order-first");
 });
+
+it("lets the host leave without ending it, and offers people their spot back when they reopen the app", () => {
+  const act = room(state({ host: true, role: "stage" }), "h");
+  fireEvent.click(screen.getByLabelText("End live"));
+  fireEvent.click(screen.getByRole("button", { name: "Just leave" }));
+  expect(act.leave).toHaveBeenCalled();
+  expect(act.end).not.toHaveBeenCalled();
+  cleanup();
+  const back = room(state({}, { extras: { slow: 0, pinned: null, vote: null, up: "nova", back: true } }));
+  expect(screen.getByText("Welcome back. Your spot is still here.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Go up with camera off" }));
+  expect(back.stepUp).toHaveBeenCalledWith(true);
+});

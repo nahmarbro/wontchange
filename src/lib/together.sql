@@ -203,9 +203,10 @@ end $$;
 -- An invite is also a pass to go up on the panel. The host stays in charge: they can turn joining off, and anyone taken off needs the host to come back.
 create or replace function public.wc72_may_step_up(p_user uuid, p_live uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
-  select exists (select 1 from public.wc72_invites i join public.wc70_lives l on l.id = i.live_id and l.ended_at is null
+  select (exists (select 1 from public.wc70_people x where x.live_id = p_live and x.user_id = p_user and x.was_up and not x.benched and x.role <> 'removed')
+    or exists (select 1 from public.wc72_invites i join public.wc70_lives l on l.id = i.live_id and l.ended_at is null
     where i.live_id = p_live and i.user_id = p_user and i.status = 'yes' and i.stage and (l.allow_ask or i.by_id = l.host_id)
-      and not exists (select 1 from public.wc70_people x where x.live_id = p_live and ((x.user_id = p_user and x.benched) or (x.user_id = i.by_id and x.role = 'removed'))))
+      and not exists (select 1 from public.wc70_people x where x.live_id = p_live and ((x.user_id = p_user and x.benched) or (x.user_id = i.by_id and x.role = 'removed')))))
     and public.wc70_can_talk(p_user, p_live);
 $$;
 create or replace function public.wc72_step_up(p_live uuid) returns void
@@ -218,7 +219,7 @@ begin
   if not public.wc72_may_step_up(me, p_live) then raise exception 'You can''t go up right now. Ask the host to let you in'; end if;
   if (select count(*) from public.wc70_people where live_id = p_live and role = 'stage' and user_id <> me) >= 19 then raise exception 'The panel is full. Try again when somebody steps off'; end if;
   if exists (select 1 from public.wc70_people x where x.live_id = p_live and x.role = 'stage' and public.wc67_blocked(x.user_id, me)) then raise exception 'You can''t go up with the people on right now'; end if;
-  update public.wc70_people set role = 'stage', muted = false, sent = '[]'::jsonb where live_id = p_live and user_id = me and role in ('watching', 'asking');
+  update public.wc70_people set role = 'stage', muted = muted and was_up, was_up = false, sent = '[]'::jsonb where live_id = p_live and user_id = me and role in ('watching', 'asking');
 end $$;
 create or replace function public.wc72_invite(p_live uuid, p_user uuid) returns text
 language plpgsql security definer set search_path = public, pg_temp as $$

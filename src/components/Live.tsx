@@ -178,6 +178,13 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     openCamera(voice, wasOff).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
     return () => { on = false; };
   }, [hostNeedsCamera, voice, wasOff, takeCamera]);
+  // On the panel with nothing to send: the app was reopened. Don't turn anybody's camera on by itself. Let them tap to go back up.
+  const emptySpot = !!state && !state.me.host && state.me.role === "stage" && !room.mine;
+  useEffect(() => {
+    if (!emptySpot) return;
+    const t = setTimeout(() => void liveRpc("wc70_leave", { p_live: liveId, p_gone: true }).then(refresh, () => undefined), 2500);
+    return () => clearTimeout(t);
+  }, [emptySpot, liveId, refresh]);
   // Shows the live on the lock screen, and tells the phone that sound is meant to keep playing.
   const title = state?.title, host = state?.host.username;
   useEffect(() => {

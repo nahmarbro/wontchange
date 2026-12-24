@@ -57,6 +57,7 @@ alter table public.wc70_people
   add column if not exists screen boolean not null default false,      -- showing their screen instead of a camera
   add column if not exists share_muted boolean not null default false, -- the host muted the sound of their screen
   add column if not exists share_off boolean not null default false,   -- the host stopped them from sharing
+  add column if not exists was_up boolean not null default false,      -- closed the app while on the panel: they can go back up without asking
   add column if not exists benched boolean not null default false;     -- taken off the panel: only the host can bring them back
 alter table public.wc70_lives
   add column if not exists allow_ask boolean not null default true,
@@ -161,7 +162,7 @@ $$;
 drop function if exists public.wc70_beat(uuid, int, boolean);
 create or replace function public.wc70_beat(p_live uuid, p_hearts int default 0, p_quiet boolean default false, p_cam_off boolean default null, p_screen boolean default false) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams bigint; want_check boolean := false; host boolean; room int; result jsonb;
+declare me uuid := auth.uid(); l public.wc70_lives; p public.wc70_people; secs numeric; streams bigint; want_check boolean := false; host boolean; away boolean; room int; result jsonb;
 begin
   perform public.wc61_assert_active();
   select * into l from public.wc70_lives where id = p_live;
@@ -191,13 +192,15 @@ begin
   end if;
   update public.wc70_people set beat_at = now(), quiet = coalesce(p_quiet, false), cam_off = coalesce(p_cam_off, cam_off), screen = coalesce(p_screen, false) where id = p.id;
 
-  if host then
+  -- A live goes on without its host, so whoever is still here does the host's housekeeping.
+  away := not host and not exists (select 1 from public.wc70_people x where x.live_id = p_live and x.user_id = l.host_id and x.beat_at > now() - interval '15 seconds');
+  if host or away then
     if public.wc70_over_limit() then
       update public.wc70_lives set ended_at = now(), end_reason = 'limit' where id = p_live;
       return jsonb_build_object('over', 'Lives are paused until next month.');
     end if;
     -- Someone who dropped off gives their spot back. Two minutes, because phones pause the app when you leave it.
-    update public.wc70_people set role = 'watching', sent = '[]'::jsonb where live_id = p_live and user_id <> me and ((role = 'stage' and beat_at < now() - interval '2 minutes') or (role = 'asking' and beat_at < now() - interval '30 seconds'));
+    update public.wc70_people set was_up = was_up or role = 'stage', role = 'watching', sent = '[]'::jsonb where live_id = p_live and user_id not in (me, l.host_id) and ((role = 'stage' and beat_at < now() - interval '2 minutes') or (role = 'asking' and beat_at < now() - interval '30 seconds'));
   end if;
 
   -- Public video: a picture is checked every minute, taken in turn by the host's phone and by somebody watching.
@@ -219,6 +222,11 @@ begin
 
   update public.wc70_lives set beat_at = case when host then now() else beat_at end, hearts = hearts + greatest(0, least(coalesce(p_hearts, 0), 15))
     where id = p_live and (host or coalesce(p_hearts, 0) > 0);
+  -- With the host gone it stays on for as long as somebody is on the panel, or for 10 minutes so the host can come back.
+  if away and l.beat_at < now() - interval '15 seconds' then
+    update public.wc70_lives set beat_at = now() where id = p_live and exists (select 1 from public.wc70_people x where x.live_id = p_live
+      and ((x.role = 'stage' and x.user_id <> l.host_id and x.beat_at > now() - interval '15 seconds') or (x.user_id = l.host_id and x.beat_at > now() - interval '10 minutes')));
+  end if;
 
   select jsonb_build_object(
     'title', l.title, 'is_public', l.is_public, 'voice', l.voice, 'started_at', l.started_at,
@@ -233,7 +241,8 @@ begin
         -- Changes whenever they reconnect, without giving away the session itself.
         'key', case when x.sent <> '[]'::jsonb then md5(x.session_id || x.sent::text) end) order by (x.user_id = l.host_id) desc, x.joined_at)
       from public.wc70_people x join public.profiles u on u.id = x.user_id and not u.suspended
-      where x.live_id = p_live and x.role = 'stage' and (x.user_id = me or not public.wc67_blocked(me, x.user_id))), '[]'::jsonb),
+      -- Gone quiet for 15 seconds means the app was closed. Their picture goes away at once, and comes back if they do.
+      where x.live_id = p_live and x.role = 'stage' and (x.user_id = me or (x.beat_at > now() - interval '15 seconds' and not public.wc67_blocked(me, x.user_id)))), '[]'::jsonb),
     'asking', case when host then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username, 'avatar_url', u.avatar_url) order by x.beat_at)
       from public.wc70_people x join public.profiles u on u.id = x.user_id where x.live_id = p_live and x.role = 'asking'), '[]'::jsonb) end,
     'people', case when host or p.helper then coalesce((select jsonb_agg(jsonb_build_object('user_id', x.user_id, 'username', u.username, 'helper', x.helper) order by u.username)
@@ -246,6 +255,17 @@ begin
 end $$;
 
 -- Lives you can open right now. Staff also see reported ones.
+-- Closing the app. Everyone else sees you go right away, and the live carries on.
+-- p_gone false is a phone that only paused the app: the spot is still yours when you open it again.
+create or replace function public.wc70_leave(p_live uuid, p_gone boolean default true) returns void
+language sql security definer set search_path = public, pg_temp as $$
+  update public.wc70_people x set beat_at = least(x.beat_at, now() - interval '31 seconds'),
+      was_up = x.was_up or (p_gone and x.role = 'stage' and l.host_id <> x.user_id),
+      role = case when p_gone and x.role in ('stage', 'asking') and l.host_id <> x.user_id then 'watching' else x.role end,
+      sent = case when p_gone then '[]'::jsonb else x.sent end
+    from public.wc70_lives l where l.id = x.live_id and x.live_id = p_live and x.user_id = auth.uid() and x.role <> 'removed';
+$$;
+
 -- The app's one owner. Admins and moderators don't count.
 create or replace function public.wc70_is_owner(p_user uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -525,7 +545,7 @@ do $$ declare t text; f record; begin
   end loop;
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'wc70\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
-    if f.proname in ('wc70_beat', 'wc70_list', 'wc70_pin_live', 'wc70_ask', 'wc70_answer', 'wc70_mute', 'wc70_options', 'wc70_share', 'wc70_staff', 'wc70_set_switch', 'wc70_set_adult') then
+    if f.proname in ('wc70_beat', 'wc70_list', 'wc70_pin_live', 'wc70_leave', 'wc70_ask', 'wc70_answer', 'wc70_mute', 'wc70_options', 'wc70_share', 'wc70_staff', 'wc70_set_switch', 'wc70_set_adult') then
       execute format('grant execute on function %s to authenticated', f.sig);
     else
       execute format('grant execute on function %s to service_role', f.sig);

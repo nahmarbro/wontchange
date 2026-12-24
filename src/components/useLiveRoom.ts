@@ -82,6 +82,14 @@ function openMedia(voice: boolean) {
   });
 }
 
+/** Says goodbye while the page is closing. An ordinary request would be cut off, so the browser is asked to finish this one by itself. */
+function goodbye(liveId: string, token: string | undefined, gone: boolean) {
+  const { supabaseUrl, supabaseKey } = supabase as unknown as { supabaseUrl: string; supabaseKey: string };
+  if (!token) return;
+  // If it doesn't get through, going quiet for 15 seconds does the same.
+  void fetch(`${supabaseUrl}/rest/v1/rpc/wc70_leave`, { method: "POST", keepalive: true, headers: { apikey: supabaseKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_live: liveId, p_gone: gone }) }).catch(() => undefined);
+}
+
 /** Phones can watch a shared screen but can't send theirs: their browsers either lack this or always refuse. */
 export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
@@ -268,11 +276,19 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (document.visibilityState === "visible") returning = setTimeout(() => void recover().catch(() => setTrouble("Your mic stopped. Tap the mic button twice, or leave and come back.")), 1200);
     };
     document.addEventListener("visibilitychange", moved);
+    // Closing the app takes you off the live right then. Everybody else stays.
+    let token: string | undefined;
+    void supabase.auth.getSession().then(({ data }) => { token = data.session?.access_token; }, () => undefined);
+    const auth = supabase.auth.onAuthStateChange((_e, session) => { token = session?.access_token; }).data.subscription;
+    const closing = () => goodbye(liveId, token, true);
+    // A Home Screen app on an iPhone is cut off as soon as you leave it, so it can't talk or be heard anyway.
+    const paused = () => { if (document.visibilityState === "hidden" && (navigator as Navigator & { standalone?: boolean }).standalone === true) goodbye(liveId, token, false); };
+    window.addEventListener("pagehide", closing); document.addEventListener("visibilitychange", paused);
     void beat();
     // Keep the screen on while the live is open, where phones allow it.
     let lock: { release(): Promise<void> } | undefined;
     void (navigator as Navigator & { wakeLock?: { request(kind: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").then((l) => { if (alive.current) lock = l; else void l.release(); }, () => undefined);
-    return () => { alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
+    return () => { if (alive.current) closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); document.removeEventListener("visibilitychange", paused); alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
   }, [liveId, sync, swap, sendVoice, disconnect, dropCamera]);
 
   // Settings changed during the live take effect right away. The first run is just the starting values.

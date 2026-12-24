@@ -215,6 +215,11 @@ Supabase's leaked password setting needs the Pro plan, and the owner stays on fr
 ## Claude update: tidier feed posts (2026-12-23)
 `FeedActions.tsx` is the icon row under feed posts: like, comments, rate, save, and More (pin, report, block, delete, staff tools, library music). Each part loads only when it's opened. `postCounts` gets every comment and rating count on screen with two requests. The plain card on other pages is unchanged.
 
+## Claude update: closing the app leaves the live (2026-12-23)
+- `wc70_leave()` is sent as the page closes. Going quiet for 15 seconds does the same, for phones that never send it.
+- A live no longer needs its host. It stays on while somebody is on the panel, or for 10 minutes after the host left. Whoever is still here runs the housekeeping in `wc70_beat()`.
+- `was_up` lets people go back up without asking. The host's mutes and removals still count. The camera never turns on by itself for them.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.
