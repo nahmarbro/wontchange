@@ -1,5 +1,5 @@
 import { streamChatCompletion, GatewayError } from "@lovable.dev/ai-gateway";
-import { screenText, combine, liveChatText, type Verdict, type Category, type Severity } from "./moderation";
+import { screenText, combine, casualText, type Verdict, type Category, type Severity } from "./moderation";
 
 const MODEL = "google/gemini-3.8-flash"; // reads text, images, video and audio
 // Free fallback for still images only (chat backgrounds, group pictures), used when the main reviewer is unreachable.
@@ -22,13 +22,11 @@ BE LIGHT ON LOOKS (the owner's choice). Many people here like dark, edgy fashion
 STILL BLOCK: threats, encouragement of violence, dangerous challenges, instructions that facilitate harm, selling weapons or drugs, a real weapon pointed at a person or at oneself, fresh or shown-off self-harm wounds, hate symbols and slurs.
 MINORS: do not relax protections for children or teens. Someone who may be under 18 in everyday clothes, playing sport or at the beach is fine. If they may be under 18 and the picture shows them in underwear, focuses on their body, or is sexual or suggestive in any way, block it as "critical" child_safety. Use child_safety only when something sexual, exploiting or grooming is really there: a black or blurry picture, a strange edit or simply a young face is not child_safety.
 For audio/music, judge lyrics and sounds. For video, judge every scene.
-SWEARING EXCEPTION: in parts labeled [USERNAME], [DISPLAY NAME], [SONG TITLE], and in uploaded songs/audio, ordinary swearing and cuss words (for example f*ck, sh*t, damn, b*tch used as slang, explicit-language lyrics) are ALLOWED and must not be flagged on their own. Slurs, hate, sexual content involving minors, grooming, threats, targeted bullying and graphic sexual content are still blocked there. In [SONG TITLE] and in uploaded songs/audio ONLY, lyrics may also mention nudity, sex or women's bodies (adult themes in music); do not flag that on its own. The n-word and its variants (for example in hip-hop/rap lyrics) are ALLOWED in [SONG TITLE] and in songs/audio as artistic language; still block it when the song or title is clearly hateful or racist toward Black people (e.g. white-supremacist content). All other slurs stay blocked. Anything sexual involving or aimed at minors is still "critical" child_safety, and sexual images/video are still blocked. Everywhere else the normal rules apply.
+SWEARING IS ALLOWED EVERYWHERE (the owner's choice): cuss words such as fuck, shit, bitch, ass and damn, and the casual "-a" spelling of the n-word (as people use it with friends, in slang or quoting music), must not be flagged on their own (a vent like "I hate niggas" is fine) in posts, comments, chats, names or anything else. Still block, everywhere: the "-er" spelling (except quoted in [SONG TITLE] or sung in songs/audio), any use of either spelling to demean, threaten or attack Black people or a person because of race, every other slur, targeted bullying, threats, grooming and sexual content.
+In [SONG TITLE] and in uploaded songs/audio ONLY, lyrics may also mention nudity, sex or women's bodies (adult themes in music); do not flag that on its own. Block a song or title that is clearly hateful or racist (e.g. white-supremacist content). Anything sexual involving or aimed at minors is still "critical" child_safety, and sexual images/video are still blocked.
 When nothing above is broken, answer allowed true, severity "none" and no categories.
 Reply ONLY with JSON: {"allowed": boolean, "severity": "none"|"low"|"high"|"critical", "categories": string[], "reason": string}`;
 
-
-// The owner's choice for live chat only (2026-12-23).
-const LIVE_CHAT = `THIS TEXT IS A LIVE CHAT MESSAGE between friends. Here, ordinary swearing and the casual "-a" spelling of the n-word (as people use it with friends, in slang or quoting music) are ALLOWED and must not be flagged on their own. Still block: the "-er" spelling, any use of it to demean, threaten or attack Black people or a person because of race, every other slur, targeted bullying, threats, sexual content and anything unsafe for minors.`;
 
 // Server-only optional Workers AI safety layer. An approval here is never a
 // substitute for reviewing an attachment with the multimedia provider.
@@ -163,7 +161,7 @@ async function workersImageReview(images: { kind: "image"; url: string }[]): Pro
  * Local word screen + AI review of text and media. Fails closed: if the AI can't decide,
  * the content is held for a moderator instead of being published.
  */
-export async function moderate(text: string, media: MediaInput[] = [], options: { requireMediaReview?: boolean; workersImageReview?: boolean; liveChat?: boolean } = {}): Promise<Verdict & { needsReview: boolean }> {
+export async function moderate(text: string, media: MediaInput[] = [], options: { requireMediaReview?: boolean; workersImageReview?: boolean } = {}): Promise<Verdict & { needsReview: boolean }> {
   // Song titles may mention adult themes, so the local "sexual" word rule is skipped on those lines only.
   const lines = text.split("\n");
   const songLines = lines.filter((l) => l.startsWith("[SONG TITLE]"));
@@ -171,12 +169,12 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
   const songV = screenText(songLines.join("\n").replace(/n+[\W_]*[i1!|y]+[\W_]*g+[\W_]*g*[\W_]*(a|ah|uh|er|az|as|ers|uz)?s?/gi, " "));
   const songLocal = { ...songV, categories: songV.categories.filter((c) => c !== "sexual") };
   const local = combine(
-    screenText((options.liveChat ? liveChatText : String)(lines.filter((l) => !l.startsWith("[SONG TITLE]")).join("\n"))),
+    screenText(casualText(lines.filter((l) => !l.startsWith("[SONG TITLE]")).join("\n"))),
     songLocal.categories.length ? songLocal : { allowed: true, severity: "none", categories: [], reason: "" },
   );
   if (local.severity === "critical") return { ...local, needsReview: false };
 
-  const supplemental = await supplementalTextReview(options.liveChat ? liveChatText(text) : text);
+  const supplemental = await supplementalTextReview(casualText(text));
   if (supplemental) return { ...combine(local, supplemental), needsReview: local.allowed };
 
   const content: Array<
@@ -193,7 +191,7 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
     const stream = await streamChatCompletion({
       model: MODEL,
       messages: [
-        { role: "system", content: options.liveChat ? `${POLICY}\n${LIVE_CHAT}` : POLICY },
+        { role: "system", content: POLICY },
         { role: "user", content },
       ],
     });
