@@ -213,13 +213,13 @@ function ProfilePage() {
                 />
               </> : null}
               moreLabel={ownProfile ? "Edit" : "More"}
-              more={ownProfile ? (era ? null : <>
+              more={ownProfile ? (era ? null : <div className="-mt-2 flex flex-wrap items-start gap-x-2">
                 <Link to="/settings" className="mt-2 inline-block rounded-full border border-border px-3 py-1 text-xs font-medium">All settings</Link>
                 <ProfileStyleEditor userId={p.id} />
                 <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />
                 <StartDuo userId={p.id} />
                 <StaffTagColorPicker userId={p.id} />
-              </>) : user ? <>
+              </div>) : user ? <>
                 {accountGuards}
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <button
