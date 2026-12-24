@@ -38,7 +38,7 @@ function FitOfWeek() {
         {board.error && <p role="alert" className="mt-5 text-sm">Couldn't load the Fit of the week. Try again in a moment.</p>}
         {board.data && board.data.board.length === 0 && (
           <div className="mt-5 grid grid-cols-3 items-end gap-2 text-center text-black sm:mx-auto sm:max-w-xl">
-            {[["2", "h-20", "#cfd6e0"], ["1", "h-32", "#ffc21a"], ["3", "h-14", "#f0925f"]].map(([n, h, color]) => <span key={n} aria-hidden className={`wc-fit-step grid place-items-center rounded-t-2xl font-display text-4xl font-extrabold ${h}`} style={{ background: color }}>{n}</span>)}
+            {[["2", "h-20", "#f6f1e6"], ["1", "h-32", "#ffc21a"], ["3", "h-14", "#dccfb4"]].map(([n, h, color]) => <span key={n} aria-hidden className={`wc-fit-step grid place-items-center rounded-t-2xl font-display text-4xl font-extrabold ${h}`} style={{ background: color }}>{n}</span>)}
             <p className="col-span-3 pt-2 text-sm text-foreground">Nobody's up here yet. Rate some fits below and fill it.</p>
           </div>
         )}
