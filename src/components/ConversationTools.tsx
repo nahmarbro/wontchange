@@ -255,7 +255,65 @@ function GroupPanel({ chatId, userId, pill }: { chatId: string; userId: string; 
       )}
       {status && <p role="status">{status}</p>}
       {failure && <p role="alert">{failure.message}</p>}
+      <OwnerGroupTools chatId={chatId} pill={pill} />
     </div>
+  );
+}
+
+type GroupPeople = { people: { id: string; username: string; creator: boolean }[]; banned: { id: string; username: string }[] };
+
+/** Only the app's owner sees this, and only in groups they're in. The database checks every tap. */
+export function OwnerGroupTools({ chatId, pill }: { chatId: string; pill: string }) {
+  const qc = useQueryClient();
+  const key = ["owner-group", chatId];
+  const [picked, setPicked] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    const { data, error } = await (supabase as any).rpc(name, { p_chat: chatId, ...args });
+    if (error) throw new Error(error.message || "That didn't work. Try again.");
+    return data;
+  };
+  const list = useQuery({ queryKey: key, queryFn: async () => ((await rpc("wc88_group_people", {})) ?? null) as GroupPeople | null, retry: false });
+  const work = useMutation({
+    mutationFn: async ({ name, args, done }: { name: string; args: Record<string, unknown>; done: string }) => { await rpc(name, args); return done; },
+    onMutate: () => setMessage(""),
+    onSuccess: (done) => {
+      setMessage(done); setPicked(null);
+      void qc.invalidateQueries({ queryKey: key });
+      void qc.invalidateQueries({ queryKey: ["group-access", chatId] });
+    },
+  });
+  if (!list.data?.people) return null;
+  const { people, banned } = list.data;
+  const remove = (p: { id: string; username: string }, ban: boolean) => work.mutate({ name: "wc88_group_remove", args: { p_user: p.id, p_ban: ban }, done: `@${p.username} was ${ban ? "banned" : "kicked"}.` });
+  return (
+    <section aria-label="Owner controls" className="mt-2 grid gap-2 border-t border-border pt-3">
+      <h3 className="text-sm font-bold">Owner controls</h3>
+      <ul className="grid gap-1">
+        {people.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 truncate">@{p.username}{p.creator && " · creator"}</span>
+            {picked === p.id ? (
+              <span className="flex flex-wrap gap-2">
+                <button type="button" className={`${pill} bg-[#c8102e] text-white`} disabled={work.isPending} onClick={() => remove(p, false)}>Kick</button>
+                <button type="button" className={`${pill} bg-[#c8102e] text-white`} disabled={work.isPending} onClick={() => remove(p, true)}>Ban</button>
+                <button type="button" className={pill} onClick={() => setPicked(null)}>Cancel</button>
+              </span>
+            ) : <button type="button" aria-label={`Kick or ban @${p.username}`} className={pill} onClick={() => setPicked(p.id)}>Kick or ban</button>}
+            {picked === p.id && <span className="w-full text-muted-foreground">Somebody you kick can be invited back. Somebody you ban can't.{p.creator && " You'll run this group instead of them."}</span>}
+          </li>
+        ))}
+      </ul>
+      {!people.length && <p className="text-muted-foreground">Nobody else is in this group.</p>}
+      {banned.length > 0 && <>
+        <h4 className="font-bold">Banned</h4>
+        <ul className="grid gap-1">
+          {banned.map((p) => <li key={p.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">@{p.username}</span><button type="button" aria-label={`Unban @${p.username}`} className={pill} disabled={work.isPending} onClick={() => work.mutate({ name: "wc88_group_unban", args: { p_user: p.id }, done: `@${p.username} can be invited again.` })}>Unban</button></li>)}
+        </ul>
+      </>}
+      {message && <p role="status">{message}</p>}
+      {work.error && <p role="alert">{work.error.message}</p>}
+    </section>
   );
 }
 
