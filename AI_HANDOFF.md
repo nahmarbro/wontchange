@@ -287,12 +287,12 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `front-door.ts` sends signed-out computers from `/` to it, and phones, iPads and installed copies to `/auth`. Anything with "Electron" in its user agent also goes to `/auth`, so a computer app never opens on its own download page.
 - app.wontchange.com is only a forward to the Worker's front page and drops the path, so `app.wontchange.com/download` can't be linked directly.
 
-## Claude update: direct message calls (branch feature/direct-calls, 2026-12-24, NOT merged)
-- Needs `src/lib/calls.sql` (2 tables, `wc87_`; run after live.sql) applied BEFORE merging, or the call buttons only show an error. Uses the same Cloudflare keys and the same monthly allowance as lives.
+## Claude update: direct message calls (2026-12-24, merged from feature/direct-calls)
+- `src/lib/calls.sql` (2 tables, `wc87_`; run after live.sql) is applied to production as migration `wc87_direct_calls`. Uses the same Cloudflare keys and the same monthly allowance as lives.
 - Two people only, from a direct message, and both have to follow each other. Blocks, paused accounts and the monthly limit end a call. Rings for 45 seconds. Missed and cancelled calls leave a note in the chat; declined ones don't. Four unanswered calls in 10 minutes is the most.
 - `CallDock` (in `__root.tsx`) rings and draws the call on every page. `useCall.ts` runs it, `CallRoom.tsx` draws it. Keep the `<audio>` and the big `<Picture>` mounted when it shrinks. The database decides everything; `calls.functions.ts` asks it before every Cloudflare request, and no media moves before the call is answered.
 - Every call starts with a voice track and a blank picture, so turning a camera on never reconnects anyone.
 - `realtime.server.ts` holds the Cloudflare helpers that used to be inside `live.functions.ts`. `soft-links.ts` holds the link handling that used to be inside `LiveDock.tsx`.
-- `edge-functions/push-notify` takes `ttl` and `urgent` now, so a late ring isn't delivered an hour later. Redeploy it with verify_jwt = false. Older deployments ignore both.
+- `edge-functions/push-notify` takes `ttl` and `urgent` now, so a late ring isn't delivered an hour later. Deployed to production as version 3, with verify_jwt = false.
 - A web app can't ring a locked phone like a real phone call: it's one notification. The store app is needed for more.
 - Tested: the SQL on Postgres 16, and two people calling each other in a real browser with a stand-in for Cloudflare. NOT tested: the real Cloudflare service, real phones, real push notifications, or networks that block direct media (still no TURN server).
