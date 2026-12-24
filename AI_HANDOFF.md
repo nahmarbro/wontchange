@@ -261,3 +261,4 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 ## Claude update: one live in one place, and the People page (2026-12-23)
 - `one-live.sql` (runs after co-owner.sql): each open copy of a live has its own id. The last one opened calls `wc84_here()`; the older one sees a different `extras.copy` and lets go WITHOUT saying goodbye, because `wc70_leave()` is per person and would take the new copy off the panel. "Use it here instead" is `reopenLive()`.
 - People: `PeopleWall.tsx` has the pile (swipe or tap, a new order each UTC day) and the portrait grid. Paused accounts are left out.
+- `usePileSong.ts`: the top person's approved profile song plays while the pile is on screen, through one shared player. It stops when you scroll down, leave the app or are in a live. Phones refuse sound before the first touch, so it then starts with the next tap. The sound button's choice is saved on that device.

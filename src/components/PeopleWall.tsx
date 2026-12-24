@@ -1,10 +1,13 @@
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Music, Plus, X } from "lucide-react";
+import { ArrowRight, Check, Music, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { VerifiedBadge } from "@/components/ProfileBits";
 import { OwnerName } from "@/components/OwnerName";
+import { usePileSong } from "@/components/usePileSong";
 import { contrast } from "@/lib/readable-colors";
 import type { Profile } from "@/lib/profiles";
+
+const hasSong = (m?: Profile) => !!m?.music_path && m.music_status === "approved";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** Their own accent. Black ones would vanish into the page, so those use the app's pink. */
@@ -37,8 +40,10 @@ export function PeoplePile({ members, follow }: { members: Profile[]; follow: Fo
   const [gone, setGone] = useState<-1 | 0 | 1>(0);
   const from = useRef<{ x: number; id: number } | null>(null);
   const moved = useRef(false);
-  if (!members.length) return null;
-  const top = members[at % members.length]!, name = top.display_name || top.username, color = colorOf(top);
+  const first = members[at % members.length], after = members[(at + 1) % members.length];
+  const song = usePileSong(first && hasSong(first) ? first.username : null, after && hasSong(after) ? after.username : null);
+  if (!first) return null;
+  const top = first, name = top.display_name || top.username, color = colorOf(top);
   const next = (way: -1 | 1) => {
     if (gone || members.length < 2) return;
     setGone(way);
@@ -62,7 +67,8 @@ export function PeoplePile({ members, follow }: { members: Profile[]; follow: Fo
   const shift = gone ? gone * 130 : 0;
   const round = "grid size-14 shrink-0 place-items-center rounded-full border border-border bg-card transition-transform active:scale-90";
   return (
-    <section aria-label="Meet somebody" className="mx-auto mt-8 w-full max-w-[19rem] sm:max-w-sm">
+    <section ref={song.pile} aria-label="Meet somebody" className="mx-auto mt-8 w-full max-w-[19rem] sm:max-w-sm">
+      <audio ref={song.player} loop playsInline preload="auto" onPlay={() => song.setPlaying(true)} onPause={() => song.setPlaying(false)} />
       <div className="wc-pile relative aspect-[4/5]">
         {[2, 1].filter((n) => n < members.length).map((n) => {
           const m = members[(at + n) % members.length]!;
@@ -74,9 +80,10 @@ export function PeoplePile({ members, follow }: { members: Profile[]; follow: Fo
             <span className="wc-people-shade absolute inset-x-0 bottom-0 block p-5 pt-24 text-white">
               <span className="flex items-center gap-2 font-display text-3xl font-extrabold leading-tight"><OwnerName userId={top.id} tag={false} className="truncate py-1">{name}</OwnerName>{top.verified && <VerifiedBadge className="size-6" userId={top.id} />}</span>
               {top.bio.trim() && <span className="mt-1 line-clamp-2 whitespace-pre-line break-words text-sm">{top.bio.trim().replace(/\n{2,}/g, "\n")}</span>}
-              {top.music_path && top.music_title.trim().length > 1 && <span className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: color, color: ink(color) }}><Music aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{top.music_title}</span></span>}
+              {hasSong(top) && top.music_title.trim().length > 1 && <span className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: color, color: ink(color) }}><Music aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{top.music_title}</span></span>}
             </span>
           </Link>
+          {song.url && <button type="button" data-pile-sound aria-label={song.playing ? `Turn off ${name}'s song` : `Play ${name}'s song`} onPointerDown={(e) => { e.stopPropagation(); moved.current = false; }} onClick={song.toggle} className="absolute right-3 top-3 grid size-12 place-items-center rounded-full bg-black/75 text-white transition-transform active:scale-90">{song.playing ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}</button>}
         </article>
       </div>
       <div className="mt-5 flex items-center justify-center gap-3">

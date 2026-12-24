@@ -27,6 +27,7 @@ on:
       - feature/co-owner-settings
       - feature/music-chat-shop
       - feature/one-live-people
+      - feature/people-songs
   workflow_dispatch:
 
 permissions:
