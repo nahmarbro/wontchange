@@ -75,6 +75,7 @@ export const wc3Moderate = createServerFn({ method: 'POST' })
       if (recheck || stillAllowed !== true) return { deleted: false, error: 'Staff access changed' };
       const { error } = await db.auth.admin.updateUserById(targetId, { ban_duration: action === 'ban_account' ? '876000h' : 'none' });
       if (error) return { deleted: false, error: 'Ban change could not be saved. Please try again.' };
+      await (db as any).rpc('wc92_add', { p_actor: context.userId, p_action: action, p_about: targetId, p_detail: reason }).then(undefined, () => undefined);
       return { deleted: false, ok: true, ...(action === 'ban_account' ? { banned: true } : { unbanned: true }) };
     }
     // Original queued account deletion and cleanup, preserved.
