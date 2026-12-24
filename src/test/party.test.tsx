@@ -75,7 +75,7 @@ it("lets the host start games once enough people are up, and pick two for an aux
 });
 
 it("goes off once when the hype meter fills, and not for people who come in later", () => {
-  const p = party(null, { hype: { level: 90, burst: null } }), view = wrap(<HypeMeter party={p} />);
+  const p = party(null, { hype: { level: 90, burst: null } }), view = render(<HypeMeter party={p} />);
   fireEvent.click(screen.getByLabelText(/Tap for hype/));
   expect(p.tap).toHaveBeenCalled();
   const full = party(null, { hype: { level: 0, burst: Date.now() } });

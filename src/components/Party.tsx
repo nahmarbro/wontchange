@@ -139,12 +139,12 @@ function Aux({ g, userId, party }: { g: Extract<PartyGame, { kind: "aux" }>; use
 }
 
 /** The game that's on, for everybody in the live. */
-export function GameCard({ party, userId }: { party: PartyHandle; userId: string }) {
+export function GameCard({ party, userId, tight = false }: { party: PartyHandle; userId: string; /** The radio's video is on too, so leave room for people. */ tight?: boolean }) {
   const g = party.data.game;
   if (!g) return null;
   const info = GAME_INFO[g.kind];
   return (
-    <section aria-label={info.name} className="relative z-10 mx-3 mt-3 grid max-h-[46dvh] shrink-0 gap-3 overflow-y-auto rounded-3xl p-4 text-sm sm:mx-auto sm:w-full sm:max-w-md" style={{ background: info.color, color: info.text }}>
+    <section aria-label={info.name} className={`relative z-10 mx-3 mt-3 grid shrink-0 gap-3 overflow-y-auto rounded-3xl p-4 text-sm sm:mx-auto sm:w-full sm:max-w-md ${tight ? "max-h-[32dvh] sm:max-h-[46dvh]" : "max-h-[42dvh]"}`} style={{ background: info.color, color: info.text }}>
       <header className="flex items-center justify-between gap-3"><h2 className="font-display text-xl font-extrabold leading-none">{info.name}</h2><span className="flex items-center gap-2">{g.rounds > 1 && g.phase !== "result" && <span className="text-xs font-bold">{g.round} of {g.rounds}</span>}{g.phase !== "result" && <Left ends={g.ends} skew={party.skew} />}</span></header>
       {g.kind === "imposter" ? <Imposter key={g.id} g={g} userId={userId} act={party.act} /> : g.kind === "hotseat" ? <HotSeat g={g} userId={userId} party={party} /> : g.kind === "guess" ? <Guess g={g} party={party} /> : <Aux g={g} userId={userId} party={party} />}
       {g.phase === "result" && <p role="status" className="font-display text-lg font-extrabold leading-tight">{wonBy(g.winners)}</p>}

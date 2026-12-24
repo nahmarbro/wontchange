@@ -353,6 +353,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   // Leave room to actually see the outfit.
   const rating = (extras.vote?.kind === "fit" && extras.vote.open) || !!party?.data.game;
   const playing = radio?.data.on ? radio : null, light = playing?.data.light, video = playing?.data.song?.source === "youtube";
+  // A game and the radio's video at once: the chat steps aside until the game is over.
+  const crowded = !!party?.data.game && !!video;
   const canChat = me.can_talk && (allow.chat || lead);
 
   return (
@@ -385,7 +387,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}
       </div>
       {!mini && extras.vote && <VoteCard vote={extras.vote} userId={userId} host={lead} busy={busy} act={act} />}
-      {!mini && party && <GameCard party={party} userId={userId} />}
+      {!mini && party && <GameCard party={party} userId={userId} tight={crowded} />}
       {!mini && party && <HypeMeter party={party} />}
       {!mini && <Floating total={state.hearts} />}
 
@@ -393,7 +395,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         {!hideChat && !rating && extras.pinned && (
           <p className="flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-sm"><Pin aria-label="Pinned" className="size-4 shrink-0" /><span className="min-w-0 flex-1 break-words"><strong>{extras.pinned.username}</strong> {extras.pinned.body}</span>{lead && <button type="button" aria-label="Unpin" disabled={busy} onClick={() => act.pin(null)} className="grid size-8 shrink-0 place-items-center"><X aria-hidden className="size-4" /></button>}</p>
         )}
-        {!hideChat && (
+        {!hideChat && !crowded && (
           <ul ref={chat} aria-label="Live chat" className={`mr-14 space-y-2 overflow-y-auto text-sm ${rating ? "h-[8dvh]" : "h-[22dvh]"}`}>
             {!state.chat.length && <li className="text-white/60">No messages yet.</li>}
             {state.chat.map((m) => <li key={m.id} className="flex items-start gap-2"><ProfileAvatar src={resolveAvatar(m.avatar_url)} name={m.username} className="size-8 text-xs" /><p className="min-w-0 break-words rounded-2xl bg-white/10 px-3 py-1.5" style={bubbleShape(lookFor(m.user_id))}><span className="flex items-center gap-1.5 text-[11px] font-bold text-white/70"><OwnerName userId={m.user_id}>{m.username}</OwnerName><StreakTag n={party?.data.streaks[m.user_id]} /></span>{m.body}</p>{lead && extras.pinned?.id !== m.id && <button type="button" aria-label={`Pin ${m.username}'s message`} disabled={busy} onClick={() => act.pin(m.id)} className="grid size-8 shrink-0 place-items-center text-white/60"><Pin aria-hidden className="size-4" /></button>}</li>)}
