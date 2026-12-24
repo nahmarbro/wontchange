@@ -137,7 +137,7 @@ const state = (me: Partial<LiveState["me"]>, extra: Partial<LiveState> = {}): Li
 });
 const room = (s: LiveState, userId = "me", camOff = false, canShare = true, backCam = false, sharing = false, sound: "on" | "muted" | "none" = "none", mini = false) => {
   const act = Object.fromEntries(["leave", "end", "minimize", "expand", "stepUp", "ask", "setCamera", "startVote", "vote", "endVote", "pin", "slow", "movieNight", "helper", "answerInvite", "setShareSound", "setSharing", "share", "options", "stopAsking", "stepOff", "answer", "mute", "takeOff", "remove", "setQuiet", "playSound", "stopSound", "allowSounds", "flip", "heart", "say", "report"].map((k) => [k, vi.fn()])) as unknown as LiveActions;
-  act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true);
+  act.find = vi.fn(async () => [{ id: "x", username: "xan", avatar_url: null, invited: false }]); act.invite = vi.fn(async () => true); act.here = vi.fn(async () => []);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = (small: boolean) => <QueryClientProvider client={client}><LiveRoomView mini={small} state={s} userId={userId} streams={{ p2: new MediaStream() }} sounds={{}} shareSound={sound} mine={null} quiet={false} camOff={camOff} backCam={backCam} sharing={sharing} canShare={canShare} homeScreenApp={false} trouble={null} busy={false} stageRef={createRef()} act={act} resolveAvatar={(p) => p} /></QueryClientProvider>;
   const shown = render(view(mini));
@@ -553,6 +553,16 @@ it("gives the owner the host's controls in somebody else's live, and tells every
   room(state({}, { extras: { slow: 0, pinned: null, vote: null, bosses: [{ id: "m", username: "mar" }] } }));
   expect(screen.getByText(/runs Wontchange, is here/)).toBeInTheDocument();
   expect(screen.queryByText("End live")).toBeNull();
+});
+
+it("lets the owner take out the host, who nobody else can", () => {
+  const act = room(state({ owner: true, staff: true }, { people: [] }), "mar");
+  fireEvent.click(screen.getByText("People"));
+  expect(screen.queryByText("Take off")).toBeNull();
+  fireEvent.click(screen.getByText("Remove"));
+  expect(screen.getByText(/The live keeps going without them/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Remove from live"));
+  expect(act.remove).toHaveBeenCalledWith("h", false);
 });
 
 it("plays a co-owner's entrance with their own name when they come in, but not when they were already here", async () => {
