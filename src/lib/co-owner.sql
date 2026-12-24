@@ -68,7 +68,9 @@ begin
       post = case when p ? 'post' then (p->>'post')::uuid else post end,
       colors = case when p ? 'colors' then public.wc81_colors(p->'colors', 3, 3) else colors end,
       dots = case when p ? 'dots' then public.wc81_colors(p->'dots', 1, 12) else dots end,
-      updated_at = now();
+      updated_at = now()
+    -- Supabase refuses any update without a where, even on a table with one row.
+    where one = true;
   else
     update public.wc82_co_owners set
       auto_pin = coalesce((p->>'auto_pin')::boolean, auto_pin), entrance = coalesce((p->>'entrance')::boolean, entrance), glow = coalesce((p->>'glow')::boolean, glow),

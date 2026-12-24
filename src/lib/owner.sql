@@ -51,7 +51,8 @@ begin
     post = case when p ? 'post' then (p->>'post')::uuid else post end,
     colors = case when p ? 'colors' then public.wc81_colors(p->'colors', 3, 3) else colors end,
     dots = case when p ? 'dots' then public.wc81_colors(p->'dots', 1, 12) else dots end,
-    updated_at = now();
+    updated_at = now()
+  where one = true; -- Supabase refuses any update without a where
 end $$;
 
 -- Counts only. p_today is midnight where the owner is.
