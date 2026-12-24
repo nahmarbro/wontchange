@@ -208,8 +208,8 @@ export function SiteHeader() {
           MUSIC
         </Link>
         {admin.data && (
-          <Link to="/admin" className={navClass} activeProps={active}>
-            MODERATE
+          <Link to="/backstage" className={navClass} activeProps={active}>
+            BACKSTAGE
           </Link>
         )}
         {user ? (

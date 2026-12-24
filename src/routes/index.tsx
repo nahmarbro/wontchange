@@ -3,12 +3,13 @@ import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/
 import { useEffect, useState } from "react";
 import { nobodyHere, toDownloadPage } from "@/lib/front-door";
 import { posts as brandPosts } from "@/lib/catalog";
-import { friendStoriesQuery, pagedFeedQuery, pinnedPostQuery, storiesQuery, trendingQuery } from "@/lib/posts";
+import { friendStoriesQuery, pagedFeedQuery, pinnedPostQuery, spotlightQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
 import { profileByIdQuery } from "@/lib/profiles";
 import { Pin, Plus } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
+import { SpotlightLabel } from "@/components/StaffPicks";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
 import { LivePanel } from "@/components/Live";
@@ -61,8 +62,9 @@ function Feed() {
   const { user } = useUser();
   const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const feed = useSuspenseInfiniteQuery(pagedFeedQuery());
-  const pinned = useQuery(pinnedPostQuery()).data ?? [];
-  const posts = feed.data.pages.flat().filter((p) => !pinned.some((x) => x.id === p.id));
+  const spotlight = useQuery(spotlightQuery()).data;
+  const pinned = (useQuery(pinnedPostQuery()).data ?? []).filter((p) => p.id !== spotlight?.id);
+  const posts = feed.data.pages.flat().filter((p) => p.id !== spotlight?.id && !pinned.some((x) => x.id === p.id));
   const { data: publicStories } = useSuspenseQuery(storiesQuery());
   const friendStories = useQuery(friendStoriesQuery(user?.id ?? ""));
   const circle = useQuery(circleQuery(user?.id ?? "")).data;
@@ -114,6 +116,7 @@ function Feed() {
 
       <h2 className={`mt-7 ${heading}`}>RECENT FITS</h2>
       <div className="mt-4 columns-1 gap-4 sm:columns-2 lg:columns-3" data-testid="masonry-feed">
+        {spotlight && <div className="break-inside-avoid"><SpotlightLabel /><PostCard post={spotlight} eager feedSound masonry /></div>}
         {pinned.map((p) => <div key={p.id} className="break-inside-avoid"><p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-muted-foreground"><Pin aria-hidden className="size-3.5" />Pinned</p><PostCard post={p} eager feedSound masonry /></div>)}
         {posts.map((p, i) => <PostCard key={p.id} post={p} eager={i < 3} feedSound masonry />)}
       </div>
