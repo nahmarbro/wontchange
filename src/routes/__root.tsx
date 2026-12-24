@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
 import { CallDock } from "@/components/CallDock";
 import { ChristmasDecor, ChristmasHello } from "@/components/Christmas";
+import { InviteClaim } from "@/components/Circle";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
 import { AppAnnouncementBanner } from "@/components/AppAnnouncementBanner";
@@ -182,6 +183,7 @@ function RootComponent() {
           </div>
           <SiteFooter />
         </div>
+        <InviteClaim />
         <LiveDock />
         <CallDock />
         <AppAnnouncementBanner />

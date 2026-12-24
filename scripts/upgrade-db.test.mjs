@@ -553,3 +553,111 @@ test("Anybody in a live can see who could come up, and nobody they shouldn't", a
     await db.close();
   }
 });
+
+test("Circle needs both people, stays private, and invites count once", async () => {
+  const db = new PGlite();
+  const names = ["ann", "bo", "cy", "newbie", "late"];
+  const id = Object.fromEntries(names.map((n, i) => [n, `${i + 1}0000000-0000-4000-8000-000000000001`]));
+  const as = async (who, ask, role = "authenticated") => {
+    const all = await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${id[who] ?? ""}', false); set role ${role}; select to_jsonb(${ask}) as v;`);
+    return all.at(-1).rows[0].v;
+  };
+  const sql = (text) => db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); ${text}`);
+  const one = async (text) => (await sql(`select to_jsonb((${text})) as v`)).at(-1).rows[0].v;
+  const home = (who) => as(who, "public.wc90_home()");
+  const pair = (who, other) => as(who, `public.wc90_with('${id[other]}')`);
+  const ask = (who, other) => as(who, `public.wc90_ask('${id[other]}')`);
+  const reply = (who, other, yes) => as(who, `public.wc90_answer('${id[other]}', ${yes})::text`);
+  const follow = (a, b) => sql(`insert into public.user_follows (follower_id, following_id) values ('${id[a]}', '${id[b]}'), ('${id[b]}', '${id[a]}')`);
+  const kinds = (who) => one(`select coalesce(jsonb_agg(kind order by kind), '[]') from public.wc61_notifications where recipient_id = '${id[who]}' and read_at is null`);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth, public to anon, authenticated, service_role;
+      create table public.profiles (id uuid primary key, username text, display_name text default '', avatar_url text, suspended boolean not null default false, created_at timestamptz not null default now());
+      create table public.user_follows (follower_id uuid, following_id uuid, primary key (follower_id, following_id));
+      create table public.wc3_blocks (blocker_id uuid, blocked_id uuid);
+      create table public.wc3_chats (id uuid primary key, kind text, direct_key text unique);
+      create table public.wc3_messages (id uuid primary key default gen_random_uuid(), chat_id uuid, sender_id uuid, created_at timestamptz default now());
+      create table public.wc61_notifications (id uuid primary key default gen_random_uuid(), recipient_id uuid, actor_id uuid, kind text constraint wc61_notifications_kind_check check (kind in ('follow')), source_key text unique, created_at timestamptz default now(), read_at timestamptz);
+      create function public.wc61_assert_active() returns void language plpgsql security definer as 'begin if auth.uid() is null or exists (select 1 from public.profiles where id = auth.uid() and suspended) then raise exception ''This account is paused''; end if; end';
+      create function public.wc67_blocked(p_a uuid, p_b uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_blocks where (blocker_id = p_a and blocked_id = p_b) or (blocker_id = p_b and blocked_id = p_a))';
+      create function public.wc3_mutual(a uuid, b uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.user_follows where follower_id = a and following_id = b) and exists (select 1 from public.user_follows where follower_id = b and following_id = a)';
+      insert into public.profiles (id, username, created_at) values ${names.map((n) => `('${id[n]}', '${n}', now() - interval '${n === "newbie" ? 0 : 30} days')`).join(", ")};
+    `);
+    const migration = await readSql("circle.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+
+    // Both follow each other first. Then one asks and the other says yes.
+    assert.equal((await pair("ann", "bo")).state, "none");
+    await assert.rejects(ask("ann", "bo"), /follow each other/);
+    await assert.rejects(ask("ann", "ann"), /can't ask/);
+    await follow("ann", "bo");
+    assert.equal(await ask("ann", "bo"), "sent");
+    assert.equal(await ask("ann", "bo"), "sent");
+    assert.deepEqual(await kinds("bo"), ["circle_ask"]);
+    assert.equal((await pair("ann", "bo")).state, "sent");
+    assert.equal((await pair("bo", "ann")).state, "asked");
+    // You can't say yes for them.
+    await assert.rejects(reply("ann", "bo", true), /not asking/);
+    assert.equal((await home("ann")).circle.length, 0);
+    await reply("bo", "ann", false);
+    assert.equal((await pair("ann", "bo")).state, "can_ask");
+    assert.deepEqual(await kinds("ann"), []);
+    await ask("ann", "bo");
+    assert.equal(await ask("bo", "ann"), "in");
+    assert.deepEqual((await home("ann")).circle.map((p) => p.username), ["bo"]);
+    assert.deepEqual(await kinds("ann"), ["circle_yes"]);
+
+    // Nobody else can see it.
+    assert.equal(JSON.stringify(await pair("cy", "ann")).includes(id.bo), false);
+    for (const table of ["wc90_circle", "wc90_codes", "wc90_invited"]) await assert.rejects(as("cy", `(select count(*) from public.${table})`), /permission denied/);
+    await assert.rejects(as("cy", `public.wc90_streak('${id.ann}', '${id.bo}')`), /permission denied/);
+    await assert.rejects(as("", "public.wc90_home()", "anon"), /permission denied/);
+
+    // A streak needs both people each day, and survives until today is over.
+    const chat = "f1000000-0000-4000-8000-000000000001";
+    await sql(`insert into public.wc3_chats values ('${chat}', 'direct', '${id.ann}:${id.bo}');
+      insert into public.wc3_messages (chat_id, sender_id, created_at) select '${chat}', s, now() - make_interval(days => d) from unnest(array[1, 2, 3, 5]) d, unnest(array['${id.ann}', '${id.bo}']::uuid[]) s;
+      insert into public.wc3_messages (chat_id, sender_id) values ('${chat}', '${id.ann}')`);
+    assert.equal((await pair("ann", "bo")).streak, 3);
+    await sql(`insert into public.wc3_messages (chat_id, sender_id) values ('${chat}', '${id.bo}')`);
+    assert.equal((await pair("bo", "ann")).streak, 4);
+    await sql("delete from public.wc3_messages where created_at > now() - interval '36 hours'");
+    assert.equal((await pair("bo", "ann")).streak, 0);
+
+    // Unfollowing ends it.
+    await sql(`delete from public.user_follows where follower_id = '${id.bo}' and following_id = '${id.ann}'`);
+    assert.equal((await home("ann")).circle.length, 0);
+
+    // Invites: new accounts only, once, and never your own.
+    const code = (await home("ann")).code, other = (await home("cy")).code;
+    assert.equal((await as("", `public.wc90_who('${code}')`, "anon")).username, "ann");
+    assert.equal(await as("", "public.wc90_who('nope')", "anon"), null);
+    assert.equal(await as("late", `public.wc90_claim('${code}')`), null);
+    assert.equal(await as("newbie", `public.wc90_claim('${(await home("newbie")).code}')`), null);
+    assert.equal((await as("newbie", `public.wc90_claim('${code}')`)).username, "ann");
+    assert.equal(await as("newbie", `public.wc90_claim('${other}')`), null);
+    assert.equal((await pair("newbie", "ann")).state, "asked");
+    assert.deepEqual((await home("ann")).brought.map((p) => p.username), ["newbie"]);
+    assert.equal((await pair("cy", "newbie")).by.username, "ann");
+    assert.equal((await pair("cy", "ann")).brought, 1);
+    assert.ok((await kinds("ann")).includes("joined"));
+    await reply("newbie", "ann", true);
+    await as("newbie", "public.wc90_hide(true)::text");
+    assert.equal((await pair("cy", "newbie")).by, null);
+
+    // Blocked and paused people.
+    await sql(`insert into public.wc3_blocks values ('${id.cy}', '${id.ann}')`);
+    assert.equal(await pair("cy", "ann"), null);
+    await follow("cy", "bo");
+    await sql(`update public.profiles set suspended = true where id = '${id.bo}'`);
+    await assert.rejects(ask("cy", "bo"), /can't ask/);
+    await assert.rejects(home("bo"), /paused/);
+  } finally {
+    await db.close();
+  }
+});

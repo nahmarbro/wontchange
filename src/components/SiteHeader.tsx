@@ -190,6 +190,7 @@ export function SiteHeader() {
           FEED
         </Link>
         {user && <Link to="/live" className={navClass} activeProps={active}>LIVE</Link>}
+        {user && <Link to="/circle" className={navClass} activeProps={active}>CIRCLE</Link>}
         <Link to="/explore" className={navClass} activeProps={active}>EXPLORE</Link>
         <Link to="/fit" className={navClass} activeProps={active}>FIT</Link>
         <Link to="/challenges" className={navClass} activeProps={active}>CHALLENGES</Link>

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { circleQuery, inviteLink } from "@/lib/circle";
+import { useUser } from "@/lib/session";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -22,19 +25,21 @@ export function ShareSheet({
 }) {
   const [targets, setTargets] = useState<Target[]>([]);
   const [canShare, setCanShare] = useState(false);
+  const { user } = useUser();
+  const code = useQuery({ ...circleQuery(user?.id ?? ""), enabled: !!user && open }).data?.code;
 
   // Read the address in the browser so the server render never touches window.
   useEffect(() => {
     if (!open) return;
     const { origin, href } = window.location;
-    const list: Target[] = [{ label: "WONTCHANGE", url: origin }];
+    const list: Target[] = [code ? { label: "Your invite link", url: inviteLink(origin, code) } : { label: "WONTCHANGE", url: origin }];
     if (username) list.push({ label: "My profile", url: `${origin}/u/${username}` });
     if (href !== origin && href !== `${origin}/` && !list.some((t) => t.url === href)) {
       list.push({ label: "This page", url: href });
     }
     setTargets(list);
     setCanShare(typeof navigator.share === "function");
-  }, [open, username]);
+  }, [open, username, code]);
 
   async function copy(url: string) {
     try {
