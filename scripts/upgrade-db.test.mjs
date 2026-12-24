@@ -804,3 +804,136 @@ test("Servers: who can read, write and run them", async () => {
     await db.close();
   }
 });
+
+test("Backstage: staff only, everything written down, and nobody acts on somebody above them", async () => {
+  const db = new PGlite();
+  const names = ["mar", "jae", "mir", "yut", "bo", "cy"];
+  const id = Object.fromEntries(names.map((n, i) => [n, `${i + 1}0000000-0000-4000-8000-000000000001`]));
+  const post = (n) => `a${n}000000-0000-4000-8000-000000000001`, live = "b1000000-0000-4000-8000-000000000001", report = "c1000000-0000-4000-8000-000000000001";
+  const run = async (who, ask, role) => {
+    const all = await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${role === "service_role" ? "" : id[who]}', false); set role ${role}; select to_jsonb(${ask}) as v;`);
+    return all.at(-1).rows[0].v;
+  };
+  const as = (who, ask) => run(who, ask, "authenticated");
+  const app = (ask) => run(null, ask, "service_role");
+  const sql = (text) => db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); ${text}`);
+  const one = async (text) => (await sql(`select to_jsonb((${text})) as v`)).at(-1).rows[0].v;
+  const board = (who) => as(who, "public.wc92_board()");
+  const lately = async (n = 1) => (await board("mar")).log.slice(0, n).map((l) => [l.by, l.action, l.about, l.detail]);
+  const did = (who, action, what) => app(`public.wc92_did('${id[who]}', '${action}', '${what}')::text`);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      grant usage on schema auth, public to anon, authenticated, service_role;
+      create table public.profiles (id uuid primary key, username text, display_name text default '', avatar_url text, suspended boolean not null default false, music_title text default '');
+      create table public.wc3_roles (user_id uuid, role text);
+      create table public.user_roles (user_id uuid, role text);
+      create table public.wc3_blocks (blocker_id uuid, blocked_id uuid);
+      create table public.wc3_audit (id uuid primary key default gen_random_uuid(), actor_id uuid, action text, target_id text, reason text, created_at timestamptz default now());
+      create table public.reports (id uuid primary key default gen_random_uuid(), reporter_id uuid, post_id uuid, profile_id uuid, reason text, resolved boolean default false);
+      create table public.moderation_flags (id uuid primary key, user_id uuid, reason text);
+      create table public.posts (id uuid primary key, user_id uuid, caption text default '', status text default 'published', kind text default 'post', expires_at timestamptz, audience text default 'public');
+      create table public.wc70_lives (id uuid primary key, host_id uuid, title text, ended_at timestamptz, end_reason text);
+      create table public.wc61_notifications (id uuid primary key default gen_random_uuid(), recipient_id uuid, actor_id uuid, kind text, post_id uuid, source_key text unique);
+      create function public.wc61_assert_active() returns void language plpgsql security definer as 'begin if auth.uid() is null or exists (select 1 from public.profiles where id = auth.uid() and suspended) then raise exception ''This account is paused''; end if; end';
+      create function public.wc67_assert_user(p uuid) returns void language plpgsql security definer as 'begin if not exists (select 1 from public.profiles where id = p and not suspended) then raise exception ''An active profile is required''; end if; end';
+      create function public.wc67_blocked(p_a uuid, p_b uuid) returns boolean language sql stable security definer as 'select false';
+      create function public.wc82_is_top(p uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.wc3_roles where user_id = p and role = ''owner'')';
+      create function public.wc70_is_owner(p uuid) returns boolean language sql stable security definer as 'select public.wc82_is_top(p) or p = ''${id.jae}''';
+      create function public.is_staff(p uuid) returns boolean language sql stable security definer as 'select exists (select 1 from public.user_roles where user_id = p)';
+      insert into public.profiles (id, username) values ${names.map((n) => `('${id[n]}', '${n}')`).join(", ")};
+      insert into public.wc3_roles values ('${id.mar}', 'owner');
+      insert into public.user_roles values ('${id.mar}', 'admin'), ('${id.jae}', 'admin'), ('${id.mir}', 'moderator'), ('${id.yut}', 'moderator');
+      insert into public.posts (id, user_id, caption) values ('${post(1)}', '${id.bo}', 'one'), ('${post(2)}', '${id.bo}', 'two'), ('${post(3)}', '${id.mir}', 'three'), ('${post(4)}', '${id.cy}', 'four');
+      insert into public.reports (id, reporter_id, post_id, reason) values ('${report}', '${id.cy}', '${post(1)}', 'spam');
+      insert into public.wc70_lives values ('${live}', '${id.bo}', 'hang');
+      insert into public.wc3_audit (actor_id, action, target_id, reason) values ('${id.mar}', 'request_account_delete', 'somebody', 'old one');
+    `);
+    await db.exec(await readSql("servers.sql"));
+    const migration = await readSql("backstage.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+    assert.deepEqual(await lately(9), [["mar", "request_account_delete", null, "old one"]]);
+
+    // Staff only.
+    assert.equal(await board("bo"), null);
+    assert.equal((await board("mir")).rank, 3);
+    for (const table of ["log", "claims", "spotlight"]) await assert.rejects(as("mir", `(select count(*) from public.wc92_${table})`), /permission denied/);
+    for (const call of [`wc92_did('${id.mir}', 'suspend', '${id.bo}')`, `wc92_add('${id.mir}', 'x', null, '')`, `wc92_may_act('${id.mir}', '${id.bo}')`]) await assert.rejects(as("mir", `public.${call}`), /permission denied/);
+    await assert.rejects(as("bo", `public.wc92_claim('post', '${post(1)}', true)::text`), /Staff only/);
+    await assert.rejects(as("bo", `public.wc92_pick('${post(4)}')::text`), /Staff only/);
+
+    // Only people below you.
+    const may = (a, b) => app(`public.wc92_may_act('${id[a]}', '${id[b]}')`);
+    assert.deepEqual([await may("mir", "bo"), await may("mir", "yut"), await may("mir", "mar"), await may("jae", "mir"), await may("jae", "mar"), await may("mar", "jae"), await may("bo", "cy")], [true, false, false, true, false, true, false]);
+
+    // One person per thing, until it's done.
+    const claim = (who, on = true) => as(who, `public.wc92_claim('report', '${report}', ${on})::text`);
+    await claim("mir");
+    await assert.rejects(claim("yut"), /@mir already has this/);
+    await claim("yut", false);
+    assert.equal((await board("yut")).claims[0].username, "mir");
+    assert.deepEqual((await board("yut")).reports, { [report]: "bo" });
+    await did("mir", "resolve_report", report);
+    assert.equal((await board("yut")).claims.length, 0);
+    assert.deepEqual(await lately(), [["mir", "resolve_report", "bo", "spam"]]);
+    await claim("yut");
+    await sql("update public.wc92_claims set created_at = now() - interval '3 hours'");
+    await claim("mir");
+
+    // Servers log themselves, once each.
+    const skate = await one("select id from public.wc91_servers where slug = 'skate'"), talk = await one(`select id from public.wc91_channels where server_id = '${skate}' and name = 'talk'`);
+    const act = (who, user, what) => as(who, `public.wc91_act('${skate}', '${id[user]}', '${what}')::text`);
+    await as("bo", `public.wc91_join('${skate}', true)::text`);
+    const said = await app(`public.wc91_say('${id.bo}', '${talk}', 'rude', null, null)`);
+    const own = await app(`public.wc91_say('${id.bo}', '${talk}', 'oops', null, null)`);
+    await app(`public.wc91_remove('${id.bo}', '${own}')`);
+    await app(`public.wc91_remove('${id.mir}', '${said}')`);
+    await act("mir", "bo", "mute");
+    await act("mir", "bo", "ban");
+    assert.deepEqual((await lately(3)).map((l) => l[1]).sort(), ["server_ban", "server_mute", "server_remove"]);
+    await act("mir", "bo", "unban");
+    await as("bo", `public.wc91_join('${skate}', true)::text`);
+    await as("bo", `public.wc91_join('${skate}', false)::text`);
+    assert.deepEqual(await lately(), [["mir", "server_unban", "bo", "Skate"]]);
+    await app(`public.wc91_make('${id.bo}', 'Cars', '', '', '#ffd400')`);
+    const cars = (await board("yut")).servers[0].id;
+    await as("yut", `public.wc92_claim('server', '${cars}', true)::text`);
+    await as("yut", `public.wc91_decide('${cars}', true)::text`);
+    assert.deepEqual(await lately(), [["yut", "server_open", "bo", "Cars"]]);
+    await app(`public.wc91_make('${id.cy}', 'Boats', '', '', '#ffd400')`);
+    await as("yut", `public.wc91_decide('${(await board("yut")).servers[0].id}', false)::text`);
+    assert.deepEqual(await lately(), [["yut", "server_no", "cy", "Boats"]]);
+
+    // Lives: only when it's somebody else's.
+    await app(`public.wc70_end('${id.yut}', '${live}')::text`);
+    assert.deepEqual(await lately(), [["yut", "end_live", "bo", "hang"]]);
+    await app(`public.wc70_end('${id.cy}', '${live}')::text`);
+    assert.equal((await lately())[0][1], "end_live");
+
+    // The spotlight.
+    const pick = (who, what) => as(who, `public.wc92_pick(${what ? `'${what}'` : "null"})::text`);
+    await assert.rejects(pick("mir", post(3)), /somebody else/);
+    await pick("mir", post(1));
+    assert.equal(await app("public.wc92_now()"), post(1));
+    assert.equal(await one("select count(*) from public.wc61_notifications where kind = 'spotlight'"), 1);
+    await assert.rejects(pick("yut", post(2)), /picked this week/);
+    await pick("yut", post(4));
+    assert.equal(await app("public.wc92_now()"), post(4));
+    await sql(`update public.profiles set suspended = true where id = '${id.cy}'`);
+    assert.equal(await app("public.wc92_now()"), null);
+    await sql(`update public.profiles set suspended = false where id = '${id.cy}'`);
+    await pick("mir", null);
+    assert.equal(await app("public.wc92_now()"), null);
+
+    // Mod of the week: answers only, last week only, never the owner.
+    assert.equal(await as("bo", "public.wc92_crown()"), null);
+    await sql(`insert into public.wc92_log (actor_id, action, about_id, created_at) select a, k, '${id.bo}', now() - interval '7 days' from (values ('${id.mar}'::uuid, 'approve_post', 9), ('${id.yut}'::uuid, 'approve_post', 3), ('${id.mir}'::uuid, 'suspend', 8), ('${id.mir}'::uuid, 'resolve_flag', 2)) v (a, k, n), generate_series(1, n)`);
+    assert.deepEqual(await as("bo", "public.wc92_crown()"), { id: id.yut, username: "yut", n: 3 });
+    assert.deepEqual((await board("mar")).week.map((w) => [w.username, w.n]), [["yut", 2], ["mir", 1]]);
+  } finally {
+    await db.close();
+  }
+});

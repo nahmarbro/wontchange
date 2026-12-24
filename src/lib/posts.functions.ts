@@ -70,6 +70,17 @@ export const getPinnedPosts = createServerFn({ method: "GET" }).handler(async ()
   return (await toFeedPosts(data ?? [], true)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
 });
 
+/** The fit staff picked today, if there is one. */
+export const getSpotlight = createServerFn({ method: "GET" }).handler(async () => {
+  const db = await admin();
+  const { POST_SELECT, toFeedPosts } = await import("./posts.server");
+  const now = await (db as unknown as import("@supabase/supabase-js").SupabaseClient).rpc("wc92_now");
+  if (now.error || !now.data) return null;
+  const { data, error } = await db.from("posts").select(POST_SELECT).eq("id", now.data as string).eq("status", "published").eq("profiles.suspended", false);
+  if (error) { logReadError("getSpotlight", error); return null; }
+  return (await toFeedPosts(data ?? [], true))[0] ?? null;
+});
+
 export const APP_UPDATE_TAG = "appupdate";
 /** The database allows this limit plus the announcement marker. */
 export const ANNOUNCEMENT_MAX_CHARS = 10_000;
@@ -549,6 +560,11 @@ export const modAction = createServerFn({ method: "POST" })
     await assertStaff(context.userId);
     const db = await admin();
     const id = data.id;
+    const log = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+    if (data.action === "suspend" || data.action === "unsuspend") {
+      const may = await log.rpc("wc92_may_act", { p_actor: context.userId, p_target: id });
+      if (may.error || may.data !== true) throw new Error("You can only pause people below you.");
+    }
     switch (data.action) {
       case "approve_post": await db.from("posts").update({ status: "published" }).eq("id", id); break;
       case "remove_post": await db.from("posts").update({ status: "removed" }).eq("id", id); break;
@@ -566,6 +582,8 @@ export const modAction = createServerFn({ method: "POST" })
         break;
       }
     }
+    // A log that can't be written shouldn't undo what was done.
+    await log.rpc("wc92_did", { p_actor: context.userId, p_action: data.action, p_id: id }).then(undefined, () => undefined);
     return { ok: true };
   });
 
@@ -588,7 +606,11 @@ export const setRole = createServerFn({ method: "POST" })
     const { data: me } = await db.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "admin");
     if (!me?.length) throw new Error("Only co-owners can change roles.");
     if (data.userId === context.userId) throw new Error("You can't change your own role.");
+    const log = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const may = await log.rpc("wc92_may_act", { p_actor: context.userId, p_target: data.userId });
+    if (may.error || may.data !== true) throw new Error("You can only change the role of people below you.");
     await db.from("user_roles").delete().eq("user_id", data.userId).in("role", ["admin", "moderator"]);
     if (data.role !== "none") await db.from("user_roles").insert({ user_id: data.userId, role: data.role });
+    await log.rpc("wc92_add", { p_actor: context.userId, p_action: `role_${data.role}`, p_about: data.userId, p_detail: "" }).then(undefined, () => undefined);
     return { ok: true };
   });

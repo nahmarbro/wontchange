@@ -308,7 +308,6 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `circle.sql` (`wc90_`): `wc90_circle` has one row per pair and both have to agree. Unfollowing or blocking ends it. Circles are private: only `wc90_home()` lists them, and only your own.
 - Invite links are `/join/<code>`. The code goes into the new account's sign up data (`user_metadata.invite`), so it survives an email link opening in another browser. `InviteClaim` in `__root.tsx` calls `wc90_claim()` once: it only counts for accounts under 7 days old. app.wontchange.com drops the path, so invite links use the Worker's address.
 - "Went live" alerts already reach every follower, so Circle has no alert of its own.
-- Next: a staff side called Backstage.
 
 ## Claude update: servers (2026-12-24)
 - `servers.sql` (`wc91_`, run after co-owner.sql and together.sql) also makes the first eight servers, run by the owner. Running it again changes nothing already there.
@@ -316,3 +315,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Messages, names and photos are only written by `servers.functions.ts`, after the safety check. Photos use the private `group-pictures` bucket, like Together.
 - To go easy on the free database, a new message sends an empty signal over Supabase broadcast, and phones looking at that channel fetch the newest 50 at most every 1.5 seconds. Every 25 seconds is the fallback. There are no alerts for servers.
 - Only Spotify and SoundCloud links open. Other links stay plain text on purpose.
+
+## Claude update: Backstage (2026-12-24)
+- `/backstage` is for staff (`backstage.sql`, `wc92_`, run after servers.sql and circle.sql). It replaces `wc91_remove()` and `wc70_end()` to add log lines. The Safety Center is still `/admin`.
+- `wc92_log` is written by `modAction`, `setRole`, `wc3Moderate`, and triggers on servers and `wc3_audit`. Logging can fail without stopping the action. Kicks from private group chats and removals inside lives aren't logged.
+- Mods used to be able to pause anybody, the owner included, and a co-owner could change the owner's role. `wc92_may_act()` now stops both: you can only act on somebody below you.
+- Mod of the week counts answered queue items only, Monday to Monday UTC, and never the owner. The spotlight lasts 24 hours, one pick per person a week.
+- Not built yet: staff notes, a staff chat, a list of new members, staff votes, confetti in lives, and badges.

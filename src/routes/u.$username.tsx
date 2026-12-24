@@ -1,3 +1,4 @@
+import { ModCrown } from "@/components/StaffPicks";
 import { BroughtBadges, CircleButton } from "@/components/Circle";
 import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
@@ -197,7 +198,7 @@ function ProfilePage() {
               {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)] sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} />{user && <BroughtBadges userId={user.id} other={p.id} />}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden"><StaffTag userId={p.id} />{user && <ModCrown userId={p.id} />}<MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} />{user && <BroughtBadges userId={user.id} other={p.id} />}</div>
             {p.bio && <p className="mt-4 max-w-2xl whitespace-pre-wrap break-words text-base">{p.bio}</p>}
             {!era && <ProfileStatus userId={p.id} />}
             <div className="wc-profile-stats mt-5"><FollowStats client={supabase} profileUserId={p.id} /></div>
