@@ -42,6 +42,7 @@ on:
       - fix/plain-profile-links
       - feature/connection-logos
       - feature/new-year
+      - feature/live-radio-and-games
   workflow_dispatch:
 
 permissions:

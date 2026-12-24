@@ -341,3 +341,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `verify-apply.sql` (`wc94_`, run after backstage.sql): anonymous visitors can only call `wc94_apply()` and `wc94_status()`. The status needs a private code, kept on their phone and in their status link.
 - Nobody proves the account is theirs. Staff check that when they answer, in the Safety Center's APPLICATIONS tab. Approving verifies the account that was named, never whoever sent it.
 - Web addresses in announcements can be tapped now, and only announcements that mention the holidays get the Christmas look.
+
+## Claude update: radio bot and DJ booth (2026-12-24, on feature/live-radio-and-games, NOT merged)
+- `src/lib/radio.sql` (additive: 4 tables, wc95_ functions) has NOT been applied to production. Until it is, the radio button never shows.
+- Songs come from YouTube, SoundCloud, Spotify and the music library. Each phone plays them in the site's own player at the same spot (`src/lib/radio-players.ts`). Spotify's rules don't allow one song for a whole room, so each person presses play on Spotify's own player.
+- The booth (owner and each co-owner, separately) mixes music library songs and sends them out with your voice (`src/lib/live-decks.ts`, `VoiceMixer.line()`).
+- `src/lib/live-party.ts` has the rules for Imposter, hot seat, hype and streaks. They aren't on any screen yet.

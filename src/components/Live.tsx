@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BackgroundSettings } from "@/components/BackgroundSettings";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { Plans } from "@/components/Plans";
+import { useRadio } from "@/components/Radio";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
 import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
@@ -161,6 +162,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
   const qc = useQueryClient();
   const room = useLiveRoom(liveId, userId);
   const { state, over, checkNo, refresh, nudge, giveUpSpot, takeCamera, dropCamera } = room;
+  const radio = useRadio(liveId, userId, state, nudge, room.musicLine);
   const stage = useRef<HTMLDivElement>(null);
   const done = useRef(false);
   const leave = () => { void qc.invalidateQueries({ queryKey: ["lives", userId] }); leaveLive(); if (!mini) void navigate({ to: "/" }); };
@@ -259,7 +261,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { nudge(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;
+  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

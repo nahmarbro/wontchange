@@ -358,6 +358,8 @@ export function useLiveRoom(liveId: string, userId: string) {
     setQuiet: (on: boolean) => { quietRef.current = on; setQuiet(on); gate(); wake.current(); },
     playSound: (id: Playable) => mixer.current?.play(id) ?? Promise.resolve(),
     stopSound: () => mixer.current?.stop(),
+    /** Where the DJ booth plugs in. */
+    musicLine: useCallback(() => mixer.current?.line() ?? null, []),
     flip: async () => {
       const old = camera.current?.getVideoTracks()[0];
       if (!old || blanks.has(old) || screen.current) return;

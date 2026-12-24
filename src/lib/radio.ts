@@ -55,3 +55,18 @@ export function crossfade(slide: number): [a: number, b: number] {
   const at = Math.min(1, Math.max(0, slide)) * (Math.PI / 2);
   return [Math.cos(at), Math.sin(at)];
 }
+
+type Person = { id: string; username: string };
+export type RadioSong = { id: string; source: RadioSource; /** YouTube's id, the song's address, or the file in the music library. */ ref: string; title: string | null; artist: string | null; cover: string | null; by: string | null; started_at: number; paused_at: number | null; skips: number; my_skip: boolean };
+export type RadioWaiting = { id: string; source: RadioSource; title: string; artist: string; cover: string | null; by: string | null; mine: boolean; votes: number; voted: boolean };
+export type RadioWho = "everyone" | "panel" | "dj";
+/** What wc95_see() answers. */
+export type RadioState = {
+  on: boolean; now: number; /** Somebody who runs the app is playing this to every live. */ air: string | null; on_air: boolean;
+  runs: boolean; lead: boolean; booth: boolean; can_add: boolean; aux: Person | null; dj: Person | null;
+  who: RadioWho; limit: number | null; volume: number; duck: boolean; vote_skip: boolean; hidden: boolean; air_ok: boolean; light: string | null;
+  song: RadioSong | null; queue: RadioWaiting[];
+};
+export const SOURCE_NAME: Record<RadioSource, string> = { youtube: "YouTube", soundcloud: "SoundCloud", spotify: "Spotify", library: "Wontchange" };
+const SLEEVES = ["#3ddcff", "#ffd400", "#8dff6e", "#b79bff", "#ff8a3d"];
+export const sleeveColor = (id: string) => SLEEVES[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % SLEEVES.length]!;
