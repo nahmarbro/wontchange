@@ -354,7 +354,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         <button type="button" aria-label="Settings" className={round} onClick={() => setPanel("settings")}><Settings aria-hidden className="size-5" /></button>
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} className={round} onClick={() => (me.host ? setPanel("leave") : act.leave())}><X aria-hidden className="size-5" /></button>
       </header>}
-      {!mini && boss && !me.owner && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs"><strong>@{boss}</strong> is here</p>}
+      {!mini && boss && !me.owner && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs"><strong>@{boss}</strong>, who runs Wontchange, is here</p>}
       {!mini && (trouble || me.muted) && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">{trouble ?? "The host muted you"}</p>}
       {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
 
