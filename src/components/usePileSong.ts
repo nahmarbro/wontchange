@@ -20,7 +20,7 @@ export function usePileSong(username: string | null, next: string | null) {
   const inLive = !!useLiveDock().id;
   const song = useQuery({ ...profileExtrasQuery(username ?? ""), enabled: !!username, staleTime: 10 * 60_000 });
   useQuery({ ...profileExtrasQuery(next ?? ""), enabled: !!next && seen && on, staleTime: 10 * 60_000 });
-  const url = (username && song.data?.music_url) || null;
+  const url = (!inLive && username && song.data?.music_url) || null;
 
   useEffect(() => { try { if (localStorage.getItem(KEY) === "off") setOn(false); } catch { /* Sound just starts on. */ } }, []);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function usePileSong(username: string | null, next: string | null) {
     return () => document.removeEventListener("visibilitychange", look);
   }, []);
 
-  const want = !!url && on && seen && awake && !inLive;
+  const want = !!url && on && seen && awake;
   useEffect(() => {
     const audio = player.current;
     if (!audio) return;

@@ -67,8 +67,9 @@ it("plays the top person's song while the pile is on screen, stops when you scro
   expect(pause).toHaveBeenCalled();
   unmount(); play.mockClear(); h.live = "room";
   render(wrap(<PeoplePile members={singers} follow={null} />));
-  await screen.findByLabelText("Play yutta's song");
   act(() => scroll(1));
+  await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  expect(screen.queryByLabelText(/yutta's song/)).toBeNull();
   expect(play).not.toHaveBeenCalled();
   h.live = null; vi.unstubAllGlobals(); play.mockRestore(); pause.mockRestore();
 });
