@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { siInstagram, siSoundcloud, siSpotify } from "simple-icons";
 import { toast } from "sonner";
 import { connectionLabel, connectionUrl, parseHandle, SERVICE_INFO, SERVICES, type Audience, type Connection, type Service } from "@/lib/connections";
 import { getConnections, saveConnection } from "@/lib/connections.functions";
+
+const LOGOS = { spotify: siSpotify, soundcloud: siSoundcloud, instagram: siInstagram } satisfies Record<Service, { path: string }>;
+/** The service's own logo. The name is always written next to it. */
+const Logo = ({ service }: { service: Service }) => <svg aria-hidden data-testid={`logo-${service}`} viewBox="0 0 24 24" className="size-6 shrink-0" fill={SERVICE_INFO[service].color}><path d={LOGOS[service].path} /></svg>;
 
 const useConnections = (ownerId: string, userId: string) => useQuery({ queryKey: ["connections", ownerId, userId], queryFn: () => getConnections({ data: { ownerId } }), staleTime: 60_000, retry: false });
 
@@ -31,7 +36,7 @@ function Edit({ service, saved, userId }: { service: Service; saved: Connection 
   const handle = parseHandle(service, text), same = !!saved && handle === saved.handle && audience === saved.audience;
   return (
     <form className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4" onSubmit={(e) => { e.preventDefault(); if (handle && !same) save.mutate(text.trim()); }}>
-      <h2 className="flex items-center gap-2 font-bold"><span aria-hidden className="size-3 rounded-full" style={{ background: info.color }} />{info.name}</h2>
+      <h2 className="flex items-center gap-2 font-bold"><Logo service={service} />{info.name}</h2>
       <input aria-label={`${info.name} profile`} aria-describedby={`${service}-hint`} maxLength={300} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} className="h-11 w-full rounded-md border border-border bg-background px-3 text-base" />
       <p id={`${service}-hint`} className="text-xs text-muted-foreground">{text.trim() && !handle ? `That doesn't look like a ${info.name} profile.` : info.hint}</p>
       <label className="flex flex-wrap items-center gap-2 text-sm">Who can see it<select value={audience} onChange={(e) => setAudience(e.target.value as Audience)} className="h-11 rounded-md border border-border bg-background px-3 text-base"><option value="friends">Friends only</option><option value="everyone">Everyone signed in</option></select></label>

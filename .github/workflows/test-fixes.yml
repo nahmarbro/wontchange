@@ -40,6 +40,8 @@ on:
       - feature/announcement-card
       - fix/no-lights-on-profiles
       - fix/plain-profile-links
+      - feature/connection-logos
+      - feature/new-year
   workflow_dispatch:
 
 permissions:
