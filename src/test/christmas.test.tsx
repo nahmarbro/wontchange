@@ -1,0 +1,76 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ChristmasCard, ChristmasDecor } from "@/components/Christmas";
+import { canOpen, christmasOn, setDecorations, untilMidnight } from "@/lib/christmas";
+
+let path = "/";
+vi.mock("@/components/Composer", () => ({ Composer: ({ startWith }: { startWith?: string }) => <p>composer {startWith}</p> }));
+vi.mock("@tanstack/react-router", () => ({ Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>, useRouterState: () => path }));
+
+beforeEach(() => { localStorage.clear(); setDecorations(true); path = "/"; vi.useFakeTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+const at = (day: number, hour = 12, min = 0, sec = 0) => vi.setSystemTime(new Date(2026, 11, day, hour, min, sec));
+
+it("only the 24th and 25th count, on this phone's clock", () => {
+  expect(christmasOn(new Date(2026, 11, 23, 23, 59, 59))).toBeNull();
+  expect(christmasOn(new Date(2026, 11, 24))).toBe("eve");
+  expect(christmasOn(new Date(2026, 11, 25, 23, 59, 59))).toBe("day");
+  expect(christmasOn(new Date(2026, 11, 26))).toBeNull();
+  expect(christmasOn(new Date(2026, 10, 25))).toBeNull();
+  expect(untilMidnight(new Date(2026, 11, 24, 22, 58, 57))).toEqual([1, 1, 3]);
+});
+
+it("one gift on Christmas Eve, all of them on Christmas", () => {
+  expect(canOpen("eve", [], 1)).toBe(true);
+  expect(canOpen("eve", [1], 1)).toBe(true);
+  expect(canOpen("eve", [1], 0)).toBe(false);
+  expect(canOpen("day", [1], 0)).toBe(true);
+});
+
+it("the other gifts unlock at midnight without a reload, and the card is gone on the 26th", () => {
+  at(24, 23, 59, 58);
+  render(<ChristmasCard />);
+  fireEvent.click(screen.getByRole("button", { name: "Yellow gift" }));
+  expect(screen.getByText("Put a song on for the whole house.")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Pink gift, opens at midnight" }) as HTMLButtonElement).disabled).toBe(true);
+  act(() => { vi.advanceTimersByTime(3000); });
+  expect(screen.getByRole("heading", { name: "Merry Christmas" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Yellow gift, opened" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pink gift" }));
+  at(26, 0, 0, 1);
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(screen.queryByRole("heading")).toBeNull();
+});
+
+it("remembers what was opened", () => {
+  at(24);
+  const first = render(<ChristmasCard />);
+  fireEvent.click(screen.getByRole("button", { name: "Green gift" }));
+  first.unmount();
+  render(<ChristmasCard />);
+  expect(screen.getByRole("button", { name: "Green gift, opened" })).toBeTruthy();
+});
+
+it("posting is for people who are signed in", () => {
+  at(25);
+  const out = render(<ChristmasCard />);
+  expect(screen.queryByRole("button", { name: "Post your Christmas fit" })).toBeNull();
+  out.unmount();
+  render(<ChristmasCard userId="me" />);
+  expect(screen.getByRole("button", { name: "Post your Christmas fit" })).toBeTruthy();
+});
+
+it("snow can be turned off, and stays out of chats and other days", () => {
+  at(24);
+  const { rerender } = render(<><ChristmasDecor /><ChristmasCard /></>);
+  expect(screen.getByTestId("snow")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Turn off snow" }));
+  expect(screen.queryByTestId("snow")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Turn on snow" }));
+  path = "/messages";
+  rerender(<><ChristmasDecor /><ChristmasCard /></>);
+  expect(screen.queryByTestId("snow")).toBeNull();
+  path = "/"; at(27);
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(screen.queryByTestId("snow")).toBeNull();
+});
