@@ -33,6 +33,7 @@ on:
       - fix/live-kicks-and-lag
       - feature/download-page
       - feature/direct-calls
+      - fix/held-profile-pictures
   workflow_dispatch:
 
 permissions:

@@ -43,7 +43,9 @@ type Action =
   | "verify"
   | "unverify"
   | "approve_song"
-  | "reject_song";
+  | "reject_song"
+  | "approve_picture"
+  | "reject_picture";
 const TABS = ["REVIEW", "FLAGS", "REPORTS", "SONGS", "MEMBERS", "LIVES", "COLORS", "ANNOUNCEMENTS"] as const;
 
 function Admin() {
@@ -108,7 +110,7 @@ function Admin() {
 
   const q = queue.data;
   const counts = {
-    REVIEW: q?.pending.length ?? 0,
+    REVIEW: (q?.pending.length ?? 0) + (q?.pictures.length ?? 0),
     FLAGS: q?.flags.length ?? 0,
     REPORTS: q?.reports.length ?? 0,
     SONGS: q?.songs.length ?? 0,
@@ -150,9 +152,30 @@ function Admin() {
 
       {tab === "REVIEW" && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {q?.pending.length === 0 && (
+          {q?.pending.length === 0 && q.pictures.length === 0 && (
             <p className="text-sm text-muted-foreground">Nothing waiting. 🎉</p>
           )}
+          {q?.pictures.map((p) => (
+            <article key={p.id} className="border border-border bg-card">
+              <img src={p.url} alt="" className="max-h-96 w-full object-contain" />
+              <div className="space-y-2 p-4">
+                <p className="text-xs font-bold">
+                  @{p.username ?? "unknown"} · {p.slot === "avatar" ? "profile picture" : "background"}
+                </p>
+                <div className="flex gap-2 pt-2">
+                  <button className={btnPrimary} onClick={() => run.mutate({ action: "approve_picture", id: p.id })}>
+                    APPROVE
+                  </button>
+                  <button className={btn} onClick={() => run.mutate({ action: "reject_picture", id: p.id })}>
+                    REMOVE
+                  </button>
+                  <button className={btn} onClick={() => run.mutate({ action: "suspend", id: p.user_id })}>
+                    PAUSE ACCOUNT
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
           {q?.pending.map((p) => (
             <article key={p.id} className="border border-border bg-card">
               <PostMedia post={p} />

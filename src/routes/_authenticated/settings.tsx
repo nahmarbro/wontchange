@@ -141,6 +141,9 @@ function Settings() {
     },
     onSuccess: ({ result, avatarPath, backgroundPath }) => {
       if (!result.ok) { toast.error(result.message, { duration: 8000 }); return; }
+      // A picture waiting for a mod isn't on the profile yet, so don't show it as if it were.
+      if (result.held.includes("avatar")) avatarPath = undefined;
+      if (result.held.includes("background")) backgroundPath = undefined;
       const savedProfile = {
         ...p,
         ...f,
@@ -160,7 +163,7 @@ function Settings() {
       qc.setQueryData(["profile", savedProfile.username], savedProfile);
       setF({ ...f, username: savedProfile.username });
       setAvatar(null); setBg(null); setMusic(null); setClearBg(false); setClearMusic(false);
-      toast.success(result.message);
+      toast.success(result.message, { duration: result.held.length ? 8000 : 4000 });
       void qc.invalidateQueries({ queryKey: ["profile-id", userId] });
       void qc.invalidateQueries({ queryKey: ["profile", savedProfile.username] });
       void qc.invalidateQueries({ queryKey: profileExtrasQuery(savedProfile.username).queryKey });

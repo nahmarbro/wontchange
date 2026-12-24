@@ -20,7 +20,7 @@ const YES = { post: ["approve_post", "Approve"], flag: ["resolve_flag", "Handled
 const NO = { post: ["remove_post", "Remove"], song: ["reject_song", "Turn down"], server: ["no", "No"], flag: null, report: null } as const;
 
 function Waiting({ item, holder, mine, busy, onClaim, onDo, children }: { item: Item; holder: string | null; mine: boolean; busy: boolean; onClaim: (on: boolean) => void; onDo: (action: string) => void; children?: React.ReactNode }) {
-  const taken = !!holder && !mine, no = NO[item.kind];
+  const taken = !!holder && !mine, yes = item.picture ? (["approve_picture", "Approve"] as const) : YES[item.kind], no = item.picture ? (["reject_picture", "Turn down"] as const) : NO[item.kind];
   return (
     <li className={`rounded-3xl border p-5 ${item.urgent ? "border-[#ff4d5e]" : "border-border"} bg-card`}>
       <p className="flex flex-wrap items-baseline gap-x-2"><strong className="font-display text-lg font-extrabold">{item.title}</strong>{item.urgent && <span className="rounded-full bg-[#c8102e] px-2.5 py-0.5 text-xs font-bold text-white">Serious</span>}{item.at && <time dateTime={item.at} className="text-sm text-muted-foreground">{ago(item.at)}</time>}</p>
@@ -29,7 +29,7 @@ function Waiting({ item, holder, mine, busy, onClaim, onDo, children }: { item: 
       {children}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {taken ? <p className="text-sm font-bold">@{holder} has this one</p> : mine ? <>
-          <button type="button" disabled={busy} onClick={() => onDo(YES[item.kind][0])} className={solid}>{YES[item.kind][1]}</button>
+          <button type="button" disabled={busy} onClick={() => onDo(yes[0])} className={solid}>{yes[1]}</button>
           {no && <button type="button" disabled={busy} onClick={() => onDo(no[0])} className={line}>{no[1]}</button>}
           <button type="button" disabled={busy} onClick={() => onClaim(false)} className="min-h-11 px-2 text-sm text-muted-foreground underline">Let go</button>
         </> : <button type="button" disabled={busy} onClick={() => onClaim(true)} className={solid}>I got this</button>}
@@ -121,6 +121,7 @@ export function BackstagePage({ userId }: { userId: string }) {
               const held = b.claims.find((c) => c.kind === item.kind && c.id === item.id), song = item.kind === "song" ? q?.songs.find((s) => s.id === item.id) : null;
               const post = item.kind === "post" ? queue.data?.pending.find((p) => p.id === item.id) : null;
               return <Waiting key={`${item.kind} ${item.id}`} item={item} holder={held?.username ?? null} mine={held?.user_id === userId} busy={claim.isPending || work.isPending} onClaim={(on) => claim.mutate({ item, on })} onDo={(action) => work.mutate({ item, action })}>
+                {held?.user_id === userId && item.picture && <img src={item.picture} alt={item.title} className="mt-3 max-h-80 max-w-full rounded-2xl object-contain" />}
                 {held?.user_id === userId && post && <div className="mt-3 max-w-xs overflow-hidden rounded-2xl"><PostMedia post={post} /></div>}
                 {held?.user_id === userId && song?.url && <div className="mt-3"><MusicBar url={song.url} title={song.title} /></div>}
               </Waiting>;
