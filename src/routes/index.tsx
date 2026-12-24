@@ -9,6 +9,7 @@ import { profileByIdQuery } from "@/lib/profiles";
 import { Pin, Plus } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
+import { ChristmasCard } from "@/components/Christmas";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
 import { LivePanel } from "@/components/Live";
@@ -91,6 +92,7 @@ function Feed() {
       )}
       {composing && user && <div className="mt-6"><Composer userId={user.id} onDone={() => setComposing(false)} /></div>}
 
+      <ChristmasCard userId={user?.id ?? null} />
       {user && <TurnOnAlerts />}
       {user && <LivePanel userId={user.id} />}
       {user && <NextPlan userId={user.id} />}
