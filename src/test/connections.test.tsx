@@ -13,6 +13,9 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: h.rpc } }));
 vi.mock("@/lib/moderation.server", () => ({ moderate: h.moderate }));
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ConnectionsEditor } from "@/components/Connections";
 import { connectionUrl, parseHandle } from "@/lib/connections";
 import { saveConnection } from "@/lib/connections.functions";
 import { DEFAULT_PREFS, keyName, readPrefs } from "@/lib/live-prefs";
@@ -43,4 +46,11 @@ it("ignores broken or strange saved voice settings", () => {
   const p = readPrefs(JSON.stringify({ micVolume: 900, speakerVolume: "loud", echo: false, mic: null, people: { a: 40, b: "x", c: -1 }, extra: 1 }));
   expect(p).toEqual({ ...DEFAULT_PREFS, micVolume: 200, echo: false, people: { a: 40 } });
   expect(keyName("KeyV")).toBe("V"); expect(keyName("ControlLeft")).toBe("Control Left");
+});
+
+it("shows each service's logo in settings", () => {
+  const qc = new QueryClient();
+  qc.setQueryData(["connections", "me", "me"], []);
+  render(<QueryClientProvider client={qc}><ConnectionsEditor userId="me" /></QueryClientProvider>);
+  for (const service of ["spotify", "soundcloud", "instagram"]) expect(screen.getByTestId(`logo-${service}`).querySelector("path")?.getAttribute("d")?.length).toBeGreaterThan(100);
 });

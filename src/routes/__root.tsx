@@ -16,6 +16,7 @@ import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
 import { CallDock } from "@/components/CallDock";
+import { NewYearMidnight } from "@/components/NewYear";
 import { InviteClaim } from "@/components/Circle";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
@@ -185,6 +186,7 @@ function RootComponent() {
         <LiveDock />
         <CallDock />
         <AppAnnouncementBanner />
+        <NewYearMidnight />
         <Toaster position="top-center" />
       </BagProvider>
     </QueryClientProvider>

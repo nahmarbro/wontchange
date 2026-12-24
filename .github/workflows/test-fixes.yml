@@ -33,6 +33,16 @@ on:
       - fix/live-kicks-and-lag
       - feature/download-page
       - feature/direct-calls
+      - fix/held-profile-pictures
+      - feature/custom-tags
+      - fix/lives-stay-open
+      - feature/verify-application
+      - feature/announcement-card
+      - fix/no-lights-on-profiles
+      - fix/plain-profile-links
+      - feature/connection-logos
+      - feature/new-year
+      - remove-christmas
   workflow_dispatch:
 
 permissions:

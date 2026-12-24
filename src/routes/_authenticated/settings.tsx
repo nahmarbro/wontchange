@@ -19,6 +19,7 @@ import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
 import { OwnerSettings } from "@/components/OwnerSettings";
 import { useLookOf } from "@/lib/owner";
 import { BadgeChoice } from "@/components/BadgeChoice";
+import { MyTag } from "@/components/Tags";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
@@ -141,6 +142,9 @@ function Settings() {
     },
     onSuccess: ({ result, avatarPath, backgroundPath }) => {
       if (!result.ok) { toast.error(result.message, { duration: 8000 }); return; }
+      // A picture waiting for a mod isn't on the profile yet, so don't show it as if it were.
+      if (result.held.includes("avatar")) avatarPath = undefined;
+      if (result.held.includes("background")) backgroundPath = undefined;
       const savedProfile = {
         ...p,
         ...f,
@@ -160,7 +164,7 @@ function Settings() {
       qc.setQueryData(["profile", savedProfile.username], savedProfile);
       setF({ ...f, username: savedProfile.username });
       setAvatar(null); setBg(null); setMusic(null); setClearBg(false); setClearMusic(false);
-      toast.success(result.message);
+      toast.success(result.message, { duration: result.held.length ? 8000 : 4000 });
       void qc.invalidateQueries({ queryKey: ["profile-id", userId] });
       void qc.invalidateQueries({ queryKey: ["profile", savedProfile.username] });
       void qc.invalidateQueries({ queryKey: profileExtrasQuery(savedProfile.username).queryKey });
@@ -211,6 +215,7 @@ function Settings() {
             </div>
           </div>
           {p.verified && <BadgeChoice userId={p.id} />}
+          {p.verified && <MyTag userId={p.id} />}
           {p.suspended && <p className="mt-4 border border-destructive p-3 text-sm">Your account is paused while our safety team reviews it.</p>}
           <label className="mt-5 flex items-center gap-3 rounded-full bg-muted px-4 py-3">
             <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

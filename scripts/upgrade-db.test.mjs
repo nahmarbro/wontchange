@@ -937,3 +937,56 @@ test("Backstage: staff only, everything written down, and nobody acts on somebod
     await db.close();
   }
 });
+
+test("Anybody can apply for verification, and only staff can answer", async () => {
+  const db = new PGlite();
+  const mar = "10000000-0000-4000-8000-000000000001", bo = "10000000-0000-4000-8000-000000000002", yut = "10000000-0000-4000-8000-000000000003";
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
+      create table public.profiles (id uuid primary key, username text, verified boolean not null default false, suspended boolean not null default false);
+      create table public.said (action text, about uuid);
+      create function public.wc61_assert_active() returns void language sql as 'select';
+      create function public.wc92_rank(u uuid) returns int language sql as $$ select case when u in ('${mar}', '${yut}') then 3 else 0 end $$;
+      create function public.wc92_add(a uuid, b text, c uuid, d text) returns void language sql as 'insert into public.said values (b, c)';
+      insert into public.profiles (id, username) values ('${mar}', 'mar'), ('${bo}', 'bo'), ('${yut}', 'yut');
+      grant usage on schema public, auth to anon, authenticated;
+    `);
+    await db.exec(await readSql("verify-apply.sql"));
+    const as = async (role, who, sql) => {
+      await db.exec(`select set_config('request.jwt.claim.sub', '${who}', false); set role ${role}`);
+      try { return (await db.query(`select ${sql} as r`)).rows[0].r; } finally { await db.exec("reset role"); }
+    };
+    const why = "I post fits every single day and help new people out.";
+    const apply = (more = {}) => as("anon", "", `public.wc94_apply('${JSON.stringify({ username: " @BO ", standing: "creator", reason: why, link: "", ...more })}'::jsonb)`);
+    await assert.rejects(apply({ username: "nobody" }), /No Wontchange account/);
+    await assert.rejects(apply({ reason: "please" }), /little more/);
+    await assert.rejects(apply({ standing: "owner" }), /describes you/);
+    await assert.rejects(apply({ link: "javascript:alert(1)" }), /link/);
+    const code = await apply({ link: "https://a.co/bo" });
+    assert.equal((await as("anon", "", `public.wc94_status('${code}')`)).state, "waiting");
+    await assert.rejects(as("anon", "", "(select count(*) from public.wc94_applications)"), /permission denied/);
+    await assert.rejects(as("anon", "", "public.wc94_queue()"), /permission denied/);
+    assert.equal(await as("authenticated", bo, "public.wc94_queue()"), null);
+    const [first] = await as("authenticated", mar, "public.wc94_queue()");
+    assert.equal(first.token, undefined);
+    const answer = (who, id, yes, note = "") => as("authenticated", who, `public.wc94_answer('${id}', ${yes}, '${note}')::text`);
+    await assert.rejects(answer(bo, first.id, true), /Staff only/);
+    await answer(mar, first.id, false, "Post more first");
+    assert.equal((await as("anon", "", `public.wc94_status('${code}')`)).note, "Post more first");
+    await assert.rejects(answer(mar, first.id, true), /already answered/);
+    const again = await apply(); await apply(); await apply();
+    await assert.rejects(apply(), /waiting for an answer/);
+    await answer(yut, (await as("authenticated", mar, "public.wc94_queue()"))[0].id, true);
+    assert.equal((await as("anon", "", `public.wc94_status('${again}')`)).state, "approved");
+    assert.deepEqual(await as("authenticated", mar, "public.wc94_queue()"), []);
+    await assert.rejects(apply(), /already verified/);
+    await apply({ username: "yut" });
+    await assert.rejects(answer(yut, (await as("authenticated", mar, "public.wc94_queue()"))[0].id, true), /Somebody else/);
+    assert.deepEqual((await db.query("select action from public.said")).rows.map((r) => r.action), ["verify_no", "verify"]);
+  } finally {
+    await db.close();
+  }
+});

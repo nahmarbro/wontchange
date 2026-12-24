@@ -322,3 +322,22 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Mods used to be able to pause anybody, the owner included, and a co-owner could change the owner's role. `wc92_may_act()` now stops both: you can only act on somebody below you.
 - Mod of the week counts answered queue items only, Monday to Monday UTC, and never the owner. The spotlight lasts 24 hours, one pick per person a week.
 - Not built yet: staff notes, a staff chat, a list of new members, staff votes, confetti in lives, and badges.
+
+## Claude update: pictures wait for a mod when the checker is down (2026-12-24)
+- Profile pictures and backgrounds used to be thrown away whenever the picture check couldn't run, most likely because Workers AI's free daily allowance (10,000 neurons, back at 00:00 UTC) had run out. Now the rest of the profile saves and the picture waits for staff, like held posts.
+- `held-pictures.server.ts` keeps them as open `moderation_flags` rows: source `held picture:avatar` or `held picture:background`, the path in `excerpt`. No database change. They show in Backstage and in the Safety Center's REVIEW tab. The old picture stays until somebody approves the new one, and a newer upload replaces one that's waiting.
+- Pictures the checker does look at and blocks are still blocked. Public live picture checks share the same daily allowance (up to 20 a day, `wc70_settings.day_checks`).
+- `live-checks.sql` (run after live-steady.sql and co-owner.sql): the owner chose lighter checks on public video lives, one every 10 minutes and 20 a day. Running out never closes a live or blocks a new one. A check that sees something bad, reports, and staff still end lives. This replaces the older numbers above.
+
+## Claude update: custom tags (2026-12-24)
+- `/tags` is the owner's own tab (not co-owners, not staff). `tags.sql` (`wc93_`, run after owner.sql, co-owner.sql and backstage.sql) checks `wc82_is_top()` on every change.
+- Only verified members can have one. Losing the check mark hides the tag without deleting it. The owner and co-owners keep using Owner settings.
+- What a tag can come with: moving name, profile entrance, entrance when they go up in a live, moving glow, picking their own colors, changing their own words. None of it gives any staff power.
+- `useAnyLook()` in `tags.ts` is for drawing somebody. `useLookOf()` and `useLooks()` in `owner.ts` still mean "runs the app" and gate things, so never add members to them.
+- Words a member picks only go in through `saveMyTagWords` (safety check, no staff-sounding words); `wc93_my_words()` is service role only.
+
+## Claude update: applying for verification (2026-12-24)
+- `public/verify.html` is a plain page outside React, like the download page. Nobody signs in. Link people to `/verify.html` on the Worker's address, because app.wontchange.com drops the path.
+- `verify-apply.sql` (`wc94_`, run after backstage.sql): anonymous visitors can only call `wc94_apply()` and `wc94_status()`. The status needs a private code, kept on their phone and in their status link.
+- Nobody proves the account is theirs. Staff check that when they answer, in the Safety Center's APPLICATIONS tab. Approving verifies the account that was named, never whoever sent it.
+- Web addresses in announcements can be tapped now, and only announcements that mention the holidays get the Christmas look.
