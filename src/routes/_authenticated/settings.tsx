@@ -19,6 +19,7 @@ import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
 import { OwnerSettings } from "@/components/OwnerSettings";
 import { useLookOf } from "@/lib/owner";
 import { BadgeChoice } from "@/components/BadgeChoice";
+import { MyTag } from "@/components/Tags";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
@@ -214,6 +215,7 @@ function Settings() {
             </div>
           </div>
           {p.verified && <BadgeChoice userId={p.id} />}
+          {p.verified && <MyTag userId={p.id} />}
           {p.suspended && <p className="mt-4 border border-destructive p-3 text-sm">Your account is paused while our safety team reviews it.</p>}
           <label className="mt-5 flex items-center gap-3 rounded-full bg-muted px-4 py-3">
             <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
