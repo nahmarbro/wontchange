@@ -119,3 +119,28 @@ describe("free Workers AI image review fallback", () => {
     expect(run.mock.calls.filter(([model]) => String(model).includes("llama-4-scout"))).toHaveLength(0);
   });
 });
+
+describe("lighter on looks, strict on harm", () => {
+  beforeEach(() => { review.mockReset(); review.mockRejectedValue(new Error("no key")); });
+  afterEach(() => { configureWorkersSafetyAI(undefined); });
+  const says = async (answer: unknown) => {
+    configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: JSON.stringify(answer) }) });
+    return moderate("x", [attachment], { requireMediaReview: true, workersImageReview: true });
+  };
+  it("lets a picture through when it is only dark or edgy", async () => {
+    for (const answer of [
+      { allowed: false, severity: "low", categories: ["violence"], reason: "Staged bloody lips" },
+      { allowed: true, severity: "low", categories: ["violence"], reason: "Holding a prop gun" },
+      { allowed: false, severity: "low", categories: [], reason: "Smoking" },
+      { allowed: true, severity: "low", categories: ["self_harm"], reason: "A drawing of someone crying" },
+    ]) expect(await says(answer)).toMatchObject({ allowed: true, severity: "none", categories: [], needsReview: false });
+  });
+  it("still blocks children, sex, hate and bullying at any level, and real violence", async () => {
+    for (const c of ["child_safety", "sexual", "hate", "harassment", "spam"]) for (const allowed of [true, false])
+      expect((await says({ allowed, severity: "low", categories: ["violence", c], reason: "" })).allowed).toBe(false);
+    for (const severity of ["high", "critical"]) expect((await says({ allowed: true, severity, categories: ["violence"], reason: "" })).allowed).toBe(false);
+    expect((await says({ allowed: false, severity: "low", categories: ["self_harm"], reason: "" })).allowed).toBe(false);
+    expect((await says({ allowed: false, severity: "low", categories: ["drug_sales"], reason: "" })).allowed).toBe(false);
+    expect((await says({ allowed: false, severity: "low", reason: "" })).allowed).toBe(false);
+  });
+});

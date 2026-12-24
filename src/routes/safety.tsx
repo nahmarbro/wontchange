@@ -18,7 +18,7 @@ const RULES = [
   ["Protect kids. Always.", "Any content that sexualizes, exploits or endangers a child is blocked instantly, the account is paused, and our team reviews it for reporting to authorities."],
   ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
   ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves."],
-  ["Keep it kid-friendly.", "No nudity, sexual content, gore or graphic violence."],
+  ["Keep it kid-friendly.", "No nudity, sexual content, real gore or threats. Fashion, art, costumes, fake blood and props are fine."],
   ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets from your parents, tell a trusted adult and report them."],
   ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
 ];
