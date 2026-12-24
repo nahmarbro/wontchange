@@ -58,16 +58,16 @@ export const getFeed = createServerFn({ method: "GET" })
     return toFeedPosts(rows ?? [], !data.username && !data.tag && !data.q);
   });
 
-/** The post the owner keeps at the top of the feed, if there is one. */
-export const getPinnedPost = createServerFn({ method: "GET" }).handler(async () => {
+/** The posts the owner and co-owners keep at the top of the feed, the owner's first. */
+export const getPinnedPosts = createServerFn({ method: "GET" }).handler(async () => {
   const db = await admin();
   const { POST_SELECT, toFeedPosts } = await import("./posts.server");
-  const look = await (db as unknown as import("@supabase/supabase-js").SupabaseClient).rpc("wc81_look");
-  const id = (look.data as { post?: string | null } | null)?.post;
-  if (look.error || !id) return null;
-  const { data, error } = await db.from("posts").select(POST_SELECT).eq("id", id).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
-  if (error) { logReadError("getPinnedPost", error); return null; }
-  return (await toFeedPosts(data ?? [], true))[0] ?? null;
+  const looks = await (db as unknown as import("@supabase/supabase-js").SupabaseClient).rpc("wc82_looks");
+  const ids = ((looks.data ?? []) as { post?: string | null }[]).flatMap((look) => look.post ?? []);
+  if (looks.error || !ids.length) return [];
+  const { data, error } = await db.from("posts").select(POST_SELECT).in("id", ids).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
+  if (error) { logReadError("getPinnedPosts", error); return []; }
+  return (await toFeedPosts(data ?? [], true)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
 });
 
 export const APP_UPDATE_TAG = "appupdate";
@@ -82,7 +82,11 @@ export const publishAppAnnouncement = createServerFn({ method: "POST" })
     const db = await admin();
     const ownerDb = context.supabase as unknown as import("@supabase/supabase-js").SupabaseClient;
     const { data: owner, error: ownerError } = await ownerDb.rpc("wc_is_owner", { _uid: context.userId });
-    if (ownerError || owner !== true) return { ok: false, message: "Only the app owner can publish here." };
+    if (ownerError || owner !== true) {
+      // Co-owners can message everyone too.
+      const { data: runs, error: runsError } = await ownerDb.rpc("wc82_runs_app");
+      if (runsError || runs !== true) return { ok: false, message: "Only the app owner can publish here." };
+    }
 
     const { data: profile, error: profileError } = await db.from("profiles")
       .select("suspended")

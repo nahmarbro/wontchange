@@ -34,7 +34,7 @@ import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRol
 import { ProfileActions, ProfilePicture, ProfilePosts, ProfileTabs, type PostsView, type ProfileTab } from "@/components/ProfileParts";
 import { Entrance } from "@/components/Entrance";
 import { OwnerName } from "@/components/OwnerName";
-import { useOwnerLook } from "@/lib/owner";
+import { useLookOf } from "@/lib/owner";
 import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
   loader: async ({ context, params }) => {
@@ -85,13 +85,13 @@ function ProfilePage() {
   const [tab, setTab] = useState<ProfileTab>("posts");
   const [view, setView] = useState<PostsView>("full");
   const { user } = useUser();
-  const look = useOwnerLook();
   // Whose entrance already played, so changing tabs doesn't play it again.
   const [greeted, setGreeted] = useState<string | null>(null);
   // An old look being shown in place of the current one.
   const [era, setEra] = useState<Era | null>(null);
   useEffect(() => { setTab("posts"); setEra(null); }, [u]);
   const { data: p } = useSuspenseQuery(profileQuery(u));
+  const look = useLookOf(p?.id);
   const { data: posts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
   const { data: stories = [] } = useQuery(storiesQuery(u));
   const { data: extras } = useQuery(profileExtrasQuery(u));
@@ -184,7 +184,7 @@ function ProfilePage() {
           <div className="absolute inset-0 bg-background opacity-25 sm:opacity-[0.48]" />
         </div>
       )}
-      {look?.profile && look.id === p.id && greeted !== p.id && <div className="pointer-events-none fixed inset-0 z-50"><Entrance name={name} colors={look.colors} onDone={() => setGreeted(p.id)} /></div>}
+      {look?.profile && greeted !== p.id && <div className="pointer-events-none fixed inset-0 z-50"><Entrance name={look.called ?? name} colors={look.colors} onDone={() => setGreeted(p.id)} /></div>}
       {era && <EraBanner key={era.id} era={era} userId={p.id} own={ownProfile} onClose={() => setEra(null)} />}
       <main className="mx-auto max-w-5xl px-4 pb-14 pt-8 sm:px-12 sm:pt-14">
         <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-8">

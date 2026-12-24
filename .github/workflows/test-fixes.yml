@@ -24,6 +24,7 @@ on:
       - feature/live
       - feature/slick-profiles
       - feature/fit-challenges-look
+      - feature/co-owner-settings
   workflow_dispatch:
 
 permissions:

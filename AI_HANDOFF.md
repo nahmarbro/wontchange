@@ -244,3 +244,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Fit: `FitBoard.tsx` has the gold hero, the podium and the hall of fame. `FitBattle.tsx` is red against blue. Tapping a photo opens the whole post (`PostPeek.tsx`).
 - Challenges: tickets with a live countdown. "I'm in" opens the normal composer with the hashtag typed in (`startWith`). Prompts still come from the UTC date; nothing new is stored.
 - Job and interest tags on profiles follow the profile's own colors now, and the badge has a thin shadow so white ones show on light profiles.
+
+## Claude update: co-owner settings (2026-12-23)
+- `co-owner.sql` (runs after owner.sql and the live files): `wc82_co_owners` has one row per co-owner with their own look, entrance name (`called`), pinned post and sign in dots. @change is the first. Only SQL can add or remove one.
+- `wc70_is_owner()` now means "owner or co-owner", so every live rule covers both. `wc82_is_top()` is the one owner: only they can mute a co-owner or take one off, and a co-owner can't do that to them. Everybody in a live is always told who came in (`extras.bosses`): keep it that way.
+- The app reads `wc82_looks()` (a list, owner first). `wc81_set()` changes only the caller's own row. `wc81_look()` and `extras.boss` stay for old open tabs.
+- Pinned posts at the top of the feed can now be one each. Co-owner dots mix with the owner's on the sign in page.
+- `wc_is_owner()` (the admin page) is still the owner alone.

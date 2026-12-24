@@ -16,7 +16,7 @@ import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontcha
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ProfileMusicLinkEditor } from "@/components/ProfileMusicLinkEditor";
 import { OwnerSettings } from "@/components/OwnerSettings";
-import { useOwnerLook } from "@/lib/owner";
+import { useLookOf } from "@/lib/owner";
 import { BadgeChoice } from "@/components/BadgeChoice";
 import { ConnectionsEditor } from "@/components/Connections";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
@@ -94,7 +94,7 @@ function Settings() {
   const mine = useQuery({ queryKey: ["my-posts", userId], queryFn: () => loadMine() });
   const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
   const [section, setSection] = useState<Section | null>(null);
-  const isOwner = useOwnerLook()?.id === userId;
+  const runs = useLookOf(userId), isOwner = !!runs;
   const [query, setQuery] = useState("");
 
   const [f, setF] = useState({ username: "", display_name: "", bio: "", theme_bg: "#111111", theme_fg: "#f5f5f5", theme_accent: "#4da3ff", theme_card: "#1c1c1c", music_title: "" });
@@ -173,7 +173,7 @@ function Settings() {
   if (!p) return <main className="p-10 text-sm text-muted-foreground">Your profile is still being set up. Refresh in a moment.</main>;
 
   const rows: { id: Section | "boards" | "challenges" | "fit"; group: string; label: string; hint: string; icon: ReactNode; to?: "/boards" | "/challenges" | "/fit" }[] = [
-    ...(isOwner ? [{ id: "owner" as const, group: "Only you", label: "Owner settings", hint: "Your look, your lives and the whole app", icon: <Crown className="size-6" aria-hidden="true" /> }] : []),
+    ...(runs ? [{ id: "owner" as const, group: "Only you", label: runs.top ? "Owner settings" : "Co-owner settings", hint: "Your look, your lives and the whole app", icon: <Crown className="size-6" aria-hidden="true" /> }] : []),
     { id: "profile", group: "Your account", label: "Edit profile", hint: "Picture, name, bio and profile song", icon: <User className="size-6" aria-hidden="true" /> },
     { id: "appearance", group: "Your account", label: "Colors & background", hint: "Themes, colors and a background picture", icon: <Palette className="size-6" aria-hidden="true" /> },
     { id: "connections", group: "Your account", label: "Connections", hint: "Spotify, SoundCloud and Instagram on your profile", icon: <Link2 className="size-6" aria-hidden="true" /> },

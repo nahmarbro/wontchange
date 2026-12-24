@@ -7,7 +7,7 @@ import { resetPhonePassword } from "@/lib/wontchange-v64-phone.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { hasLeaked, LEAKED } from "@/lib/leaked-password";
-import { useOwnerLook } from "@/lib/owner";
+import { useLooks } from "@/lib/owner";
 import { PolkaDots } from "@/components/PolkaDots";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
 export const Route = createFileRoute("/auth")({
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/auth")({
 const field = "w-full rounded-xl border border-border bg-card px-4 py-3 text-base focus-visible:border-foreground focus-visible:outline-hidden sm:text-sm";
 function Auth() {
   const navigate = useNavigate();
-  const dots = useOwnerLook()?.dots;
+  const looks = useLooks(), dots = looks.length ? looks.flatMap((look) => look.dots) : undefined;
   const resetPhone = useServerFn(resetPhonePassword);
   const phoneRecoveryAvailable = usePhoneRecoveryEnabled();
   const [interactive, setInteractive] = useState(false);

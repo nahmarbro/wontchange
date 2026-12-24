@@ -544,13 +544,29 @@ it("lets the host leave without ending it, and offers people their spot back whe
 });
 
 it("gives the owner the host's controls in somebody else's live, and tells everybody they're there", () => {
-  room(state({ owner: true, staff: true }, { asking: [{ user_id: "w", username: "wendy", avatar_url: null }], people: [], extras: { slow: 0, pinned: null, vote: null, up: "nova", boss: "mar" } }), "mar");
+  room(state({ owner: true, staff: true }, { asking: [{ user_id: "w", username: "wendy", avatar_url: null }], people: [], extras: { slow: 0, pinned: null, vote: null, up: "nova", bosses: [{ id: "me", username: "mar" }] } }), "mar");
   expect(screen.getByText("You can go up any time.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "End live" })).toBeInTheDocument();
   fireEvent.click(screen.getByText("1 wants to join"));
   expect(screen.getByRole("button", { name: "Let in" })).toBeInTheDocument();
   cleanup();
-  room(state({}, { extras: { slow: 0, pinned: null, vote: null, boss: "mar" } }));
+  room(state({}, { extras: { slow: 0, pinned: null, vote: null, bosses: [{ id: "m", username: "mar" }] } }));
   expect(screen.getByText(/runs Wontchange, is here/)).toBeInTheDocument();
   expect(screen.queryByText("End live")).toBeNull();
+});
+
+it("plays a co-owner's entrance with their own name when they come in, but not when they were already here", async () => {
+  const jaedn = { id: "c", username: "change", top: false, called: "jaedn", auto_pin: true, entrance: true, glow: true, name: true, tag: "CO-OWNER", profile: true, colors: ["#111111", "#222222", "#333333"], dots: [], post: null };
+  answers.wc82_looks = [jaedn];
+  const now = state({}, { extras: { slow: 0, pinned: null, vote: null, bosses: [] } });
+  const view = room(now);
+  now.extras = { ...now.extras, bosses: [{ id: "c", username: "change" }] };
+  view.resize(false);
+  expect(await screen.findByText("jaedn")).toBeInTheDocument();
+  expect(screen.getByText("is here")).toBeInTheDocument();
+  expect(screen.getByText(/helps run Wontchange, is here/)).toBeInTheDocument();
+  cleanup();
+  room(now);
+  expect(await screen.findByText(/helps run Wontchange, is here/)).toBeInTheDocument();
+  expect(screen.queryByText("jaedn")).toBeNull();
 });
