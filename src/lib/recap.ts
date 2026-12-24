@@ -89,7 +89,7 @@ export async function drawRecap(r: Recap): Promise<Blob> {
   for (const [text, y] of [["My", 330], ["2026", 490]] as const) { ctx.strokeText(text, PAD - 6, y); ctx.fillText(text, PAD - 6, y); }
   const lines = recapLines(r);
   lines.forEach((line, i) => {
-    const y = 700 + i * 150;
+    const y = 660 + i * 140;
     ctx.fillStyle = "#ffd400"; fit(line.big, 800, 130, display, 460); ctx.fillText(line.big, PAD, y);
     const x = PAD + ctx.measureText(line.big).width + 28;
     ctx.fillStyle = "#ffffff"; fit(line.small, 700, 48, body, W - PAD - x); ctx.fillText(line.small, x, y);
