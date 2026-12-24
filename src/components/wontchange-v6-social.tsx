@@ -1199,7 +1199,7 @@ export function MessagesPanel(
         await loadRooms();
         if (activeRef.current) await loadMessages(activeRef.current);
       });
-    const poll = setInterval(refresh, 15000);
+    const poll = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
     window.addEventListener("focus", refresh);
     const ch = db
       .channel?.(`wc6-inbox-${p.currentUserId}`)

@@ -79,8 +79,9 @@ export function NotificationsPanel({
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 15000);
     const focus = () => void load();
+    // New ones arrive by themselves. This is only for when that connection drops.
+    const timer = setInterval(() => { if (!document.hidden) focus(); }, 45000);
     window.addEventListener("focus", focus);
     const ch = client
       .channel?.(`wc61-activity-${currentUserId}`)
@@ -227,7 +228,8 @@ export function useActivityBadges(client: Client, currentUserId: string | null) 
     };
     const focus = () => void refresh();
     void refresh();
-    const timer = setInterval(focus, 15000);
+    // New ones arrive by themselves. This is only for when that connection drops.
+    const timer = setInterval(() => { if (!document.hidden) focus(); }, 30000);
     window.addEventListener("focus", focus);
     window.addEventListener("wc61:activity", focus);
     const ch = client

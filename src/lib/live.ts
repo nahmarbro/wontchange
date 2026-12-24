@@ -15,7 +15,7 @@ export type LiveState = {
   people: { user_id: string; username: string; helper?: boolean }[] | null;
   chat: { id: string; user_id: string; username: string; avatar_url: string | null; body: string }[];
 };
-export type LiveBeat = LiveState | { over: string };
+export type LiveBeat = LiveState | { over: string; /** Another of your own open copies has it now. */ moved?: boolean };
 export type LiveListing = { id: string; title: string; is_public: boolean; voice: boolean; mine: boolean; username: string; avatar_url: string | null; reports: number; watching: number; pinned?: boolean; movie?: boolean };
 export type LiveList = { can_public: boolean; on: boolean; /** Only the owner can pin, and only their own live. */ can_pin?: boolean; lives: LiveListing[] };
 export type LiveStaffState = { admin: boolean; lives_on: boolean; public_on: boolean; month_gb: number; used_gb: number; checks_left: number; adults: { id: string; username: string }[] };

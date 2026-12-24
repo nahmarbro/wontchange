@@ -156,13 +156,13 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
   const navigate = useNavigate();
   const qc = useQueryClient();
   const room = useLiveRoom(liveId, userId);
-  const { state, over, checkNo, refresh, takeCamera, dropCamera } = room;
+  const { state, over, checkNo, refresh, nudge, giveUpSpot, takeCamera, dropCamera } = room;
   const stage = useRef<HTMLDivElement>(null);
   const done = useRef(false);
   const leave = () => { void qc.invalidateQueries({ queryKey: ["lives", userId] }); leaveLive(); if (!mini) void navigate({ to: "/" }); };
   const hosting = !!state?.me.host && !over;
   useEffect(() => setHosting(liveId, hosting), [liveId, hosting]);
-  const work = useMutation({ mutationFn: (job: () => Promise<unknown>) => job(), onSuccess: refresh, onError: problem });
+  const work = useMutation({ mutationFn: (job: () => Promise<unknown>) => job(), onSuccess: nudge, onError: problem });
 
   useEffect(() => {
     if (handoff?.id !== liveId) return;
@@ -182,9 +182,9 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
   const emptySpot = !!state && !state.me.host && state.me.role === "stage" && !room.mine;
   useEffect(() => {
     if (!emptySpot) return;
-    const t = setTimeout(() => void liveRpc("wc70_leave", { p_live: liveId, p_gone: true }).then(refresh, () => undefined), 2500);
+    const t = setTimeout(() => void giveUpSpot(), 2500);
     return () => clearTimeout(t);
-  }, [emptySpot, liveId, refresh]);
+  }, [emptySpot, giveUpSpot]);
   // Shows the live on the lock screen, and tells the phone that sound is meant to keep playing.
   const title = state?.title, host = state?.host.username;
   useEffect(() => {
@@ -251,7 +251,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     setCamera: (on) => work.mutate(() => room.setCamera(on).catch((e: unknown) => { if (e instanceof BackgroundError) throw e; throw new Error("Couldn't turn your camera on. Check that your browser is allowed to use it."); })),
     flip: () => { void room.flip().catch((e: unknown) => problem(e instanceof BackgroundError ? e : new Error("Couldn't switch cameras."))); },
     heart: room.heart,
-    say: (body) => sayInLive({ data: { liveId, body } }).then(() => { refresh(); return true; }, (e: unknown) => { problem(e); return false; }),
+    say: (body) => sayInLive({ data: { liveId, body } }).then(() => { nudge(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
   return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} />;

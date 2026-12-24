@@ -273,3 +273,11 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 ## Claude update: album covers (2026-12-23)
 - `track-covers.sql`: one cover per library song in `wc85_track_covers`, pictures in the public `track-covers` bucket. Neither can be written from a browser: `setTrackCover` runs the safety check and saves the same picture it checked. Keep it that way.
 - Whoever added the song can change its cover, and so can the owner and co-owners. Covers show on the sleeve and in the middle of every record on /music.
+
+## Claude update: kicked out of lives, and lag (2026-12-23)
+- Why people were kicked: an old copy of the app left open (a Safari tab behind the Home Screen app) kept checking in every 20 seconds, saw them on the panel without a camera of its own, and gave up the spot for them. `live-steady.sql` (run after one-live.sql): the copy in charge sends `p_copy` on every `wc70_beat()` and `wc70_leave()`, and the database turns every other copy away. The check-in itself is now `wc86_beat()`, private; edit that one, not live.sql's `wc70_beat()`.
+- Leaving the app for a moment no longer says goodbye. 15 quiet seconds hides you, and the spot is kept for 10 minutes.
+- `live-media.ts`: every request gives up after 12 seconds, a failed first connection is tried again, and three failures in a row start a new connection.
+- Chat, mutes and votes nudge everybody over a Supabase broadcast channel (`live-<id>`), so they show right away. It carries no content. The 3 second check-in is still what decides everything.
+- Supabase says SIGNED_IN every time the app comes back to the front. `__root.tsx` used to reload every query on it; now only when the person changes.
+- `stable-links.ts`: a refresh keeps the signed link already on screen while it has 10 minutes left, so pictures aren't downloaded again.

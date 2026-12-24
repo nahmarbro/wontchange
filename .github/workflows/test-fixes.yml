@@ -30,6 +30,7 @@ on:
       - feature/people-songs
       - feature/bag-checkout
       - feature/album-covers
+      - fix/live-kicks-and-lag
   workflow_dispatch:
 
 permissions:

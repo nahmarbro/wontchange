@@ -9,7 +9,12 @@ function whoAmI() {
   if (asked && Date.now() - asked.at < SHARE_MS) return asked.answer;
   const mine = { at: Date.now(), answer: Promise.resolve<User | null>(null) };
   const forget = () => { if (asked === mine) asked = null; };
-  mine.answer = supabase.auth.getUser().then(({ data, error }) => { if (error) forget(); return data.user; }, (error: unknown) => { forget(); throw error; });
+  mine.answer = supabase.auth.getUser().then(({ data, error }) => {
+    if (error) forget();
+    // A bad connection isn't the same as being signed out. Being taken for signed out hangs up a live.
+    if (error && (error.name === "AuthRetryableFetchError" || error.status === 429 || (error.status ?? 0) >= 500)) throw error;
+    return data.user;
+  }, (error: unknown) => { forget(); throw error; });
   asked = mine;
   return mine.answer;
 }
@@ -27,7 +32,9 @@ export function useUser() {
     }, () => undefined);
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "INITIAL_SESSION") { asked = null; changed = true; }
-      setUser(session?.user ?? null);
+      const next = session?.user ?? null;
+      // Coming back to the app says "signed in" again. The same person doesn't need everything drawn again.
+      setUser((now) => (now && now.id === next?.id && event !== "USER_UPDATED" ? now : next));
     });
     return () => data.subscription.unsubscribe();
   }, []);

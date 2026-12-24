@@ -10,8 +10,11 @@ import { useLiveRoom } from "@/components/useLiveRoom";
 const net = vi.fn(async () => ({}));
 beforeEach(() => {
   vi.stubGlobal("fetch", net); net.mockClear(); h.copy = null;
-  h.rpc.mockReset().mockImplementation(async (fn: string, args: { p_copy: string }) => {
-    if (fn === "wc84_here") { h.copy = args.p_copy; return { data: null, error: null }; }
+  h.rpc.mockReset().mockImplementation(async (fn: string, args: { p_copy: string; p_claim?: boolean }) => {
+    if (fn !== "wc70_beat") return { data: null, error: null };
+    // What wc70_beat() in live-steady.sql does.
+    if (args.p_claim) h.copy = args.p_copy;
+    else if (h.copy !== args.p_copy) return { data: { over: "You opened this live somewhere else.", moved: true }, error: null };
     return { data: { voice: false, stage: [], me: { role: "watching", host: false }, allow: { share: true }, extras: { slow: 0, pinned: null, vote: null, copy: h.copy } }, error: null };
   });
 });
@@ -25,7 +28,6 @@ it("lets the last copy opened keep the live, and the older one goes without taki
   act(() => old.result.current.refresh());
   await waitFor(() => expect(old.result.current.moved).toBe(true));
   old.unmount();
-  window.dispatchEvent(new Event("visibilitychange"));
   expect(net).not.toHaveBeenCalled();
   act(() => fresh.result.current.refresh());
   await new Promise((r) => setTimeout(r, 300));
@@ -33,4 +35,28 @@ it("lets the last copy opened keep the live, and the older one goes without taki
   // Really closing it still says goodbye.
   fresh.unmount();
   expect(net).toHaveBeenCalledTimes(1);
+});
+
+it("keeps your spot when you only look at another app, and says which copy is closing", async () => {
+  const room = renderHook(() => useLiveRoom("live", "me"));
+  await waitFor(() => expect(room.result.current.state).not.toBeNull());
+  const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(net).not.toHaveBeenCalled();
+  hidden.mockRestore();
+  room.unmount();
+  const sent = JSON.parse((net.mock.calls as unknown as [string, { body: string }][])[0]![1].body);
+  expect(sent).toEqual({ p_live: "live", p_gone: true, p_copy: h.copy });
+});
+it("checks in again when a check-in never answers", async () => {
+  vi.useFakeTimers();
+  try {
+    let asks = 0;
+    h.rpc.mockImplementation(() => { asks += 1; return new Promise(() => undefined); });
+    const room = renderHook(() => useLiveRoom("live", "me"));
+    expect(asks).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000 + 3000 + 50); });
+    expect(asks).toBe(2);
+    room.unmount();
+  } finally { vi.useRealTimers(); }
 });

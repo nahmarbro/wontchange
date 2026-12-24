@@ -32,6 +32,15 @@ function gathered(pc: RTCPeerConnection, ms = 1500) {
   });
 }
 
+/** Gives up on a request that never answers. One stuck request used to hold up everybody after it. */
+export function within<T>(work: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out")), ms);
+    work.then((v) => { clearTimeout(timer); resolve(v); }, (e: unknown) => { clearTimeout(timer); reject(e); });
+  });
+}
+const PATIENCE = 12_000;
+
 export class LiveMedia {
   private pc: RTCPeerConnection | null = null;
   private opening: Promise<RTCPeerConnection> | null = null;
@@ -43,6 +52,7 @@ export class LiveMedia {
   private people = 1;
   private screen = false;
   private closed = false;
+  private failures = 0;
   private lostTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private api: LiveApi, private on: Handlers, private config: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" }) {}
@@ -64,9 +74,13 @@ export class LiveMedia {
         // Phones drop for a second when switching between wifi and data. Only give up if it lasts.
         else if (pc.connectionState === "disconnected") this.lostTimer = setTimeout(() => { if (!this.closed) this.on.onLost(); }, 8000);
       });
-      await this.api.open();
+      await within(this.api.open(), PATIENCE);
       return pc;
-    })();
+    })().catch((e: unknown) => {
+      // Forget it, or every later try would get this same failure back.
+      this.opening = null; this.pc?.close(); this.pc = null;
+      throw e;
+    });
     return this.opening;
   }
 
@@ -83,7 +97,7 @@ export class LiveMedia {
       for (const s of sending) this.senders.set(s.kind, s.via.sender);
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc);
-      const answer = await this.api.send(pc.localDescription!.sdp, sending.map((s) => ({ mid: s.via.mid!, kind: s.kind })));
+      const answer = await within(this.api.send(pc.localDescription!.sdp, sending.map((s) => ({ mid: s.via.mid!, kind: s.kind }))), PATIENCE);
       await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
     });
   }
@@ -118,17 +132,19 @@ export class LiveMedia {
       if (wanted.get(id) === has.key) continue;
       this.receiving.delete(id);
       this.on.onStream(id, null);
-      if (has.mids.length) void this.step(() => this.api.stop(has.mids)).catch(() => undefined);
+      if (has.mids.length) void this.step(() => within(this.api.stop(has.mids), PATIENCE)).catch(() => undefined);
     }
     for (const [id, key] of wanted) {
       if (this.receiving.has(id) || (this.retryAt.get(id) ?? 0) > Date.now()) continue;
       const entry = { key, mids: [] as string[] };
       this.receiving.set(id, entry);
-      void this.step(() => this.receive(id, entry)).catch(() => {
+      void this.step(() => this.receive(id, entry)).then(() => { this.failures = 0; }, () => {
         if (this.closed || this.receiving.get(id) !== entry) return;
         // They may have just stepped off, or their camera is still starting. Try again shortly.
         this.receiving.delete(id);
         this.retryAt.set(id, Date.now() + 4000);
+        // A connection left half-changed never recovers by itself. Start a new one.
+        if (++this.failures >= 3) { this.failures = 0; this.on.onLost(); }
       });
     }
   }
@@ -136,19 +152,24 @@ export class LiveMedia {
   private async receive(id: string, entry: { key: string; mids: string[] }) {
     if (this.receiving.get(id) !== entry) return;
     const pc = await this.ready();
-    const offer = await this.api.receive(id);
+    const offer = await within(this.api.receive(id), PATIENCE);
     entry.mids = offer.tracks.map((t) => t.mid);
     if (offer.sdp) {
       await pc.setRemoteDescription({ type: "offer", sdp: offer.sdp });
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc);
-      await this.api.finish(pc.localDescription!.sdp);
+      await within(this.api.finish(pc.localDescription!.sdp), PATIENCE);
     }
-    if (this.receiving.get(id) !== entry) { await this.api.stop(entry.mids); return; }
+    if (this.receiving.get(id) !== entry) { await within(this.api.stop(entry.mids), PATIENCE); return; }
     const sound = new Set(offer.tracks.filter((t) => t.kind === "screen").map((t) => t.mid));
     const mine = pc.getTransceivers().filter((t) => t.mid !== null && entry.mids.includes(t.mid));
     const pick = (screen: boolean) => mine.filter((t) => sound.has(t.mid!) === screen).map((t) => t.receiver.track);
     this.on.onStream(id, new MediaStream(pick(false)), sound.size ? new MediaStream(pick(true)) : null);
+  }
+
+  /** Back from another app: don't wait to find out the connection died while you were away. */
+  check() {
+    if (!this.closed && (this.pc?.connectionState === "disconnected" || this.pc?.connectionState === "failed")) this.on.onLost();
   }
 
   close() {

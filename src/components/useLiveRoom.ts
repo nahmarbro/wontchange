@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mayUseSound, shareOptions } from "@/lib/screen-share";
 import { BackgroundError, dress, realTrack, redress } from "@/lib/background";
 import { steadyTimer } from "@/lib/steady-timer";
-import { LiveMedia, type LiveApi } from "@/lib/live-media";
+import { LiveMedia, within, type LiveApi } from "@/lib/live-media";
 import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
 import { VoiceMixer } from "@/lib/live-mixer";
 import type { Playable } from "@/lib/live-sounds";
@@ -12,6 +12,8 @@ import { finishReceiving, openLiveSession, receiveLiveTracks, sendLiveTracks, st
 import type { LiveBeat, LiveState } from "@/lib/live";
 
 const BEAT = 3000;
+/** Something happened in the live: other people's phones check in now instead of at their next turn. At most once a second each. */
+const NUDGE = "nudge", NUDGE_GAP = 1000;
 
 export const liveAvatar = (path: string | null) => (!path || /^(https?:|data:|blob:)/.test(path) ? path : supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl);
 
@@ -83,11 +85,11 @@ function openMedia(voice: boolean) {
 }
 
 /** Says goodbye while the page is closing. An ordinary request would be cut off, so the browser is asked to finish this one by itself. */
-function goodbye(liveId: string, token: string | undefined, gone: boolean) {
+function goodbye(liveId: string, token: string | undefined, gone: boolean, copy: string) {
   const { supabaseUrl, supabaseKey } = supabase as unknown as { supabaseUrl: string; supabaseKey: string };
   if (!token) return;
   // If it doesn't get through, going quiet for 15 seconds does the same.
-  void fetch(`${supabaseUrl}/rest/v1/rpc/wc70_leave`, { method: "POST", keepalive: true, headers: { apikey: supabaseKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_live: liveId, p_gone: gone }) }).catch(() => undefined);
+  void fetch(`${supabaseUrl}/rest/v1/rpc/wc70_leave`, { method: "POST", keepalive: true, headers: { apikey: supabaseKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_live: liveId, p_gone: gone, p_copy: copy }) }).catch(() => undefined);
 }
 
 /** Phones can watch a shared screen but can't send theirs: their browsers either lack this or always refuse. */
@@ -133,6 +135,9 @@ export function useLiveRoom(liveId: string, userId: string) {
   const latest = useRef<LiveState | null>(null);
   const alive = useRef(true);
   const wake = useRef<() => void>(() => {});
+  const nudge = useRef<() => void>(() => {});
+  // The same account can have the live open twice, like an old tab left behind. The last one opened keeps it, and only that one can speak for you.
+  const [copy] = useState(() => crypto.randomUUID());
 
   const tune = useCallback(() => { if (slot.current) slot.current.gain.gain.value = shareMuted.current.me || shareMuted.current.host ? 0 : 1; }, []);
   const endScreen = useCallback(() => {
@@ -228,28 +233,28 @@ export function useLiveRoom(liveId: string, userId: string) {
     alive.current = true;
     const mix = mixer.current = new VoiceMixer(sendVoice);
     const timer = steadyTimer();
-    let busy = false, misses = 0;
-    // The same account can have the live open twice, like an old tab left behind. The last one opened keeps it.
-    const copy = crypto.randomUUID();
+    let busy = false, again = false, misses = 0, last = 0;
     let claimed = false;
     const beat = async () => {
+      if (busy) again = true;
       if (busy || !alive.current) return;
-      busy = true; timer.clear();
+      busy = true; again = false; last = Date.now(); timer.clear();
       const sent = hearts.current; hearts.current = 0;
       const mic = camera.current?.getAudioTracks()[0], view = camera.current?.getVideoTracks()[0];
       try {
         // A phone in the background pauses the camera, and sometimes the microphone. Tell people instead of freezing.
-        const reply = (await liveRpc("wc70_beat", {
+        const reply = (await within(liveRpc("wc70_beat", {
           p_live: liveId, p_hearts: sent, p_quiet: quietRef.current || !!mic?.muted, p_screen: !!screen.current,
           p_cam_off: camera.current ? !screen.current && (cameraOff(camera.current) || (!!view && realTrack(view).muted)) : null,
-        })) as LiveBeat;
+          p_copy: copy, p_claim: !claimed,
+        }), 8000)) as LiveBeat;
         if (!alive.current) return;
         misses = 0;
         if (!("over" in reply)) reply.extras ??= { slow: 0, pinned: null, vote: null };
-        if ("over" in reply) { setOver(reply.over); alive.current = false; disconnect(); dropCamera(); return; }
-        if (!claimed) claimed = await liveRpc("wc84_here", { p_live: liveId, p_copy: copy }).then(() => true, () => false);
-        // Let go quietly. Saying goodbye here would take the other one off the panel too.
-        else if (reply.extras.copy && reply.extras.copy !== copy) { setMoved(true); setOver("You opened this live somewhere else."); alive.current = false; disconnect(); dropCamera(); return; }
+        if ("over" in reply) { setMoved(!!reply.moved); setOver(reply.over); alive.current = false; disconnect(); dropCamera(); return; }
+        claimed = true;
+        // An older version of the app took it. Let go quietly.
+        if (reply.extras.copy && reply.extras.copy !== copy) { setMoved(true); setOver("You opened this live somewhere else."); alive.current = false; disconnect(); dropCamera(); return; }
         if (!alive.current) return;
         sync(reply);
         latest.current = reply; setState(reply);
@@ -259,10 +264,15 @@ export function useLiveRoom(liveId: string, userId: string) {
         if (++misses === 4) setTrouble("Your connection is weak. Trying to get back in…");
       } finally {
         busy = false;
-        if (alive.current) { if (!misses) setTrouble((t) => (t?.startsWith("Your connection") ? null : t)); timer.set(() => void beat(), BEAT); }
+        if (alive.current) { if (!misses) setTrouble((t) => (t?.startsWith("Your connection") ? null : t)); timer.set(() => void beat(), again && !misses ? 100 : BEAT); }
       }
     };
-    wake.current = () => { if (alive.current) timer.set(() => void beat(), 150); };
+    wake.current = () => { if (busy) again = true; else if (alive.current) timer.set(() => void beat(), 150); };
+    let joined = false;
+    const channel = typeof supabase.channel === "function" ? supabase.channel(`live-${liveId}`) : null;
+    channel?.on("broadcast", { event: NUDGE }, () => { if (busy) again = true; else if (alive.current) timer.set(() => void beat(), Math.max(100, last + NUDGE_GAP - Date.now())); })
+      .subscribe((status) => { joined = status === "SUBSCRIBED"; });
+    nudge.current = () => { wake.current(); if (joined) void channel?.send({ type: "broadcast", event: NUDGE, payload: {} }); };
     // Back from another app: if the phone took the microphone or camera away, get it back.
     const recover = async () => {
       const now = camera.current;
@@ -277,10 +287,11 @@ export function useLiveRoom(liveId: string, userId: string) {
         if (track) await swap(track);
       }
     };
-    let returning: ReturnType<typeof setTimeout> | undefined;
+    let returning: ReturnType<typeof setTimeout> | undefined, checking: ReturnType<typeof setTimeout> | undefined;
     const moved = () => {
       wake.current();
-      clearTimeout(returning);
+      clearTimeout(returning); clearTimeout(checking);
+      if (document.visibilityState === "visible") checking = setTimeout(() => media.current?.check(), 3000);
       if (document.visibilityState === "visible") returning = setTimeout(() => void recover().catch(() => setTrouble("Your mic stopped. Tap the mic button twice, or leave and come back.")), 1200);
     };
     document.addEventListener("visibilitychange", moved);
@@ -288,16 +299,17 @@ export function useLiveRoom(liveId: string, userId: string) {
     let token: string | undefined;
     void supabase.auth.getSession().then(({ data }) => { token = data.session?.access_token; }, () => undefined);
     const auth = supabase.auth.onAuthStateChange((_e, session) => { token = session?.access_token; }).data.subscription;
-    const closing = () => { if (alive.current) goodbye(liveId, token, true); };
-    // A Home Screen app on an iPhone is cut off as soon as you leave it, so it can't talk or be heard anyway.
-    const paused = () => { if (alive.current && document.visibilityState === "hidden" && (navigator as Navigator & { standalone?: boolean }).standalone === true) goodbye(liveId, token, false); };
-    window.addEventListener("pagehide", closing); document.addEventListener("visibilitychange", paused);
+    // A page the phone is only setting aside can come back, so its spot is kept.
+    const closing = (e?: Event) => { if (alive.current) goodbye(liveId, token, !(e as PageTransitionEvent | undefined)?.persisted, copy); };
+    // Looking at another app doesn't say goodbye: a quick look used to make everybody lose you and connect again. 15 quiet seconds still hides you.
+    const back = () => wake.current();
+    window.addEventListener("pagehide", closing); window.addEventListener("pageshow", back);
     void beat();
     // Keep the screen on while the live is open, where phones allow it.
     let lock: { release(): Promise<void> } | undefined;
     void (navigator as Navigator & { wakeLock?: { request(kind: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").then((l) => { if (alive.current) lock = l; else void l.release(); }, () => undefined);
-    return () => { closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); document.removeEventListener("visibilitychange", paused); alive.current = false; timer.end(); clearTimeout(returning); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
-  }, [liveId, sync, swap, sendVoice, disconnect, dropCamera]);
+    return () => { closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); window.removeEventListener("pageshow", back); if (channel) void supabase.removeChannel(channel); alive.current = false; timer.end(); clearTimeout(returning); clearTimeout(checking); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
+  }, [liveId, copy, sync, swap, sendVoice, disconnect, dropCamera]);
 
   // Settings changed during the live take effect right away. The first run is just the starting values.
   const changedBackground = prefs.background !== "off";
@@ -335,7 +347,11 @@ export function useLiveRoom(liveId: string, userId: string) {
     state, over, moved, streams, sounds, mine, quiet, sharing, movie, shareSound, trouble, checkNo,
     /** Mutes just the sound of your screen, for everybody. Your voice keeps going. */
     setShareSound: (on: boolean) => { shareMuted.current.me = !on; tune(); setShareSound((s) => (s === "none" ? s : on ? "on" : "muted")); },
-    refresh: () => wake.current(),
+    refresh: useCallback(() => wake.current(), []),
+    /** Checks in now, and has everybody else do the same. */
+    nudge: useCallback(() => nudge.current(), []),
+    /** Gives back a spot on the panel that has nothing to send. */
+    giveUpSpot: useCallback(() => liveRpc("wc70_leave", { p_live: liveId, p_gone: true, p_copy: copy }).then(() => wake.current(), () => undefined), [liveId, copy]),
     heart: () => { hearts.current += 1; },
     takeCamera, dropCamera,
     setQuiet: (on: boolean) => { quietRef.current = on; setQuiet(on); gate(); wake.current(); },
