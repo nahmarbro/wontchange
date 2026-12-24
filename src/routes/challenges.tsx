@@ -75,14 +75,14 @@ export function ChallengeCard({ challenge, userId = null }: { challenge: Challen
   const [joining, setJoining] = useState(false);
   return (
     <section aria-label={`${challenge.kind} challenge`} className="mt-8">
-      <div className="wc-ticket text-black" style={{ background: colorOf(challenge) }}>
+      <div className="overflow-hidden rounded-3xl text-black" style={{ background: colorOf(challenge) }}>
         <div className="p-6 pb-7 sm:p-9">
           <p className="text-sm font-bold">{challenge.kind === "daily" ? "Today's challenge" : "All week long"}</p>
           <h2 style={{ fontSize: titleSize(challenge.title) }} className="mt-3 break-words font-display font-extrabold leading-[0.92] tracking-tight">{challenge.title}</h2>
           <p className="mt-4 max-w-md text-lg font-medium leading-snug">{challenge.prompt}</p>
           {challenge.kind === "weekly" && <WeekDots endsAt={challenge.endsAt} />}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t-[3px] border-dashed border-black/60 p-6 sm:px-9">
+        <div className="wc-ticket-stub flex flex-wrap items-center justify-between gap-4 border-t-[3px] border-dashed border-black/60 p-6 sm:px-9">
           <Countdown challenge={challenge} />
           {userId
             ? <button type="button" aria-expanded={joining} onClick={() => setJoining((v) => !v)} className="min-h-14 flex-1 whitespace-nowrap rounded-full bg-black px-4 font-display text-lg font-extrabold text-white transition-transform active:scale-95 sm:flex-none sm:px-8">{joining ? "Close" : "I'm in"}</button>

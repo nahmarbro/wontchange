@@ -295,7 +295,11 @@
 .wc-tape { box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
 .wc-tape-run { animation: wc-tape-run 40s linear infinite; }
 @keyframes wc-tape-run { to { transform: translateX(-50%); } }
-.wc-ticket { border-radius: 24px; -webkit-mask: radial-gradient(circle 14px at 0 calc(100% - var(--stub, 104px)), #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 14px at 100% calc(100% - var(--stub, 104px)), #0000 98%, #000) 100% 0 / 51% 100% no-repeat; mask: radial-gradient(circle 14px at 0 calc(100% - var(--stub, 104px)), #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 14px at 100% calc(100% - var(--stub, 104px)), #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
+/* The notches sit on the tear line itself, so they stay put however tall the stub is. */
+.wc-ticket-stub { position: relative; }
+.wc-ticket-stub::before, .wc-ticket-stub::after { content: ""; position: absolute; top: -16px; width: 28px; height: 28px; border-radius: 9999px; background: var(--background); }
+.wc-ticket-stub::before { left: -14px; }
+.wc-ticket-stub::after { right: -14px; }
 .wc-dare-today { animation: wc-tg-wait 1.8s ease-in-out infinite; }
 .wc-dare-shake { animation: wc-dare-shake 3s ease-in-out infinite; }
 @keyframes wc-dare-shake { 0%, 70%, 100% { rotate: 0deg; } 76%, 88% { rotate: -14deg; } 82%, 94% { rotate: 14deg; } }
