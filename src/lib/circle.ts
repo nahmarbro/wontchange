@@ -16,6 +16,8 @@ export async function circleRpc<T>(name: string, args: Record<string, unknown> =
 export const circleQuery = (userId: string) => queryOptions({ queryKey: ["circle", userId], queryFn: () => circleRpc<CircleHome>("wc90_home"), staleTime: 60_000, retry: false, enabled: !!userId });
 export const circleWithQuery = (userId: string, other: string) => queryOptions({ queryKey: ["circle-with", userId, other], queryFn: () => circleRpc<CircleWith | null>("wc90_with", { p_user: other }), staleTime: 60_000, retry: false, enabled: !!userId && !!other && userId !== other });
 
+/** Bring in this many people with your link and you get the Connector badge. */
+export const CONNECTOR_AT = 3;
 export const CODE = /^[a-z0-9]{6,20}$/;
 export const inviteLink = (origin: string, code: string) => `${origin}/join/${code}`;
 

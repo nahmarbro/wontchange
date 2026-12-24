@@ -56,7 +56,7 @@ function Messages() {
         Button={Button}
         embedded
         threadBackground={(chatId) => <ConversationBackground chatId={chatId} />}
-        threadTools={(chatId, kind) => <ConversationTools chatId={chatId} userId={userId} kind={kind} />}
+        threadTools={(chatId, kind, title) => <ConversationTools chatId={chatId} userId={userId} kind={kind} title={title} />}
         directActions={(chatId, other) => <CallButtons chatId={chatId} peer={{ id: other.id, username: other.label, avatar_url: other.avatarUrl }} />}
         onActiveChange={setActiveChat}
         groupAvatars={pictures.data?.pictures ?? {}}

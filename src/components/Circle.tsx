@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Copy, Flame, Share } from "lucide-react";
+import { Copy, Flame, Share, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ProfileAvatar } from "@/components/ProfileBits";
-import { circleQuery, circleRpc, circleWithQuery, CODE, dropInvite, inviteLink, sinceText, streakText, type CirclePerson } from "@/lib/circle";
+import { circleQuery, circleRpc, circleWithQuery, CODE, CONNECTOR_AT, dropInvite, inviteLink, sinceText, streakText, type CirclePerson } from "@/lib/circle";
 import { useUser } from "@/lib/session";
 
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
@@ -21,7 +21,7 @@ function useCircleWork() {
 }
 
 /** Your own link, to copy or send. */
-export function InviteLink({ code }: { code: string }) {
+export function InviteLink({ code, brought }: { code: string; brought: number }) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   const url = inviteLink(origin, code);
@@ -31,6 +31,10 @@ export function InviteLink({ code }: { code: string }) {
     <section aria-label="Your invite link" className="rounded-3xl bg-[#ffd400] p-6 text-black sm:p-8">
       <h2 className="font-display text-3xl font-extrabold leading-none sm:text-4xl">Bring your people</h2>
       <p className="mt-3 max-w-md text-base font-medium">When somebody joins with your link, you follow each other right away and they get asked into your Circle.</p>
+      <div className="mt-5 flex items-center gap-3">
+        <span aria-hidden className="flex gap-1.5">{Array.from({ length: CONNECTOR_AT }, (_, i) => <span key={i} className={`grid size-9 place-items-center rounded-full border-2 border-black ${i < brought ? "bg-black text-[#ffd400]" : ""}`}><UserPlus className="size-4" /></span>)}</span>
+        <p className="text-sm font-bold">{brought >= CONNECTOR_AT ? "You're a Connector. It's on your profile." : `Bring in ${CONNECTOR_AT - brought}${brought ? " more" : ""} and get the Connector badge.`}</p>
+      </div>
       <p className="mt-4 select-all break-all rounded-2xl bg-black/10 px-4 py-3 text-sm font-bold">{url.replace(/^https?:\/\//, "")}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => void share()} className="flex min-h-12 items-center gap-2 rounded-full bg-black px-6 text-sm font-bold text-white transition-transform active:scale-95"><Share aria-hidden className="size-4" />Send it</button>
@@ -71,7 +75,7 @@ export function CirclePage({ userId }: { userId: string }) {
           </span>
         </Person>)}</ul>
       </section>}
-      <div className="mt-8"><InviteLink code={d.code} /></div>
+      <div className="mt-8"><InviteLink code={d.code} brought={d.brought.length} /></div>
 
       <h2 className={heading}>In your Circle{d.circle.length > 0 && <span className="ml-2 text-muted-foreground">{d.circle.length}</span>}</h2>
       {d.circle.length ? <ul className="mt-1 divide-y divide-border">{d.circle.map((p) => (
@@ -120,6 +124,7 @@ export function BroughtBadges({ userId, other }: { userId: string; other: string
   const pill = "max-w-full truncate rounded-full border border-border px-2.5 py-1 text-xs font-bold";
   return <>
     {by && <Link to="/u/$username" params={{ username: by.username }} className={pill}>Brought in by @{by.username}</Link>}
+    {brought >= CONNECTOR_AT && <span className="inline-flex items-center gap-1 rounded-full bg-[#ffd400] px-2.5 py-1 text-xs font-bold text-black"><UserPlus aria-hidden className="size-3.5" />Connector</span>}
     {brought > 0 && <span className={pill}>Brought in {brought} {brought === 1 ? "person" : "people"}</span>}
   </>;
 }

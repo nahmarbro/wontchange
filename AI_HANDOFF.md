@@ -341,3 +341,11 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `verify-apply.sql` (`wc94_`, run after backstage.sql): anonymous visitors can only call `wc94_apply()` and `wc94_status()`. The status needs a private code, kept on their phone and in their status link.
 - Nobody proves the account is theirs. Staff check that when they answer, in the Safety Center's APPLICATIONS tab. Approving verifies the account that was named, never whoever sent it.
 - Web addresses in announcements can be tapped now, and only announcements that mention the holidays get the Christmas look.
+
+## Claude update: five more (2026-12-24, branch feature/next-five)
+- Connector badge: `CONNECTOR_AT` in `circle.ts` (3). It counts `wc90_invited`, so only new accounts from a link count. No database change.
+- Server events: `server-events.sql` (`wc95_`, run after servers.sql, together.sql and backstage.sql). A server's head and mods plan lives and listening parties; reminders go out from the `wc95-tick` cron job through `wc72_note()`.
+- `wc95_delete_group()` in `group-delete.sql`: only the group's creator, by typing its name. It replaces the idea in PR 17, where any member could.
+- This week's best fit: `isChampion()` in `FitCrown.tsx`, from the wins already saved. No database change.
+- Themes: `themes.ts`, picked from Edit profile. `saveTheme` also changes a saved My colors scheme, because that one wins on a profile.
+- Both SQL files were tested on a scratch Postgres 16 with stand-in tables. Run them BEFORE merging.

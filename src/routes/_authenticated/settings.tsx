@@ -25,6 +25,7 @@ import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
 import { GlowSettings } from "@/components/GlowSettings";
 import { CloseFriendsManager } from "@/components/CloseFriendsManager";
+import { THEMES } from "@/lib/themes";
 import { Crown, Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -36,14 +37,6 @@ export const Route = createFileRoute("/_authenticated/settings")({
 const field = "w-full border border-border bg-card px-4 py-3 text-sm focus:outline-hidden";
 const label = "block text-[11px] tracking-[0.2em] text-muted-foreground";
 
-const PRESETS: { name: string; bg: string; fg: string; accent: string; card: string }[] = [
-  { name: "Classic", bg: "#111111", fg: "#f5f5f5", accent: "#4da3ff", card: "#1c1c1c" },
-  { name: "Paper", bg: "#f7f4ee", fg: "#1a1a1a", accent: "#e4572e", card: "#ffffff" },
-  { name: "Bubblegum", bg: "#ffd6e8", fg: "#3b0a2a", accent: "#ff3c8e", card: "#fff0f6" },
-  { name: "Ocean", bg: "#0b2545", fg: "#eef4ed", accent: "#5fd3f3", card: "#13315c" },
-  { name: "Forest", bg: "#1b3022", fg: "#f1f7ed", accent: "#9be564", card: "#24412e" },
-  { name: "Sunset", bg: "#2d1b3d", fg: "#fff3e6", accent: "#ff9f1c", card: "#3e2652" },
-];
 
 function ColorField({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) {
   const [text, setText] = useState(value);
@@ -283,7 +276,7 @@ function Settings() {
                 {section === "appearance" && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            {PRESETS.map((t) => (
+            {THEMES.map((t) => (
               <button type="button" key={t.name} onClick={() => setF((s) => ({ ...s, theme_bg: t.bg, theme_fg: t.fg, theme_accent: t.accent, theme_card: t.card }))}
                 className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[11px]">
                 <span className="size-3 rounded-full" style={{ background: t.bg, boxShadow: `inset 0 0 0 3px ${t.accent}` }} /> {t.name}

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { MusicLinkChip } from "@/components/MusicLinkPicker";
 import { OwnerName } from "@/components/OwnerName";
 import { ProfileAvatar } from "@/components/ProfileBits";
+import { ServerEvents } from "@/components/ServerEvents";
 import { line, problem, ServerForm, serverRpc, solid } from "@/components/Servers";
 import { shrink, upload } from "@/components/useTogether";
 import { supabase } from "@/integrations/supabase/client";
@@ -219,6 +220,7 @@ export function ServerRoom({ slug, userId }: { slug: string; userId: string }) {
         {s.joined && <button type="button" disabled={join.isPending} onClick={() => join.mutate(false)} className="mt-4 min-h-11 text-sm text-muted-foreground underline">Leave this server</button>}
       </section>}
       {panel === "manage" && s.rank >= 3 && <section aria-label="Server settings" className="mt-4 rounded-3xl border border-border bg-card p-5"><Manage key={s.id} server={s} onChanged={refresh} /></section>}
+      <ServerEvents key={`events-${s.id}`} server={s} userId={userId} />
       <nav aria-label="Channels" className="wc-feed-row sticky top-0 z-10 -mx-4 mt-4 flex gap-2 overflow-x-auto bg-background px-4 py-2">{s.channels.map((c) => <button key={c.id} type="button" aria-current={c.id === channel?.id ? "page" : undefined} onClick={() => setAt(c.id)} className={`min-h-11 shrink-0 rounded-full px-5 text-sm font-bold ${c.id === channel?.id ? "bg-foreground text-background" : "border border-border"}`}>#{c.name}</button>)}</nav>
       {channel && <ChannelView key={channel.id} channel={channel} server={s} userId={userId} />}
     </main>

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { crownColor, fitWinsQuery, weekLabel, type FitWin } from "@/lib/fit";
+import { Link } from "@tanstack/react-router";
+import { crownColor, fitWinsQuery, recentWeekStarts, weekLabel, type FitWin } from "@/lib/fit";
 
 /** A tiny drawn crown, like a verification badge. Each win has its own colour. */
 export function CrownIcon({ color, className = "size-4", label }: { color: string; className?: string; label?: string }) {
@@ -20,15 +21,26 @@ export function useFitWins(userId: string): FitWin[] {
   return (wins.data ?? []).filter((w) => w.userId === userId).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
 }
 
+/** Did they win the week that just ended? They keep the tag until the next winner, on Monday. */
+export const isChampion = (wins: FitWin[], now = new Date()) => wins.some((w) => w.weekStart === recentWeekStarts(now, 1)[0]);
+
+/** Worn on a profile for the week after winning. */
+export function ChampionTag({ userId }: { userId: string }) {
+  if (!isChampion(useFitWins(userId))) return null;
+  return <Link to="/fit" className="inline-flex items-center gap-1 rounded-full bg-[#ffc21a] px-2.5 py-1 text-xs font-bold text-black"><CrownIcon color="#ffffff" className="size-4" />This week's best fit</Link>;
+}
+
 /** Compact: the latest crown plus "x3" when there are several. Used beside names on posts. */
 export function FitCrown({ userId, className = "" }: { userId: string; className?: string }) {
   const mine = useFitWins(userId);
   const latest = mine.at(-1);
   if (!latest) return null;
+  const champion = isChampion(mine);
   const title = `Fit of the week winner · ${mine.length} ${mine.length === 1 ? "win" : "wins"} · latest: ${weekLabel(latest.weekStart)}`;
   return (
-    <span className={`inline-flex items-center gap-0.5 ${className}`} title={title} role="img" aria-label={title}>
-      <CrownIcon color={crownColor(latest.number)} className="size-3.5" />
+    <span className={`inline-flex shrink-0 items-center gap-0.5 ${champion ? "rounded-full bg-[#ffc21a] px-1.5 py-0.5 text-black" : ""} ${className}`} title={title} role="img" aria-label={title}>
+      <CrownIcon color={champion ? "#ffffff" : crownColor(latest.number)} className="size-3.5" />
+      {champion && <span className="text-[10px] font-bold">Best fit</span>}
       {mine.length > 1 && <span className="text-[10px] font-bold">×{mine.length}</span>}
     </span>
   );

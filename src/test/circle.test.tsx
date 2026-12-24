@@ -66,3 +66,14 @@ it("finishes an invite once for a new account, and never for one without a code"
   show(<InviteClaim />);
   expect(h.rpc).toHaveBeenCalledTimes(1);
 });
+
+it("gives the Connector badge at three people, and counts up to it", async () => {
+  answer({ wc90_with: { state: "none", since: null, streak: 0, by: null, brought: 3 } });
+  show(<BroughtBadges userId="me" other="bo" />);
+  expect(await screen.findByText("Connector")).toBeTruthy();
+  cleanup();
+  answer({ wc90_home: { code: "abc123def0", circle: [], asks: [], sent: [], brought: [person("dee")], by: null, hidden: false } });
+  show(<><CirclePage userId="me" /><BroughtBadges userId="me" other="me" /></>);
+  expect(await screen.findByText("Bring in 2 more and get the Connector badge.")).toBeTruthy();
+  expect(screen.queryByText("Connector")).toBeNull();
+});

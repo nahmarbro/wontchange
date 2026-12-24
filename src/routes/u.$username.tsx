@@ -28,7 +28,8 @@ import { DuoBadge, DuoRequests, StartDuo } from "@/components/Duos";
 import { ProfileCard } from "@/components/ProfileCard";
 import type { Era } from "@/lib/eras.functions";
 import { ConnectionsRow } from "@/components/Connections";
-import { FitCrownRow } from "@/components/FitCrown";
+import { ChampionTag, FitCrownRow } from "@/components/FitCrown";
+import { ThemePicker } from "@/components/ThemePicker";
 import { LinkedSongPill, SongPill } from "@/components/SongPill";
 import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
 import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components/ProfileStyle";
@@ -198,7 +199,7 @@ function ProfilePage() {
               {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)] sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden"><StaffTag userId={p.id} />{user && <ModCrown userId={p.id} />}<MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} />{user && <BroughtBadges userId={user.id} other={p.id} />}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden"><StaffTag userId={p.id} /><ChampionTag userId={p.id} />{user && <ModCrown userId={p.id} />}<MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} />{user && <BroughtBadges userId={user.id} other={p.id} />}</div>
             {p.bio && <p className="mt-4 max-w-2xl whitespace-pre-wrap break-words text-base">{p.bio}</p>}
             {!era && <ProfileStatus userId={p.id} />}
             <div className="wc-profile-stats mt-5"><FollowStats client={supabase} profileUserId={p.id} /></div>
@@ -220,6 +221,7 @@ function ProfilePage() {
               more={ownProfile ? (era ? null : <div className="-mt-2 flex flex-wrap items-start gap-x-2">
                 <Link to="/settings" className="mt-2 inline-block rounded-full border border-border px-3 py-1 text-xs font-medium">All settings</Link>
                 <ProfileStyleEditor userId={p.id} />
+                <ThemePicker now={{ bg: picked.bg, fg: picked.fg, card: picked.card, accent: profileAppearance?.accent ?? p.theme_accent, buttons: style?.accent ?? null }} scheme={profileAppearance?.scheme_id ?? null} />
                 <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />
                 <StartDuo userId={p.id} />
                 <StaffTagColorPicker userId={p.id} />

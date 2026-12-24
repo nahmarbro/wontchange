@@ -1022,7 +1022,7 @@ export function MessagesPanel(
     /** Optional per-conversation layer drawn behind the thread (e.g. the viewer's private background). */
     threadBackground?: (chatId: string) => React.ReactNode;
     /** Optional compact tools shown under the conversation header (e.g. Notes, background settings). */
-    threadTools?: (chatId: string, kind: string) => React.ReactNode;
+    threadTools?: (chatId: string, kind: string, title: string) => React.ReactNode;
     /** Optional buttons at the end of a direct message's header (e.g. calling the other person). */
     directActions?: (chatId: string, other: { id: string; label: string; avatarUrl: string | null }) => React.ReactNode;
     /** Group picture URLs by chat id, supplied by the host (private, signed, already moderated). */
@@ -1205,6 +1205,11 @@ export function MessagesPanel(
       });
     const poll = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
     window.addEventListener("focus", refresh);
+    const gone = (e: Event) => {
+      if (activeRef.current === (e as CustomEvent<string>).detail) { activeRef.current = ""; setActive(""); setMessages([]); }
+      refresh();
+    };
+    window.addEventListener("wc95:chat-gone", gone);
     const ch = db
       .channel?.(`wc6-inbox-${p.currentUserId}`)
       .on(
@@ -1220,6 +1225,7 @@ export function MessagesPanel(
     return () => {
       clearInterval(poll);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("wc95:chat-gone", gone);
       if (ch) void db.removeChannel(ch);
       if (rec.current?.state === "recording") rec.current.stop();
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -1691,7 +1697,7 @@ export function MessagesPanel(
                 </Button>
               )}
             </header>
-            <React.Fragment key={`tools-${room.id}`}>{p.threadTools?.(room.id, room.kind)}</React.Fragment>
+            <React.Fragment key={`tools-${room.id}`}>{p.threadTools?.(room.id, room.kind, room.title)}</React.Fragment>
             {pinned.length > 0 && (
               <section className="wc65-pins" aria-label="Pinned messages">
                 {pinned.map((m) => (

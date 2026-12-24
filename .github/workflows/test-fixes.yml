@@ -42,6 +42,7 @@ on:
       - fix/plain-profile-links
       - feature/connection-logos
       - feature/new-year
+      - feature/next-five
   workflow_dispatch:
 
 permissions:

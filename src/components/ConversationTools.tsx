@@ -11,6 +11,7 @@ import {
 import { clearChatBackground, getChatBackground, setChatBackground } from "@/lib/chat-backgrounds.functions";
 import { createPoll } from "@/lib/group-polls.functions";
 import { createEvent } from "@/lib/group-events.functions";
+import { DeleteGroup } from "@/components/DeleteGroup";
 import { StickersPanel } from "@/components/Stickers";
 import { DoodleBoard } from "@/components/DoodleBoard";
 import { QuotesPanel } from "@/components/QuoteWall";
@@ -44,7 +45,7 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 }
 
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
-export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
+export function ConversationTools({ chatId, userId, kind, title }: { chatId: string; userId: string; kind?: string; title?: string }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<"background" | "group" | "polls" | "events" | "quotes" | "doodle">("background");
   const [status, setStatus] = useState("");
@@ -138,7 +139,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
           {background.error && <p role="alert">Could not load the background.</p>}
         </div>
       )}
-          {panel === "group" && kind === "group" && <div className="grid gap-3 text-xs"><GroupPanel chatId={chatId} userId={userId} pill={pill} /><StickersPanel chatId={chatId} userId={userId} pill={pill} /></div>}
+          {panel === "group" && kind === "group" && <div className="grid gap-3 text-xs"><GroupPanel chatId={chatId} userId={userId} pill={pill} title={title} /><StickersPanel chatId={chatId} userId={userId} pill={pill} /></div>}
           {panel === "polls" && kind === "group" && <PollsPanel chatId={chatId} userId={userId} pill={pill} />}
           {panel === "quotes" && kind === "group" && <QuotesPanel chatId={chatId} userId={userId} canManage={canChange} />}
           {panel === "doodle" && kind === "group" && <DoodleBoard key={chatId} chatId={chatId} userId={userId} canClear={canChange} pill={pill} />}
@@ -150,7 +151,7 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
 }
 
 /** Group picture and moderator controls. The server re-checks every permission. */
-function GroupPanel({ chatId, userId, pill }: { chatId: string; userId: string; pill: string }) {
+function GroupPanel({ chatId, userId, pill, title }: { chatId: string; userId: string; pill: string; title?: string | undefined }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState("");
   const accessKey = ["group-access", chatId];
@@ -256,6 +257,7 @@ function GroupPanel({ chatId, userId, pill }: { chatId: string; userId: string; 
       {status && <p role="status">{status}</p>}
       {failure && <p role="alert">{failure.message}</p>}
       <OwnerGroupTools chatId={chatId} pill={pill} />
+      {data?.role === "owner" && title && <DeleteGroup chatId={chatId} title={title} pill={pill} />}
     </div>
   );
 }

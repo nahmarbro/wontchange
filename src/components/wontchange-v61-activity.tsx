@@ -6,7 +6,7 @@ const NativeButton: ButtonComponent = (props) => <button {...props} />;
 type Activity = {
   id: string;
   actor_id: string;
-  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live" | "plan" | "guestbook" | "letter" | "capsule" | "chain" | "invite" | "circle_ask" | "circle_yes" | "joined" | "spotlight";
+  kind: "follow" | "like" | "comment" | "message" | "group_invite" | "live" | "plan" | "guestbook" | "letter" | "capsule" | "chain" | "invite" | "circle_ask" | "circle_yes" | "joined" | "spotlight" | "server_event";
   chat_id: string | null;
   created_at: string;
   read_at: string | null;
@@ -28,6 +28,7 @@ const labels = {
   circle_yes: "is in your Circle now",
   joined: "joined with your invite link",
   spotlight: "picked your post for today's spotlight",
+  server_event: "had a server event planned for now",
 };
 const links: Partial<Record<Activity["kind"], [string, string]>> = {
   live: ["/live", "See who's on"],
@@ -36,6 +37,7 @@ const links: Partial<Record<Activity["kind"], [string, string]>> = {
   circle_yes: ["/circle", "See your Circle"],
   joined: ["/circle", "See who you brought in"],
   spotlight: ["/", "See it on the feed"],
+  server_event: ["/servers", "Go to servers"],
   plan: ["/live", "Go to lives"],
   letter: ["/together?tab=mail", "Open your mail"],
   capsule: ["/together?tab=capsules", "Open it"],
