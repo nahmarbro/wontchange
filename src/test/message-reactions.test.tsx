@@ -175,5 +175,16 @@ describe("pinned messages", () => {
     expect((await screen.findAllByText(/pin up to 3/)).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Pinned messages")).toBeNull();
   });
-});
 
+  it("puts a heart on a message with two quick taps, and doesn't take one away", async () => {
+    const f = fake();
+    await open(f);
+    const words = screen.getByText("hello there");
+    fireEvent.click(words); fireEvent.click(words);
+    await waitFor(() => expect(f.rpc).toHaveBeenCalledWith("wc65_react", { p_message: "m1", p_emoji: "❤️", p_on: true }));
+    f.rpc.mockClear();
+    fireEvent.click(words); fireEvent.click(words);
+    await act(async () => {});
+    expect(f.rpc).not.toHaveBeenCalledWith("wc65_react", expect.anything());
+  });
+});

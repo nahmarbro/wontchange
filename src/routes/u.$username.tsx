@@ -34,6 +34,7 @@ import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRol
 import { ProfileActions, ProfilePicture, ProfilePosts, ProfileTabs, type PostsView, type ProfileTab } from "@/components/ProfileParts";
 import { Entrance } from "@/components/Entrance";
 import { OwnerName } from "@/components/OwnerName";
+import { BoardShelf } from "@/components/BoardShelf";
 import { useLookOf } from "@/lib/owner";
 import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
@@ -258,6 +259,8 @@ function ProfilePage() {
         <ProfileTabs tab={tab} onTab={setTab} posts={posts.length} guestbook={!!user} view={view} onView={setView} />
         {tab === "pins" ? (
           <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />
+        ) : tab === "boards" ? (
+          <BoardShelf owner={p.id} viewer={user?.id ?? null} empty={ownProfile ? "No boards yet. Tap the bookmark on any post to start one." : "No boards yet."} />
         ) : tab === "guestbook" && user ? (
           <GuestbookSection key={`guests-${p.id}`} ownerId={p.id} userId={user.id} tab />
         ) : (

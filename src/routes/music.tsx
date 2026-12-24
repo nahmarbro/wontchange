@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
 import { useUser } from "@/lib/session";
-import { MusicSelection } from "@/components/wontchange-v6-social";
-import { Button } from "@/components/ui/button";
+import { MusicRoom } from "@/components/MusicRoom";
 export const Route = createFileRoute("/music")({
   head: () => ({
     meta: [
@@ -22,8 +20,8 @@ export const Route = createFileRoute("/music")({
 function MusicPage() {
   const { user } = useUser();
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
-      <MusicSelection client={supabase} currentUserId={user?.id ?? null} Button={Button} />
+    <main className="mx-auto max-w-5xl px-4 py-5 sm:py-8">
+      <MusicRoom key={user?.id ?? "anon"} userId={user?.id ?? null} />
     </main>
   );
 }

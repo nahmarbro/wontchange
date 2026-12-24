@@ -18,23 +18,15 @@ export const createBoard = createServerFn({ method: "POST" })
     return { id: made.data as string };
   });
 
-/**
- * The posts saved on one of the caller's boards. The list of saved ids is read as the user (so only the owner can see it);
- * the posts themselves come back through the same published-only, active-author rules as every feed.
- */
-export const getBoardPosts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ boardId: z.string().uuid() }).parse(input))
-  .handler(async ({ data, context }) => {
-    const db = context.supabase as unknown as SupabaseClient;
-    const saved = await db.from("wc65_board_posts").select("post_id,created_at").eq("board_id", data.boardId).order("created_at", { ascending: false }).limit(200);
-    if (saved.error) throw new Error("Couldn't load this board.");
-    const ids = ((saved.data ?? []) as { post_id: string }[]).map((r) => r.post_id);
-    if (!ids.length) return [];
+/** Public posts by id, in the order asked for. The same published-only, active-author rules as every feed. */
+export const getPostsByIds = createServerFn({ method: "GET" })
+  .inputValidator((input) => z.object({ ids: z.array(z.string().uuid()).max(60) }).parse(input))
+  .handler(async ({ data }) => {
+    if (!data.ids.length) return [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { POST_SELECT, toFeedPosts } = await import("./posts.server");
-    const rows = await supabaseAdmin.from("posts").select(POST_SELECT).in("id", ids).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
-    if (rows.error) throw new Error("Couldn't load this board.");
-    const feed = await toFeedPosts(rows.data ?? []);
-    return ids.flatMap((id) => feed.filter((p) => p.id === id));
+    const rows = await supabaseAdmin.from("posts").select(POST_SELECT).in("id", data.ids).eq("status", "published").eq("profiles.suspended", false).eq("kind", "post").is("expires_at", null);
+    if (rows.error) throw new Error("Couldn't load these posts.");
+    const feed = new Map((await toFeedPosts(rows.data ?? [])).map((post) => [post.id, post]));
+    return data.ids.flatMap((id) => feed.get(id) ?? []);
   });

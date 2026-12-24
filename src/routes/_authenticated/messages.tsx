@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
@@ -35,6 +35,7 @@ export const Route = createFileRoute("/_authenticated/messages")({
 function Messages() {
   const { userId } = Route.useRouteContext();
   const { chat, view } = Route.useSearch();
+  const navigate = useNavigate();
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [activeChat, setActiveChat] = useState(chat ?? "");
   const pictures = useQuery({
@@ -46,7 +47,7 @@ function Messages() {
   });
   return (
     <main className="mx-auto max-w-5xl px-2 py-5 sm:px-6">
-      {!chat && !view && !activeChat && <InboxNotes userId={userId} />}
+      {!chat && !view && !activeChat && <InboxNotes userId={userId} onChat={(id) => void navigate({ to: "/messages", search: { chat: id } })} />}
       <MessagesPanel
         key={chat ?? view ?? "inbox"}
         client={supabase}

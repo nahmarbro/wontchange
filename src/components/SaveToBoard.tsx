@@ -43,7 +43,7 @@ export function SaveToBoard({ postId, onlyPanel = false }: { postId: string; /**
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["board-saved", postId] });
-      void qc.invalidateQueries({ queryKey: ["board-posts"] });
+      for (const key of ["public-boards", "public-board"]) void qc.invalidateQueries({ queryKey: [key] });
     },
   });
   const make = useMutation({
@@ -54,6 +54,7 @@ export function SaveToBoard({ postId, onlyPanel = false }: { postId: string; /**
     },
     onSuccess: () => {
       setName("");
+      void qc.invalidateQueries({ queryKey: ["public-boards"] });
       void qc.invalidateQueries({ queryKey: boardsKey });
       void qc.invalidateQueries({ queryKey: ["board-saved", postId] });
     },
@@ -76,6 +77,7 @@ export function SaveToBoard({ postId, onlyPanel = false }: { postId: string; /**
             );
           })}
           {boards.data && boards.data.length === 0 && <p className="text-muted-foreground">No boards yet. Start one below.</p>}
+          <p className="text-muted-foreground">Everyone can see your boards. You can hide one on the Boards page.</p>
           <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); if (name.trim()) make.mutate(); }}>
             <input aria-label="New board name" maxLength={40} placeholder="New board…" value={name} onChange={(e) => setName(e.target.value)} className={`min-w-0 flex-1 border border-border bg-background ${onlyPanel ? "min-h-10 rounded-lg px-3 text-base" : "rounded px-2 py-1"}`} />
             <button type="submit" disabled={busy || !name.trim()} className="rounded-full border border-border px-3 py-1 font-medium disabled:opacity-50">{make.isPending ? "Checking…" : "Create"}</button>

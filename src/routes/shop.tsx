@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import { products, formatPrice } from "@/lib/catalog";
 import { useBag } from "@/lib/bag";
 import { useUser } from "@/lib/session";
@@ -22,46 +24,71 @@ export const Route = createFileRoute("/shop")({
 });
 
 const SIZES = ["S", "M", "L", "XL"];
+const FILTERS = [["all", "Everything"], ["under20", "Under $20"], ["low", "Lowest price"]] as const;
 
 function Shop() {
   const { add } = useBag();
   const { user } = useUser();
   const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
+  const [front, setFront] = useState(0);
+  const [touched, setTouched] = useState(false);
+  // The shirt up front changes by itself until somebody takes over.
+  useEffect(() => {
+    if (touched || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => { if (!document.hidden) setFront((n) => (n + 1) % products.length); }, 3800);
+    return () => clearInterval(t);
+  }, [touched]);
+  const turn = (by: number) => { setTouched(true); setFront((n) => (n + by + products.length) % products.length); };
+  const star = products[front]!;
+  const shown = filter === "under20" ? products.filter((p) => p.priceCents < 2000) : filter === "low" ? [...products].sort((a, b) => a.priceCents - b.priceCents) : products;
+  const put = (name: string, size: string) => { add(); setOpen(null); toast.success(`${name} in ${size} is in your bag.`); };
+  const arrow = "absolute top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-black text-white transition-transform active:scale-90";
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 sm:px-12">
-      <h1 className="font-display text-6xl font-extrabold leading-none tracking-tight sm:text-7xl">THE SHOP.</h1>
-      <p className="mt-4 text-sm text-muted-foreground">WONTCHANGE clothing and community favorites.</p>
-      <div className="mt-8 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((p, i) => (
-          <div key={p.id}>
-            <div className="bg-muted">
-              <img src={p.image} alt={p.name} loading={i < 3 ? "eager" : "lazy"} className="aspect-[4/5] w-full object-contain" />
-            </div>
-            <h2 className="mt-4 font-bold uppercase">{p.name}</h2>
-            <p className="mt-1 text-sm">{formatPrice(p.priceCents)}</p>
-            {open === p.id ? (
-              <div className="mt-4 grid grid-cols-4 gap-2">
-                {SIZES.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => {
-                      add();
-                      setOpen(null);
-                    }}
-                    className="rounded-full border border-border py-2 text-xs font-bold hover:bg-primary hover:text-primary-foreground"
-                  >
-                    {s}
-                  </button>
-                ))}
+    <main className="mx-auto max-w-6xl px-4 py-5 sm:px-12 sm:py-10">
+      <section aria-label="In the window" className="relative isolate overflow-hidden rounded-3xl bg-[#e6e6e6] text-black">
+        <h1 className="px-5 pt-5 font-display text-[clamp(2.5rem,12.4vw,9rem)] font-extrabold leading-[0.85] tracking-tight sm:px-8 sm:pt-8">THE SHOP.</h1>
+        <div className="relative">
+          <button type="button" aria-label="Previous shirt" onClick={() => turn(-1)} className={`${arrow} left-3 sm:left-6`}><ChevronLeft aria-hidden className="size-5" /></button>
+          <button type="button" aria-label={`Pick a size for ${star.name}`} onClick={() => { setTouched(true); setFilter("all"); setOpen(star.id); document.getElementById(`product-${star.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="block w-full">
+            <img key={star.id} src={star.image} alt={star.name} className="wc-hang mx-auto aspect-square w-[78%] max-w-xl object-contain" />
+          </button>
+          <button type="button" aria-label="Next shirt" onClick={() => turn(1)} className={`${arrow} right-3 sm:right-6`}><ChevronRight aria-hidden className="size-5" /></button>
+        </div>
+        <div className="flex items-end justify-between gap-4 px-5 pb-5 sm:px-8 sm:pb-8">
+          <p className="min-w-0 font-display text-lg font-extrabold uppercase leading-tight sm:text-3xl">{star.name}</p>
+          <p className="shrink-0 rounded-full bg-black px-4 py-2 text-sm font-bold tabular-nums text-white">{formatPrice(star.priceCents)}</p>
+        </div>
+      </section>
+      <div aria-hidden className="mt-3 overflow-hidden whitespace-pre rounded-full bg-foreground py-2.5 text-xs font-bold text-background"><span className="wc-tape-run inline-block">{"WONTCHANGE   ✕   A PLACE FOR CLOTHES   ✕   ".repeat(10)}</span></div>
+
+      <div className="wc-feed-row -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Show">
+        {FILTERS.map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-11 shrink-0 rounded-full border px-5 text-[13px] font-bold transition-colors ${filter === id ? "border-foreground bg-foreground text-background" : "border-border"}`}>{label}</button>)}
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-3">
+        {shown.map((p) => {
+          const picking = open === p.id;
+          return (
+            <article key={p.id} id={`product-${p.id}`} className="min-w-0">
+              <div className="wc-rack relative overflow-hidden rounded-2xl bg-[#e6e6e6] text-black" data-open={picking}>
+                <button type="button" aria-label={`Pick a size for ${p.name}`} aria-expanded={picking} onClick={() => setOpen(picking ? null : p.id)} className="block w-full"><img src={p.image} alt={p.name} loading="lazy" className="aspect-[4/5] w-full object-contain p-2" /></button>
+                <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black px-2.5 py-1 text-xs font-bold tabular-nums text-white">{formatPrice(p.priceCents)}</span>
+                {picking && (
+                  <div className="wc-tg-rise absolute inset-x-2 bottom-2 rounded-2xl bg-black p-2 text-white">
+                    <p className="px-1 pb-2 text-xs">Pick a size to put it in your bag</p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {SIZES.map((s) => <button key={s} type="button" onClick={() => put(p.name, s)} className="min-h-11 rounded-xl bg-white text-sm font-bold text-black transition-transform active:scale-90">{s}</button>)}
+                    </div>
+                  </div>
+                )}
               </div>
-            ) : (
-              <button onClick={() => setOpen(p.id)} className="mt-4 w-full rounded-full bg-primary py-3 text-xs font-bold tracking-wider text-primary-foreground">
-                VIEW OPTIONS
-              </button>
-            )}
-          </div>
-        ))}
+              <h2 className="mt-3 text-sm font-bold uppercase leading-tight sm:text-base">{p.name}</h2>
+              {!picking && <button type="button" onClick={() => setOpen(p.id)} className="mt-3 min-h-11 w-full rounded-full bg-primary text-xs font-bold text-primary-foreground transition-transform active:scale-95">Pick a size</button>}
+            </article>
+          );
+        })}
       </div>
       <DeliveryInstructions client={supabase} userId={user?.id ?? null} Button={Button} />
     </main>

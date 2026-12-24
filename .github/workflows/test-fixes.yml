@@ -25,6 +25,7 @@ on:
       - feature/slick-profiles
       - feature/fit-challenges-look
       - feature/co-owner-settings
+      - feature/music-chat-shop
   workflow_dispatch:
 
 permissions:

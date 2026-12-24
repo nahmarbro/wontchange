@@ -3,6 +3,8 @@ import { StickerChips, StickerChoices } from "@/components/Stickers";
 import { QuoteButton } from "@/components/QuoteWall";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowLeftRight, ArrowUp, ImagePlus, Mic, Pin, Reply, Smile, SmilePlus, Square, SquarePen, Users } from "lucide-react";
+import { ago } from "@/lib/ago";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
 import { StaffIdentity } from "./wontchange-v5-staff";
 import { ChatMedia, MediaPreview, CHAT_MEDIA_TYPES, sendChatMedia, prepareChatMedia } from "./wontchange-v64-media";
@@ -122,6 +124,40 @@ const CSS = `
 .wc6 .wc6-thread-bg~.wc6-messages{color:#fff}
 .wc6 .wc6-thread-bg~.wc6-messages .wc6-muted,.wc6 .wc6-thread-bg~.wc6-messages time{color:#ececf1;text-shadow:0 1px 2px rgba(0,0,0,.85)}
 .wc6 .wc6-thread-bg~.wc6-messages .wc6-action{background:rgba(0,0,0,.65);color:#fff}
+/* v84: a slicker inbox and thread. */
+.wc6.wc6-chat .wc6-inbox> .wc6-row h2{font-family:var(--font-display);font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.wc6.wc6-chat .wc6-inbox>.wc6-row .wc6-icon{width:44px;height:44px;border-radius:50%;background:var(--wc6-card);border:1px solid var(--wc6-line);transition:transform 150ms}
+.wc6.wc6-chat .wc6-icon:active,.wc6.wc6-chat .wc6-inbox-item:active{transform:scale(.95)}
+.wc6.wc6-chat .wc6-inbox>input{border:1px solid var(--wc6-line);height:48px;font-size:16px}
+.wc6.wc6-chat .wc6-tabs{background:var(--wc6-card);border:1px solid var(--wc6-line);border-radius:999px;padding:4px;gap:0}
+.wc6.wc6-chat .wc6-tabs button{min-height:40px;transition:background-color 200ms,color 200ms}
+.wc6.wc6-chat .wc6-tabs button[aria-selected=true]{background:var(--wc6-fg);color:var(--wc6-bg)}
+.wc6.wc6-chat .wc6-inbox-item{padding:9px 10px;border-radius:20px;transition:transform 150ms,background-color 150ms;animation:wc84-in 320ms cubic-bezier(.2,.8,.3,1) backwards}
+.wc6.wc6-chat .wc6-inbox-item[data-unread=true]{background:var(--wc6-card)}
+.wc6 .wc84-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;font-size:12px;font-weight:400;color:var(--wc6-muted)}
+.wc6 .wc84-count{min-width:22px;padding:0 7px;border-radius:999px;background:#ff4f9a;color:#000;font-size:12px;font-weight:700;line-height:22px;text-align:center}
+.wc6 .wc84-pinned{display:inline;margin-left:6px;vertical-align:1px;width:12px!important;height:12px!important}
+.wc6.wc6-chat .wc6-bubble-body{touch-action:manipulation}
+.wc6 .wc84-day{align-self:center;margin:8px 0;padding:4px 12px;border-radius:999px;background:var(--wc6-card);color:var(--wc6-fg);font-size:12px}
+.wc6.wc6-chat .wc6-chat-head h2{font-family:var(--font-display);font-weight:800}
+.wc6.wc6-chat .wc6-chat-head .wc6-icon{width:40px;height:40px}
+.wc6.wc6-chat .wc6-bubble{animation:wc84-in 260ms cubic-bezier(.2,.8,.3,1) backwards}
+.wc6.wc6-chat .wc6-bubble-body{position:relative;font-size:15px;padding:11px 15px;cursor:pointer}
+.wc6 .wc65-actions{min-height:32px;overflow:hidden;transition:max-height 200ms,min-height 200ms,opacity 200ms;max-height:40px}
+.wc6 .wc6-bubble[data-acts=false]:not(:focus-within) .wc65-actions{min-height:0;max-height:0;opacity:0;margin-top:-6px;pointer-events:none}
+.wc6 .wc65-act{display:grid;place-items:center;min-width:32px;height:32px;opacity:.8;border-radius:50%}
+.wc6 .wc65-chip{padding:4px 10px;transition:transform 150ms}.wc6 .wc65-chip:active{transform:scale(.88)}
+.wc6 .wc65-chip[aria-pressed="true"]{background:var(--wc6-accent);color:var(--wc6-on-accent)}
+.wc6 .wc65-picker{animation:wc84-pop 240ms cubic-bezier(.2,.9,.3,1.3)}.wc6 .wc65-picker button{min-width:40px;height:40px;font-size:22px;transition:transform 120ms}.wc6 .wc65-picker button:active{transform:scale(1.35)}
+.wc6 .wc84-heart{position:absolute;inset:auto auto 50% 50%;font-size:44px;line-height:1;pointer-events:none;animation:wc84-heart 700ms cubic-bezier(.2,.9,.3,1.2) forwards}
+.wc6.wc6-chat .wc6-composer .wc6-icon{width:38px;height:40px}
+.wc6.wc6-chat .wc6-composer input[aria-label=Message]{font-size:16px;padding:10px 4px}
+.wc6.wc6-chat .wc6-composer .wc84-send{background:var(--wc6-accent);color:var(--wc6-on-accent);width:40px;transition:transform 150ms,opacity 150ms}.wc6.wc6-chat .wc6-composer .wc84-send:disabled{opacity:.35;transform:scale(.88)}
+.wc6 .wc6-emoji button{min-width:40px;height:40px}
+@keyframes wc84-in{from{opacity:0;transform:translateY(10px)}}
+@keyframes wc84-pop{from{opacity:0;transform:scale(.7)}}
+@keyframes wc84-heart{0%{opacity:0;transform:translate(-50%,50%) scale(.3)}30%,65%{opacity:1;transform:translate(-50%,50%) scale(1)}100%{opacity:0;transform:translate(-50%,-10%) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.wc6 .wc6-inbox-item,.wc6 .wc6-bubble,.wc6 .wc65-picker{animation:none!important}.wc6 .wc84-heart{display:none}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
   const [cutoutSrc, setCutoutSrc] = useState<string | null>(null);
@@ -965,6 +1001,12 @@ type ChatMessage = {
   attachment_kind?: string | null;
   created_at: string;
 };
+const dayOf = (at?: string) => (at ? new Date(at).toDateString() : "");
+const dayName = (at: string) => {
+  const now = new Date(), day = new Date(at), before = new Date(now);
+  before.setDate(now.getDate() - 1);
+  return day.toDateString() === now.toDateString() ? "Today" : day.toDateString() === before.toDateString() ? "Yesterday" : day.toLocaleDateString([], { month: "short", day: "numeric", ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+};
 export function MessagesPanel(
   p: Base & {
     currentUserId: string;
@@ -1027,6 +1069,19 @@ export function MessagesPanel(
   const person = (id: string | null) =>
     people.find((x) => x.id === id) ?? { id: id ?? "", label: "member" };
   const room = rooms.find((x) => x.id === active);
+  // Tap a message for its time and buttons. Two quick taps put a heart on it.
+  const [acts, setActs] = useState(""), [hearted, setHearted] = useState(""), lastTap = useRef({ id: "", at: 0 });
+  const tapped = (m: ChatMessage, e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button, a, audio, video, input, .wc65-picker")) return;
+    if (lastTap.current.id === m.id && e.timeStamp - lastTap.current.at < 320) {
+      lastTap.current = { id: "", at: 0 };
+      setHearted(""); requestAnimationFrame(() => setHearted(m.id));
+      if (!reactions.some((x) => x.message_id === m.id && x.user_id === p.currentUserId && x.emoji === "❤️")) void react(m, "❤️");
+      return;
+    }
+    lastTap.current = { id: m.id, at: e.timeStamp };
+    setActs((id) => (id === m.id ? "" : m.id));
+  };
   const react = (m: ChatMessage, emoji: string) =>
     a.run(async () => {
       const on = !reactions.some((x) => x.message_id === m.id && x.user_id === p.currentUserId && x.emoji === emoji);
@@ -1282,7 +1337,20 @@ export function MessagesPanel(
       <style>{CSS}</style>
       <aside className="wc6-inbox" hidden={Boolean(active || creating)}>
         <div className="wc6-row">
-          <h2 className="wc6-grow">MESSAGES</h2>
+          <h2 className="wc6-grow">{p.embedded ? "Chats" : "MESSAGES"}</h2>
+          <Button
+            aria-label="New group"
+            title="New group"
+            className="wc6-icon"
+            onClick={() => {
+              setSearch("");
+              setCreating("group");
+              setActive("");
+              setSelected([]);
+            }}
+          >
+            <Users aria-hidden size={19} />
+          </Button>
           <Button
             aria-label="New message"
             className="wc6-icon"
@@ -1293,7 +1361,7 @@ export function MessagesPanel(
               setActive("");
             }}
           >
-            ✎
+            <SquarePen aria-hidden size={19} />
           </Button>
           {p.onClose && (
             <Button aria-label="Close messages" className="wc6-icon" onClick={p.onClose}>
@@ -1326,17 +1394,6 @@ export function MessagesPanel(
             Invites {invites.length || ""}
           </Button>
         </div>
-        <Button
-          className="wc6-action"
-          onClick={() => {
-            setSearch("");
-            setCreating("group");
-            setActive("");
-            setSelected([]);
-          }}
-        >
-          New group
-        </Button>
         {tab === "invites" &&
           invites.map((invite) => (
             <div className="wc6-track" key={invite.id}>
@@ -1395,14 +1452,16 @@ export function MessagesPanel(
               <span className="wc6-grow">
                 <strong>
                   {name}
-                  {c.pinned ? " · *" : ""}
+                  {c.pinned && <Pin aria-label="Pinned" size={12} className="wc84-pinned" />}
                 </strong>
                 <span className="wc6-preview">
-                  {c.unread > 0 ? `${c.unread} new messages · ` : ""}
                   {c.preview || "Start the conversation"}
                 </span>
               </span>
-              {c.unread > 0 && <span aria-label="Unread messages" className="wc6-dot" />}
+              <span className="wc84-side">
+                {c.last_at && <time dateTime={c.last_at}>{ago(c.last_at)}</time>}
+                {c.unread > 0 && <span aria-label={`${c.unread} unread`} className="wc84-count">{c.unread > 99 ? "99+" : c.unread}</span>}
+              </span>
             </Button>
           );
         })}
@@ -1418,7 +1477,7 @@ export function MessagesPanel(
                 aria-label="Back to inbox"
                 onClick={() => setCreating(null)}
               >
-                ←
+                <ArrowLeft aria-hidden size={20} />
               </Button>
               <h2>{creating === "group" ? "New group" : "New message"}</h2>
             </div>
@@ -1553,7 +1612,7 @@ export function MessagesPanel(
                 aria-label="Back to inbox"
                 onClick={() => setActive("")}
               >
-                ←
+                <ArrowLeft aria-hidden size={20} />
               </Button>
               <Avatar
                 label={room.title || "Chat"}
@@ -1593,7 +1652,7 @@ export function MessagesPanel(
                   })
                 }
               >
-                ⌖
+                <Pin aria-hidden size={18} fill={room.pinned ? "currentColor" : "none"} />
               </Button>
               <Button
                 title={`Move to ${room.folder === "primary" ? "General" : "Primary"}`}
@@ -1615,7 +1674,7 @@ export function MessagesPanel(
                   })
                 }
               >
-                ⇄
+                <ArrowLeftRight aria-hidden size={18} />
               </Button>
               {p.onClose && (
                 <Button className="wc6-icon" aria-label="Close messages" onClick={p.onClose}>
@@ -1628,7 +1687,7 @@ export function MessagesPanel(
               <section className="wc65-pins" aria-label="Pinned messages">
                 {pinned.map((m) => (
                   <div key={m.id} className="wc65-pin">
-                    <span aria-hidden="true">📌</span>
+                    <Pin aria-hidden size={13} />
                     <span className="wc65-pin-text">
                       <strong>@{person(m.sender_id).label}</strong> {m.body || (m.voice_path ? "Voice note" : "Photo or video")}
                     </span>
@@ -1655,9 +1714,12 @@ export function MessagesPanel(
                 </Button>
               )}
               {messages.map((m, i) => (
+                <React.Fragment key={m.id}>
+                {dayOf(m.created_at) !== dayOf(messages[i - 1]?.created_at) && <p className="wc84-day">{dayName(m.created_at)}</p>}
                 <div
-                  key={m.id}
-                  className={`wc6-bubble ${m.sender_id === p.currentUserId ? "mine" : ""} ${messages[i - 1]?.sender_id === m.sender_id ? "grouped" : ""}`}
+                  data-acts={acts === m.id || (i === messages.length - 1 && !acts)}
+                  onClick={(e) => tapped(m, e)}
+                  className={`wc6-bubble ${m.sender_id === p.currentUserId ? "mine" : ""} ${messages[i - 1]?.sender_id === m.sender_id && dayOf(messages[i - 1]?.created_at) === dayOf(m.created_at) ? "grouped" : ""}`}
                 >
                   {m.sender_id !== p.currentUserId && messages[i - 1]?.sender_id !== m.sender_id && (
                     <div className="wc6-row wc6-muted">
@@ -1669,6 +1731,7 @@ export function MessagesPanel(
                     </div>
                   )}
                   <div className="wc6-bubble-body">
+                    {hearted === m.id && <span aria-hidden className="wc84-heart">❤️</span>}
                     {replies[m.id] && (() => {
                       const quoted = messages.find((x) => x.id === replies[m.id]);
                       return (
@@ -1716,10 +1779,10 @@ export function MessagesPanel(
                         minute: "2-digit",
                       })}
                     </time>
-                    <button type="button" className="wc65-act" aria-label="React to message" onClick={() => setReacting(reacting === m.id ? "" : m.id)}>☺</button>
-                    <button type="button" className="wc65-act" aria-label="Reply to message" onClick={() => setReplyTo(m)}>↩</button>
+                    <button type="button" className="wc65-act" aria-label="React to message" onClick={() => setReacting(reacting === m.id ? "" : m.id)}><SmilePlus aria-hidden size={16} /></button>
+                    <button type="button" className="wc65-act" aria-label="Reply to message" onClick={() => setReplyTo(m)}><Reply aria-hidden size={16} /></button>
                     {canPin && !pinned.some((x) => x.id === m.id) && (
-                      <button type="button" className="wc65-act" aria-label="Pin message" disabled={a.busy} onClick={() => void pin(m, true)}>📌</button>
+                      <button type="button" className="wc65-act" aria-label="Pin message" disabled={a.busy} onClick={() => void pin(m, true)}><Pin aria-hidden size={15} /></button>
                     )}
                     {room?.kind === "group" && !!m.body?.trim() && <QuoteButton chatId={active} messageId={m.id} />}
                   </div>
@@ -1732,12 +1795,13 @@ export function MessagesPanel(
                     </div>
                   )}
                 </div>
+                </React.Fragment>
               ))}
               <div ref={bottom} />
             </div>
             {emoji && (
               <div className="wc6-emoji">
-                {["<3", ":)", ":D", ";)", ":(", ":P", "^_^" ].map((x) => (
+                {["❤️", "😂", "🔥", "😭", "👀", "🙏", "✨", "<3", ":)", ":D", ":P", "^_^"].map((x) => (
                   <Button key={x} aria-label={`Add ${x}`} onClick={() => setDraft((d) => d + x)}>
                     {x}
                   </Button>
@@ -1817,7 +1881,7 @@ export function MessagesPanel(
                 aria-label="Emoticons"
                 onClick={() => setEmoji(!emoji)}
               >
-                :)
+                <Smile aria-hidden size={20} />
               </Button>
               <input ref={attachmentRef} className="wc64-file" type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" aria-label="Photo or video attachment" disabled={a.busy || recording || Boolean(voice)} onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -1829,7 +1893,7 @@ export function MessagesPanel(
                   if (activeRef.current === conversation) setAttachment(prepared);
                 });
               }} />
-              <Button type="button" className="wc6-icon" title="Attach photo or video" aria-label="Attach photo or video" disabled={a.busy || recording || Boolean(voice)} onClick={() => attachmentRef.current?.click()}>+</Button>
+              <Button type="button" className="wc6-icon" title="Attach photo or video" aria-label="Attach photo or video" disabled={a.busy || recording || Boolean(voice)} onClick={() => attachmentRef.current?.click()}><ImagePlus aria-hidden size={20} /></Button>
               <input
                 aria-label="Message"
                 disabled={a.busy}
@@ -1845,15 +1909,15 @@ export function MessagesPanel(
                 disabled={a.busy || Boolean(attachment)}
                 onClick={() => void record()}
               >
-                {recording ? "■" : "♩"}
+                {recording ? <Square aria-hidden size={16} fill="currentColor" /> : <Mic aria-hidden size={20} />}
               </Button>
               <Button
-                className="wc6-icon"
+                className="wc6-icon wc84-send"
                 aria-label="Send message"
                 type="submit"
                 disabled={a.busy || recording || (!draft.trim() && !voice && !attachment)}
               >
-                ↑
+                <ArrowUp aria-hidden size={19} strokeWidth={2.6} />
               </Button>
             </form>
             <ErrorLine text={a.error} />

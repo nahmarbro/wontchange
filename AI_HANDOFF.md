@@ -251,3 +251,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - The app reads `wc82_looks()` (a list, owner first). `wc81_set()` changes only the caller's own row. `wc81_look()` and `extras.boss` stay for old open tabs.
 - Pinned posts at the top of the feed can now be one each. Co-owner dots mix with the owner's on the sign in page.
 - `wc_is_owner()` (the admin page) is still the owner alone.
+
+## Claude update: music, chat, notes, shop, and public boards (2026-12-23)
+- `MusicRoom.tsx` is the /music page: one audio element, a record that spins, and sleeves whose color comes from the song's id. Settings and posts still use the plain `MusicSelection`.
+- Shop: the same products and sizes. The bag only counts; there's no checkout.
+- Chat (`wontchange-v6-social.tsx`, CSS under "v84"): tap a message for its buttons, double tap for a heart. Notes open big, and answering one sends a normal message through `wc3_create_chat` and `wc3_send`.
+- `public-boards.sql`: boards are public unless the owner hides one (`is_public`). The browser asks `wc83_*` for ids as the viewer, so blocks and hidden pins count; `getPostsByIds` then loads the posts. `private_pin_board` in Settings still hides somebody's pins.

@@ -7,7 +7,7 @@ import { StoryDialog } from "@/components/StoriesBar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { FeedPost } from "@/lib/posts.server";
 
-export type ProfileTab = "posts" | "pins" | "guestbook";
+export type ProfileTab = "posts" | "pins" | "boards" | "guestbook";
 /** Whole photos like the feed, or small tiles to skim. */
 export type PostsView = "full" | "tiles";
 
@@ -76,13 +76,13 @@ export function ProfileTabs({ tab, onTab, posts, guestbook, view, onView }: { ta
     watch.observe(bar.current);
     return () => watch.disconnect();
   }, [tab, posts, guestbook]);
-  const tabs: [ProfileTab, string][] = [["posts", posts ? `Posts ${posts}` : "Posts"], ["pins", "Pinned"], ...(guestbook ? [["guestbook", "Guestbook"] as [ProfileTab, string]] : [])];
+  const tabs: [ProfileTab, string][] = [["posts", posts ? `Posts ${posts}` : "Posts"], ["pins", "Pinned"], ["boards", "Boards"], ...(guestbook ? [["guestbook", "Guestbook"] as [ProfileTab, string]] : [])];
   return (
     <div className="sticky top-2 z-10 mt-8 flex items-center justify-between gap-2">
-      <div ref={bar} role="tablist" aria-label="Profile" className="relative flex min-w-0 rounded-full border border-border bg-background/80 p-1 backdrop-blur-md">
+      <div ref={bar} role="tablist" aria-label="Profile" className="wc-feed-row relative flex min-w-0 overflow-x-auto rounded-full border border-border bg-background/80 p-1 backdrop-blur-md">
         {pill && <span aria-hidden className="absolute inset-y-1 rounded-full bg-foreground transition-[left,width] duration-300 motion-reduce:transition-none" style={pill} />}
         {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className={`relative min-h-10 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold transition-colors ${tab === id ? "text-background" : "text-foreground"}`}>{label}</button>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className={`relative min-h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold transition-colors ${tab === id ? "text-background" : "text-foreground"}`}>{label}</button>
         ))}
       </div>
       {tab === "posts" && posts > 0 && (
