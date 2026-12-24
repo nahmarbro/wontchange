@@ -34,6 +34,7 @@ on:
       - feature/download-page
       - feature/direct-calls
       - fix/held-profile-pictures
+      - fix/lives-stay-open
   workflow_dispatch:
 
 permissions:
