@@ -45,7 +45,7 @@ function Person({ person, note, children }: { person: CirclePerson; note?: React
     <li className="flex flex-wrap items-center gap-3 py-2.5">
       <Link to="/u/$username" params={{ username: person.username }} className="flex min-w-0 flex-1 basis-48 items-center gap-3">
         <ProfileAvatar src={person.avatar_url} name={person.name} className="size-12" />
-        <span className="min-w-0"><span className="block truncate font-bold">{person.name}</span><span className="block truncate text-sm text-muted-foreground">{note ?? `@${person.username}`}</span></span>
+        <span className="min-w-0"><span className="block truncate font-bold">{person.name}</span><span className={`block text-sm text-muted-foreground ${note ? "" : "truncate"}`}>{note ?? `@${person.username}`}</span></span>
       </Link>
       {children}
     </li>
@@ -75,7 +75,7 @@ export function CirclePage({ userId }: { userId: string }) {
 
       <h2 className={heading}>In your Circle{d.circle.length > 0 && <span className="ml-2 text-muted-foreground">{d.circle.length}</span>}</h2>
       {d.circle.length ? <ul className="mt-1 divide-y divide-border">{d.circle.map((p) => (
-        <Person key={p.id} person={p} note={<>{sinceText(p.since).replace(/^s/, "S")}{p.streak > 1 && <span className="ml-2 inline-flex items-center gap-1 font-bold text-foreground"><Flame aria-hidden className="size-3.5 text-[#ff8a4c]" />{streakText(p.streak)}</span>}</>}>
+        <Person key={p.id} person={p} note={<>{sinceText(p.since).replace(/^s/, "S")}{p.streak > 1 && <span className="flex items-center gap-1 font-bold text-foreground"><Flame aria-hidden className="size-3.5 text-[#ff8a4c]" />{streakText(p.streak)}</span>}</>}>
           {leaving === p.id
             ? <span className="flex gap-2"><button type="button" disabled={work.isPending} onClick={() => { setLeaving(null); work.mutate({ name: "wc90_leave", args: { p_user: p.id } }); }} className={main}>Take out</button><button type="button" onClick={() => setLeaving(null)} className={quiet}>Keep</button></span>
             : <button type="button" aria-label={`Take @${p.username} out of your Circle`} onClick={() => setLeaving(p.id)} className="min-h-11 text-sm text-muted-foreground underline">Take out</button>}
