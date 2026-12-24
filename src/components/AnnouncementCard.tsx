@@ -59,7 +59,7 @@ export function AnnouncementCard({ id, text, onClose, onReading }: { id: string;
         <button ref={closer} type="button" aria-label="Dismiss announcement" className="wc-news-x" onClick={onClose}><X size={20} aria-hidden="true" /></button>
         <div className="wc-news-scroll" tabIndex={0}>
           <header className="wc-news-hero">
-                <h2 style={{ fontSize: headlineSize(heading, 4) }}>{heading}</h2>
+            <h2 style={{ fontSize: headlineSize(heading, 4) }}>{heading}</h2>
           </header>
           <div className="wc-news-parts">
             {parts.map((p, i) => p.title
