@@ -3,8 +3,7 @@ import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
-import { FollowButton, FollowStats, Surface } from "@/components/wontchange-v6-social";
-import { Button } from "@/components/ui/button";
+import { FollowButton, FollowStats } from "@/components/wontchange-v6-social";
 import { ProfilePinBoard } from "@/components/wontchange-v6-profile";
 import { supabase } from "@/integrations/supabase/client";
 import { ProfileRoleTags } from "@/components/wontchange-addons-kit";
@@ -19,7 +18,7 @@ import { profileQuery, membersQuery } from "@/lib/profiles";
 import { feedQuery, profileExtrasQuery, storiesQuery } from "@/lib/posts";
 import { getProfileVerificationLogo, reportContent } from "@/lib/posts.functions";
 import { useUser } from "@/lib/session";
-import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
+import { VerifiedBadge } from "@/components/ProfileBits";
 import { readableColors, usePictureColor } from "@/lib/readable-colors";
 import { GuestbookSection } from "@/components/Together";
 import { EraBanner, ErasRow } from "@/components/Eras";
@@ -32,11 +31,10 @@ import { LinkedSongPill, SongPill } from "@/components/SongPill";
 import { MindsChangedBadge, WontChangePin } from "@/components/ProfileMinds";
 import { ProfileStatus, ProfileStyleEditor, useProfileStyle } from "@/components/ProfileStyle";
 import { readableOn, StaffTag, StaffTagColorPicker } from "@/components/StaffRoleBadge";
-import { PostCard } from "@/components/PostCard";
+import { ProfileActions, ProfilePicture, ProfilePosts, ProfileTabs, type PostsView, type ProfileTab } from "@/components/ProfileParts";
 import { Entrance } from "@/components/Entrance";
 import { OwnerName } from "@/components/OwnerName";
 import { useOwnerLook } from "@/lib/owner";
-import { StoriesBar } from "@/components/StoriesBar";
 import { HighlightsRow } from "@/components/Highlights";
 export const Route = createFileRoute("/u/$username")({
   loader: async ({ context, params }) => {
@@ -84,7 +82,8 @@ function ProfilePage() {
   const { username } = Route.useParams();
   const { verificationLogo } = Route.useLoaderData();
   const u = username.toLowerCase();
-  const [tab, setTab] = useState<"posts" | "pins">("posts");
+  const [tab, setTab] = useState<ProfileTab>("posts");
+  const [view, setView] = useState<PostsView>("full");
   const { user } = useUser();
   const look = useOwnerLook();
   // Whose entrance already played, so changing tabs doesn't play it again.
@@ -116,7 +115,7 @@ function ProfilePage() {
   if (!p) return null;
   const accountGuards =
     user && user.id !== p.id ? (
-      <div className="mt-4 flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <BlockButton client={supabase} currentUserId={user.id} targetUserId={p.id} />
         <ModerationBan client={supabase} targetId={p.id} moderate={moderateAction} />
       </div>
@@ -187,110 +186,92 @@ function ProfilePage() {
       )}
       {look?.profile && look.id === p.id && greeted !== p.id && <div className="pointer-events-none fixed inset-0 z-50"><Entrance name={name} colors={look.colors} onDone={() => setGreeted(p.id)} /></div>}
       {era && <EraBanner key={era.id} era={era} userId={p.id} own={ownProfile} onClose={() => setEra(null)} />}
-      <main className="mx-auto max-w-5xl px-5 py-14 sm:px-12">
-        <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <ProfileAvatar src={avatarUrl} name={name} className="size-28 text-3xl" blendWithBackdrop={!!backgroundUrl} />
-          <div className="min-w-0 max-w-full sm:flex-1">
+      <main className="mx-auto max-w-5xl px-4 pb-14 pt-8 sm:px-12 sm:pt-14">
+        <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-8">
+          <ProfilePicture key={avatarUrl ?? ""} src={avatarUrl} name={name} stories={era ? [] : stories} currentUserId={user?.id} />
+          <div className="w-full min-w-0 sm:flex-1">
             <h1 className="flex items-center gap-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
               <OwnerName userId={p.id}>{name}</OwnerName>
               {p.verified && <VerifiedBadge userId={p.id} initialUrl={verificationLogo ?? undefined} className="size-7 sm:size-8" />}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">@{p.username}</p>
-            {p.verified && (
-              <p className="mt-2 text-[11px] tracking-[0.2em] text-verified">VERIFIED MEMBER</p>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-2"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} /></div>
-            {user?.id === p.id && <StaffTagColorPicker userId={p.id} />}
+            <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden"><StaffTag userId={p.id} /><MindsChangedBadge userId={p.id} /><DuoBadge userId={p.id} /></div>
+            {p.bio && <p className="mt-4 max-w-2xl whitespace-pre-wrap break-words text-base">{p.bio}</p>}
+            {!era && <ProfileStatus userId={p.id} />}
+            <div className="wc-profile-stats mt-5"><FollowStats client={supabase} profileUserId={p.id} /></div>
+            <ProfileActions
+              username={p.username}
+              name={name}
+              main={user && !ownProfile ? <>
+                <FollowButton client={supabase} currentUserId={user.id} targetUserId={p.id} />
+                <MessageSpot
+                  client={supabase}
+                  currentUserId={user.id}
+                  people={(members ?? []).map((m) => ({ id: m.id, label: "@" + m.username }))}
+                  initialRecipientId={p.id}
+                  label="Message"
+                />
+              </> : null}
+              moreLabel={ownProfile ? "Edit" : "More"}
+              more={ownProfile ? (era ? null : <>
+                <Link to="/settings" className="mt-2 inline-block rounded-full border border-border px-3 py-1 text-xs font-medium">All settings</Link>
+                <ProfileStyleEditor userId={p.id} />
+                <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />
+                <StartDuo userId={p.id} />
+                <StaffTagColorPicker userId={p.id} />
+              </>) : user ? <>
+                {accountGuards}
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const r = prompt("Why are you reporting this profile?");
+                      if (r?.trim()) send.mutate(r.trim());
+                    }}
+                    className="min-h-9 rounded-full border border-border px-4 text-xs font-bold"
+                  >
+                    Report profile
+                  </button>
+                  <ModerationDelete
+                    client={supabase}
+                    moderate={(payload) => moderate({ data: payload })}
+                    targetId={p.id}
+                    targetKind="account"
+                    onDeleted={() => {
+                      window.location.href = "/people";
+                    }}
+                  />
+                </div>
+              </> : null}
+            />
+            {ownProfile && !era && <DuoRequests userId={p.id} />}
             {song.url && <SongPill url={song.url} title={song.title} art={avatarUrl} />}
             {song.link && <LinkedSongPill link={song.link} art={avatarUrl} />}
             {!era && user && <ConnectionsRow ownerId={p.id} userId={user.id} />}
-            {!era && <ProfileStatus userId={p.id} />}
-            {ownProfile && !era && <ProfileStyleEditor userId={p.id} />}
-            {ownProfile && !era && <ProfileCard userId={p.id} username={p.username} name={name} avatar={p.avatar_url} background={extras?.background_url ?? null} bg={picked.bg} fg={picked.fg} accent={style?.accent ?? profileAppearance?.accent ?? p.theme_accent} />}
-            {ownProfile && !era && <StartDuo userId={p.id} />}
-            {ownProfile && !era && <DuoRequests userId={p.id} />}
             <FitCrownRow userId={p.id} />
-            <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={user?.id === p.id} />
-            <div className="mt-4 flex flex-wrap gap-4">
-              <FollowStats client={supabase} profileUserId={p.id} />
-              <FollowButton
-                client={supabase}
-                currentUserId={user?.id ?? null}
-                targetUserId={p.id}
-              />
-            </div>
-            {accountGuards}
+            <ProfileRoleTags supabase={supabase} userId={p.id} isOwnProfile={ownProfile} />
           </div>
         </div>
-        {p.bio && <p className="mt-8 max-w-2xl whitespace-pre-wrap text-base">{p.bio}</p>}
-        <WontChangePin key={p.id} userId={p.id} own={user?.id === p.id} />
-        <ErasRow key={`eras-${p.id}`} userId={p.id} own={ownProfile} viewing={era?.id ?? null} onView={(next) => { setEra(next); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-        {user && <GuestbookSection key={`guests-${p.id}`} ownerId={p.id} userId={user.id} />}
-        <StoriesBar stories={stories} currentUserId={user?.id} />
+        <WontChangePin key={p.id} userId={p.id} own={ownProfile} />
         <HighlightsRow username={p.username} ownerId={p.id} currentUserId={user?.id} />
-        <Surface>
-          <div role="tablist" className="wc6-tabs">
-            <Button variant="ghost" role="tab" aria-selected={tab === "posts"} onClick={() => setTab("posts")}>
-              Posts · {posts.length}
-            </Button>
-            <Button variant="ghost" role="tab" aria-selected={tab === "pins"} onClick={() => setTab("pins")}>
-              Pinned posts
-            </Button>
-          </div>
-        </Surface>
+        <ErasRow key={`eras-${p.id}`} userId={p.id} own={ownProfile} viewing={era?.id ?? null} onView={(next) => { setEra(next); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+        <ProfileTabs tab={tab} onTab={setTab} posts={posts.length} guestbook={!!user} view={view} onView={setView} />
         {tab === "pins" ? (
           <ProfilePinBoard profileUserId={p.id} currentUserId={user?.id ?? null} showProfileBackdrop={!!backgroundUrl} />
+        ) : tab === "guestbook" && user ? (
+          <GuestbookSection key={`guests-${p.id}`} ownerId={p.id} userId={user.id} tab />
         ) : (
           <>
-            <div className={`mt-6 grid gap-4 ${(era?.layout ?? style?.layout) === "list" ? "mx-auto max-w-xl" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
-              {posts.map((post, i) => (
-                <PostCard key={post.id} post={post} eager={i < 3} showProfileBackdrop={!!backgroundUrl} />
-              ))}
-            </div>
+            <ProfilePosts posts={posts} view={view} list={(era?.layout ?? style?.layout) === "list"} backdrop={!!backgroundUrl} theme={theme} />
             {postsPending && <p className="mt-4 text-sm text-muted-foreground">Loading posts…</p>}
             {!postsPending && posts.length === 0 && (
-              <p className="mt-4 text-sm text-muted-foreground">No posts yet.</p>
+              <p className="mt-6 text-sm text-muted-foreground">No posts yet.</p>
             )}
           </>
         )}
-        {user && user.id !== p.id && (
-          <div className="mt-12 flex flex-wrap items-center gap-3">
-            <MessageSpot
-              client={supabase}
-              currentUserId={user.id}
-              people={(members ?? []).map((m) => ({ id: m.id, label: "@" + m.username }))}
-              initialRecipientId={p.id}
-            />
-            <ModerationDelete
-              client={supabase}
-              moderate={(payload) => moderate({ data: payload })}
-              targetId={p.id}
-              targetKind="account"
-              onDeleted={() => {
-                window.location.href = "/people";
-              }}
-            />
-          </div>
-        )}
-        <div className="mt-12 flex items-center justify-between text-[11px] tracking-[0.2em] text-muted-foreground">
-          <span>
-            MEMBER SINCE{" "}
-            {new Date(p.created_at)
-              .toLocaleDateString("en-US", { month: "short", year: "numeric" })
-              .toUpperCase()}
-          </span>
-          {user && user.id !== p.id && (
-            <Button variant="ghost"
-              onClick={() => {
-                const r = prompt("Why are you reporting this profile?");
-                if (r?.trim()) send.mutate(r.trim());
-              }}
-              className="underline"
-            >
-              REPORT PROFILE
-            </Button>
-          )}
-        </div>
+        <p className="mt-12 text-xs text-muted-foreground">
+          Member since {new Date(p.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+        </p>
       </main>
     </div>
   );

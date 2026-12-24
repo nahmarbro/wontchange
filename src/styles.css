@@ -265,6 +265,18 @@
 }
 @media (prefers-reduced-motion: reduce) { .wc-feed-wait, .wc-like-pop, .wc-feed-drawer { animation: none; } .wc-like-burst { display: none; } }
 
+/* Profiles: big numbers, round buttons, and tiles that lift under the pointer. */
+.wc-profile-stats .wc6 .wc6-row { gap: 28px; }
+.wc-profile-stats .wc6-row > button { font-size: 13px; text-align: left; color: var(--muted-foreground); transition: transform 150ms; }
+.wc-profile-stats .wc6-row > button:active { transform: scale(0.95); }
+.wc-profile-stats .wc6-row > button strong { display: block; font-size: 24px; line-height: 1.1; color: var(--foreground); }
+.wc-profile-acts .wc6 .wc6-action { min-height: 44px; min-width: 104px; border-radius: 9999px; padding: 0 22px; font-weight: 700; transition: transform 150ms; }
+.wc-profile-acts .wc6 .wc6-action:active { transform: scale(0.95); }
+.wc-profile-swap { animation: wc-feed-drawer 260ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.wc-profile-tile img, .wc-profile-tile video { transition: scale 400ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+@media (hover: hover) { .wc-profile-tile:hover img, .wc-profile-tile:hover video { scale: 1.05; } }
+@media (prefers-reduced-motion: reduce) { .wc-profile-swap { animation: none; } .wc-profile-tile img, .wc-profile-tile video { transition: none; } }
+
 /* Movie night: velvet curtains hold for a moment, then part. */
 .wc-curtain { position: absolute; top: 0; bottom: 0; width: 51%; background: linear-gradient(to bottom, rgb(0 0 0 / 0.35), transparent 30%, transparent 65%, rgb(0 0 0 / 0.55)), repeating-linear-gradient(90deg, #4d0208 0, #a10d18 14px, #d3202c 24px, #a10d18 34px, #4d0208 48px); box-shadow: 0 0 40px rgb(0 0 0 / 0.7); transform-origin: left; animation: wc-curtain 2.3s 1.7s cubic-bezier(0.65, 0, 0.25, 1) forwards; }
 .wc-curtain-right { transform-origin: right; }

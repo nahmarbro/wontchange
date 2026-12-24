@@ -1864,20 +1864,20 @@ export function MessagesPanel(
   );
 }
 export function MessageSpot(
-  p: Base & { currentUserId: string; people?: PersonOption[]; initialRecipientId?: string },
+  p: Base & { currentUserId: string; people?: PersonOption[]; initialRecipientId?: string; /** Words instead of the envelope. */ label?: string },
 ) {
   const [open, setOpen] = useState(false),
     Button = p.Button ?? NativeButton;
   return (
     <Surface>
       <Button
-        className="wc6-icon"
-        aria-label="Open messages"
+        className={p.label ? "wc6-action" : "wc6-icon"}
+        aria-label={p.label ?? "Open messages"}
         title="Messages"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        ✉
+        {p.label ?? "✉"}
       </Button>
       {open && <MessagesPanel {...p} onClose={() => setOpen(false)} />}
     </Surface>

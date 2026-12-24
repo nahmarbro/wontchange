@@ -234,3 +234,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - The free database allows 60 connections and ran out a few times on Dec 23. The feed asked for each post's likes, extra photos and verification logo separately. `src/lib/batch.ts` + `src/lib/post-lookups.ts` now join them into one request each, `useUser()` shares one sign-in check for a minute, and the announcement fallback timer is 60 seconds (live updates still arrive at once). New per-post or per-member lookups should go through `batcher()`.
 - All old branches were compared with main. Brought in: `fix/feed-end-of-list` (PR 25) and the photo shrinking from `fix/carousel-photo-review` (PNGs and WebPs left alone because they can be see-through; its change to the safety check was left out).
 - Left out on purpose: `feature/delete-chat-for-everyone` (PR 17) lets ANY member erase a whole group chat, so the owner has to choose who may; `voice-call-preview` is an unfinished phone-call test. `announcement-long-form` (PR 43) is already in main through another branch.
+
+## Claude update: slicker profiles (2026-12-23)
+- `ProfileParts.tsx` holds the profile's picture (tap for stories, or up close), action row, sliding tabs and posts. Owner tools are under Edit profile; block, ban, report and delete are under More. The guestbook has its own tab.
+- Profile posts use `PostCard` with `masonry onProfile`: whole photos like the feed, without repeating the name. No autoplay on profiles. Any `masonry` card now likes on double tap, not just the feed.
+- The full or tiles choice is the visitor's and isn't saved. The owner's Grid/List setting still picks columns or one column.

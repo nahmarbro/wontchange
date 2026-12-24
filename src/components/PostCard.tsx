@@ -240,9 +240,11 @@ export function LikeButton({ postId, feed = false }: { postId: string; feed?: bo
 }
 
 export function PostCard({
-  post, eager, feedSound = false, showProfileBackdrop = false, masonry = false,
+  post, eager, feedSound = false, showProfileBackdrop = false, masonry = false, onProfile = false,
 }: {
   post: FeedPost; eager?: boolean; feedSound?: boolean; showProfileBackdrop?: boolean; masonry?: boolean;
+  /** On their own page, so the card doesn't repeat who posted it. */
+  onProfile?: boolean;
 }) {
   const { user } = useUser();
   const qc = useQueryClient();
@@ -308,18 +310,18 @@ export function PostCard({
         );
   return (
     <article className={`border border-border ${transparentPhoto ? "" : "bg-card"} ${masonry ? "wc-feed-card mb-4 break-inside-avoid rounded-2xl" : ""}`}>
-      {feedSound ? (
+      {feedSound || masonry ? (
         <div className={`relative ${masonry && post.media_url ? "touch-manipulation overflow-hidden rounded-t-[15px]" : ""}`} onClick={masonry ? doubleTap : undefined}>
           {burst > 0 && <Heart key={burst} aria-hidden className="wc-like-burst pointer-events-none absolute left-1/2 top-1/2 z-10 size-24 fill-white text-white" />}
-          <PostMedia post={post} eager={eager} autoPlayInView pauseOutOfView natural={masonry} />
-          {track && (
+          <PostMedia post={post} eager={eager} autoPlayInView={feedSound} pauseOutOfView transparentPhoto={transparentPhoto} natural={masonry} />
+          {feedSound && track && (
             <div className={post.media_url ? "absolute top-2 left-2" : "px-4 pt-3"}>
               <FeedPostSound key={track.url} url={track.url} title={track.title} />
             </div>
           )}
         </div>
       ) : (
-        <PostMedia post={post} eager={eager} pauseOutOfView transparentPhoto={transparentPhoto} natural={masonry} />
+        <PostMedia post={post} eager={eager} pauseOutOfView transparentPhoto={transparentPhoto} />
       )}
       {!feedSound && (post.music_url || post.library_music) && (
         <div className={transparentPhoto ? "flow-root bg-card px-4" : "px-4"}>
@@ -332,9 +334,9 @@ export function PostCard({
           <MusicLinkChip link={post.music_link} />
         </div>
       )}
-      <div className={transparentPhoto ? "bg-card p-4" : "p-4"}>
+      <div className={`p-4 ${transparentPhoto ? "bg-card" : ""} ${transparentPhoto && masonry ? "rounded-b-[15px]" : ""}`}>
         {masonry ? <>
-          <div className="flex items-center gap-2.5">
+          {!onProfile && <div className="flex items-center gap-2.5">
             <Link to="/u/$username" params={{ username: post.author.username }} className="flex min-w-0 flex-1 items-center gap-2.5">
               <ProfileAvatar src={post.author.avatar_url} name={name} className="size-10" />
               <span className="min-w-0">
@@ -343,8 +345,9 @@ export function PostCard({
               </span>
             </Link>
             <NearViewport minHeight={32}><FollowButton client={supabase} currentUserId={user?.id ?? null} targetUserId={post.author.id} /></NearViewport>
-          </div>
+          </div>}
           {post.caption && <Caption text={post.caption} />}
+          {onProfile && <p className="mt-1 text-xs text-muted-foreground"><time dateTime={post.created_at} suppressHydrationWarning>{ago(post.created_at)}</time>{post.status === "pending" && ", in review"}</p>}
           <NearViewport minHeight={48}>
             <FeedActions postId={String(post.id)} userId={user?.id ?? null} author={post.author} live={post.status === "published"} like={post.status === "published" ? <LikeButton postId={post.id} feed /> : null} more={<>
               <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />

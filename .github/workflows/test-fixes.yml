@@ -22,6 +22,7 @@ on:
       - feature/cards-eras-quotes
       - feature/prompt-stickers-duos
       - feature/live
+      - feature/slick-profiles
   workflow_dispatch:
 
 permissions:

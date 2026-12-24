@@ -327,17 +327,17 @@ export function Together({ userId, tab }: { userId: string; tab: Tab }) {
 }
 
 /** Friends sign your profile, once a day each. */
-export function GuestbookSection({ ownerId, userId }: { ownerId: string; userId: string }) {
+export function GuestbookSection({ ownerId, userId, tab = false }: { ownerId: string; userId: string; /** Has a tab to itself, so it says when there's nothing here. */ tab?: boolean }) {
   const book = useTogether("guestbook", userId, ownerId);
   const [body, setBody] = useState("");
   const [all, setAll] = useState(false);
   const { save } = useActs(() => setBody(""));
   const b = book.data;
   // The profile should never depend on this loading.
-  if (!b || (!b.entries.length && !b.can_sign && ownerId !== userId)) return null;
+  if (!b || (!b.entries.length && !b.can_sign && ownerId !== userId)) return tab ? <p className="mt-6 text-sm text-muted-foreground">{book.isPending ? "Loading…" : b ? "Nobody has signed yet." : "Couldn't load the guestbook."}</p> : null;
   return (
-    <section aria-label="Guestbook" className="mt-8 grid max-w-2xl grid-cols-1 gap-3">
-      <h2 className="font-display text-sm font-bold">Guestbook</h2>
+    <section aria-label="Guestbook" className={`grid max-w-2xl grid-cols-1 gap-3 ${tab ? "mt-6" : "mt-8"}`}>
+      {!tab && <h2 className="font-display text-sm font-bold">Guestbook</h2>}
       {b.can_sign && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (body.trim()) save.mutate({ kind: "guestbook", owner: ownerId, body: body.trim() }); }}>
         <input aria-label="Sign the guestbook" maxLength={200} placeholder="Leave a note" value={body} onChange={(e) => setBody(e.target.value)} className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-2 text-base" />
         <button type="submit" disabled={save.isPending || !body.trim()} className={smallButton}>{save.isPending ? "CHECKING…" : "SIGN"}</button>
