@@ -10,7 +10,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   storage: { from: () => ({ createSignedUrls: async (paths: string[]) => { h.signs += 1; return { data: paths.map((path) => ({ path, signedUrl: path.includes("gone") ? null : `https://cdn/${path}` })) }; } }) },
   auth: { getUser: h.getUser, onAuthStateChange: (f: (e: string, s: unknown) => void) => { h.heard.push(f); return { data: { subscription: { unsubscribe: () => undefined } } }; } },
 } }));
-import { badgeLogo, postLikes, postPhotos } from "@/lib/post-lookups";
+import { badgeLogo, postCounts, postLikes, postPhotos } from "@/lib/post-lookups";
 import { useUser } from "@/lib/session";
 
 beforeEach(() => { h.asks = []; h.rows = {}; h.signs = 0; h.heard = []; });
@@ -32,6 +32,13 @@ it("opens every post's extra photos in one go, in order", async () => {
   h.rows["wc62_post_media"] = [{ post_id: "p1", storage_path: "1" }, { post_id: "p2", storage_path: "x" }, { post_id: "p1", storage_path: "2" }, { post_id: "p1", storage_path: "gone" }];
   expect(await Promise.all([postPhotos("p1"), postPhotos("p2"), postPhotos("p3")])).toEqual([["https://cdn/1", "https://cdn/2"], ["https://cdn/x"], undefined]);
   expect([h.asks.length, h.signs]).toEqual([1, 1]);
+});
+
+it("counts a whole screen's comments and ratings with one request each", async () => {
+  h.rows["post_comments"] = [{ post_id: "p1" }, { post_id: "p1" }];
+  h.rows["wc3_ratings"] = [{ post_id: "p1", score: 10 }, { post_id: "p1", score: 7 }, { post_id: "p2", score: 4 }];
+  expect(await Promise.all(["p1", "p2", "p3"].map((id) => postCounts(id)))).toEqual([{ comments: 2, ratings: 2, average: 8.5 }, { comments: 0, ratings: 1, average: 4 }, { comments: 0, ratings: 0, average: 0 }]);
+  expect(h.asks.map((a) => a.table).sort()).toEqual(["post_comments", "wc3_ratings"]);
 });
 
 it("tells a missing verification logo from one that wouldn't open", async () => {

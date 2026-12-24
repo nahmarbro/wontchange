@@ -21,9 +21,9 @@ export const useBoards = (enabled = true) =>
   });
 
 /** "Save" on a post: pick a board (or start a new one) and the post is saved there. Nothing loads until it is opened. */
-export function SaveToBoard({ postId }: { postId: string }) {
+export function SaveToBoard({ postId, onlyPanel = false }: { postId: string; /** Open, with no button of its own. */ onlyPanel?: boolean }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(onlyPanel);
   const [name, setName] = useState("");
   const boards = useBoards(open);
   const savedIn = useQuery({
@@ -62,22 +62,22 @@ export function SaveToBoard({ postId }: { postId: string }) {
   const failure = toggle.error ?? make.error ?? boards.error ?? savedIn.error;
   return (
     <div className="text-xs">
-      <button type="button" aria-expanded={open} className="rounded-full border border-border px-3 py-1 font-medium" onClick={() => setOpen(!open)}>
+      {!onlyPanel && <button type="button" aria-expanded={open} className="rounded-full border border-border px-3 py-1 font-medium" onClick={() => setOpen(!open)}>
         {open ? "CLOSE" : "SAVE"}
-      </button>
+      </button>}
       {open && (
-        <div className="mt-2 grid gap-1 rounded-lg border border-border p-2" role="group" aria-label="Save to a board">
+        <div className={onlyPanel ? "grid gap-2" : "mt-2 grid gap-1 rounded-lg border border-border p-2"} role="group" aria-label="Save to a board">
           {boards.data?.map((b) => {
             const on = savedIn.data?.includes(b.id) ?? false;
             return (
-              <button key={b.id} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle.mutate({ board: b.id, on: !on })} className="rounded border border-border px-2 py-1 text-left">
+              <button key={b.id} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle.mutate({ board: b.id, on: !on })} className={`border border-border text-left ${onlyPanel ? "min-h-10 rounded-lg px-3 text-sm" : "rounded px-2 py-1"}`}>
                 {on ? "✓ " : ""}{b.name}
               </button>
             );
           })}
           {boards.data && boards.data.length === 0 && <p className="text-muted-foreground">No boards yet. Start one below.</p>}
           <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); if (name.trim()) make.mutate(); }}>
-            <input aria-label="New board name" maxLength={40} placeholder="New board…" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1" />
+            <input aria-label="New board name" maxLength={40} placeholder="New board…" value={name} onChange={(e) => setName(e.target.value)} className={`min-w-0 flex-1 border border-border bg-background ${onlyPanel ? "min-h-10 rounded-lg px-3 text-base" : "rounded px-2 py-1"}`} />
             <button type="submit" disabled={busy || !name.trim()} className="rounded-full border border-border px-3 py-1 font-medium disabled:opacity-50">{make.isPending ? "Checking…" : "Create"}</button>
           </form>
           {failure && <p role="alert">{failure.message}</p>}

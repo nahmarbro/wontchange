@@ -46,3 +46,20 @@ export const badgeLogo = batcher(async (ids) => {
   // A logo that exists but couldn't be opened is "failed", not "none", so the one on screen stays.
   return new Map(rows.flatMap((r) => (r.hidden ? [[r.user_id, "basic"]] : r.storage_path ? [[r.user_id, signed.get(r.storage_path) ?? "failed"]] : []) as [string, string][]));
 });
+
+export type PostCounts = { comments: number; ratings: number; average: number };
+/** Every row for these posts. Too many for one answer means asking in halves, so nothing comes up short. */
+async function rowsFor<R>(table: string, columns: string, ids: string[]): Promise<R[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).from(table).select(columns).in("post_id", ids);
+  if (error) throw error;
+  if (data.length < MOST_ROWS || ids.length < 2) return data as R[];
+  const half = Math.ceil(ids.length / 2);
+  return (await Promise.all([rowsFor<R>(table, columns, ids.slice(0, half)), rowsFor<R>(table, columns, ids.slice(half))])).flat();
+}
+/** How many comments and ratings each post has, one request each for the whole screen. */
+export const postCounts = batcher(async (ids) => {
+  const [comments, ratings] = await Promise.all([rowsFor<{ post_id: string }>("post_comments", "post_id", ids), rowsFor<{ post_id: string; score: number }>("wc3_ratings", "post_id, score", ids)]);
+  const said = groupBy(comments, "post_id"), rated = groupBy(ratings, "post_id");
+  return new Map(ids.map((id) => { const scores = rated.get(id) ?? []; return [id, { comments: said.get(id)?.length ?? 0, ratings: scores.length, average: scores.length ? scores.reduce((sum, r) => sum + Number(r.score), 0) / scores.length : 0 }]; }));
+});

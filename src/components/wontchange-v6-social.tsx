@@ -725,11 +725,11 @@ type Comment = {
   liked: boolean;
 };
 export function CommentsSection(
-  p: Base & { currentUserId: string | null; postId: string; people?: PersonOption[] },
+  p: Base & { currentUserId: string | null; postId: string; people?: PersonOption[]; /** Opens straight away with no button of its own. */ onClose?: () => void },
 ) {
   const db = dbFor(p),
     Button = p.Button ?? NativeButton;
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(!!p.onClose),
     [rows, setRows] = useState<Comment[]>([]),
     [people, setPeople] = useState<PersonOption[]>([]),
     [draft, setDraft] = useState(""),
@@ -768,9 +768,9 @@ export function CommentsSection(
     p.people?.find((x) => x.id === id) ?? { id, label: "member" };
   return (
     <Surface>
-      <Button className="wc6-action" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {!p.onClose && <Button className="wc6-action" aria-expanded={open} onClick={() => setOpen(!open)}>
         Comments
-      </Button>
+      </Button>}
       {open && (
         <section aria-label="Post comments">
           <div className="wc6-row">
@@ -782,7 +782,7 @@ export function CommentsSection(
             >
               ↻
             </Button>
-            <Button aria-label="Close comments" onClick={() => setOpen(false)}>
+            <Button aria-label="Close comments" onClick={() => (p.onClose ? p.onClose() : setOpen(false))}>
               ×
             </Button>
           </div>

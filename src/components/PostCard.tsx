@@ -18,6 +18,8 @@ import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { FitCrown } from "@/components/FitCrown";
 import { NearViewport } from "@/components/NearViewport";
+import { FeedActions } from "@/components/FeedActions";
+import { ago } from "@/lib/ago";
 import { SaveToBoard } from "@/components/SaveToBoard";
 import {
   OutfitRating,
@@ -25,7 +27,9 @@ import {
   FollowButton,
 } from "@/components/wontchange-v6-social";
 import {
+  BlockButton,
   ModerationDelete,
+  OwnerBanControl,
   MusicSelection,
   PostFeatures,
   type ModerateCallback,
@@ -179,7 +183,7 @@ export function MusicBar({ url, title }: { url: string | null; title: string }) 
   );
 }
 
-export function LikeButton({ postId }: { postId: string }) {
+export function LikeButton({ postId, feed = false }: { postId: string; feed?: boolean }) {
   const { user } = useUser();
   const qc = useQueryClient();
   const key = ["likes", postId, user?.id ?? "anon"];
@@ -225,10 +229,10 @@ export function LikeButton({ postId }: { postId: string }) {
       onClick={() => toggle.mutate(!mine)}
       aria-pressed={mine}
       aria-label={mine ? "Unlike" : "Like"}
-      className="flex shrink-0 items-center gap-1 text-xs font-bold disabled:opacity-100"
+      className={feed ? "h-10 min-w-10 shrink-0 gap-1.5 rounded-full px-2.5 text-xs font-bold transition-[background-color,transform] active:scale-90 disabled:opacity-100 [&_svg]:size-[18px]" : "flex shrink-0 items-center gap-1 text-xs font-bold disabled:opacity-100"}
     >
       <Heart className={mine ? `size-4 fill-current text-destructive ${toggle.isIdle ? "" : "wc-like-pop"}` : "size-4"} aria-hidden />
-      {likes.data?.count ?? 0}
+      {feed ? likes.data?.count || null : likes.data?.count ?? 0}
     </Button>
   );
 }
@@ -281,6 +285,25 @@ export function PostCard({
     : post.library_music;
 
   const transparentPhoto = showProfileBackdrop && !!post.media_url && post.media_type !== "video";
+  const addMusic = mine && user && (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-[11px] tracking-wider text-muted-foreground">
+              ADD LIBRARY MUSIC
+            </summary>
+            <MusicSelection
+              client={supabase}
+              currentUserId={user.id}
+              postId={String(post.id)}
+              schemaVersion="v3"
+              onSelect={async () => {
+                await Promise.all([
+                  qc.invalidateQueries({ queryKey: ["feed"] }),
+                  qc.invalidateQueries({ queryKey: ["my-posts"] }),
+                ]);
+              }}
+            />
+          </details>
+        );
   return (
     <article className={`border border-border ${transparentPhoto ? "" : "bg-card"} ${masonry ? "wc-feed-card mb-4 break-inside-avoid rounded-2xl" : ""}`}>
       {feedSound ? (
@@ -308,14 +331,38 @@ export function PostCard({
         </div>
       )}
       <div className={transparentPhoto ? "bg-card p-4" : "p-4"}>
+        {masonry ? <>
+          <div className="flex items-center gap-2.5">
+            <Link to="/u/$username" params={{ username: post.author.username }} className="flex min-w-0 flex-1 items-center gap-2.5">
+              <ProfileAvatar src={post.author.avatar_url} name={name} className="size-10" />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">@{post.author.username}</span>{post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}<FitCrown userId={post.author.id} className="text-xs" /></span>
+                <span className="block text-xs text-muted-foreground"><time dateTime={post.created_at} suppressHydrationWarning>{ago(post.created_at)}</time>{post.status === "pending" && ", in review"}</span>
+              </span>
+            </Link>
+            <NearViewport minHeight={32}><FollowButton client={supabase} currentUserId={user?.id ?? null} targetUserId={post.author.id} /></NearViewport>
+          </div>
+          {post.caption && <Caption text={post.caption} />}
+          <NearViewport minHeight={48}>
+            <FeedActions postId={String(post.id)} userId={user?.id ?? null} author={post.author} live={post.status === "published"} like={post.status === "published" ? <LikeButton postId={post.id} feed /> : null} more={<>
+              <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
+              {mine ? <button type="button" disabled={remove.isPending} onClick={() => confirm("Delete this post?") && remove.mutate()} className="min-h-9 rounded-full border border-border px-4 font-bold text-destructive">Delete post</button>
+                : <button type="button" aria-expanded={reporting} onClick={() => setReporting((v) => !v)} className="min-h-9 rounded-full border border-border px-4 font-bold">Report</button>}
+              {!mine && <BlockButton client={supabase} currentUserId={user?.id ?? null} targetUserId={post.author.id} />}
+              {!mine && <OwnerBanControl client={supabase} moderate={moderateAction} targetId={post.author.id} />}
+              <ModerationDelete client={supabase} moderate={moderateAction} targetId={String(post.id)} targetKind="post" onDeleted={() => qc.invalidateQueries()} />
+              {addMusic}
+            </>} />
+          </NearViewport>
+        </> : <>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <Link
             to="/u/$username"
             params={{ username: post.author.username }}
             className="flex min-w-0 items-center gap-2"
           >
-            <ProfileAvatar src={post.author.avatar_url} name={name} className={masonry ? "size-9" : "size-7"} />
-            <span className={`truncate font-bold ${masonry ? "text-sm" : "text-xs"}`}>@{post.author.username}</span>
+            <ProfileAvatar src={post.author.avatar_url} name={name} className="size-7" />
+            <span className="truncate text-xs font-bold">@{post.author.username}</span>
             {post.author.verified && <VerifiedBadge userId={post.author.id} className="size-3.5" />}
             <FitCrown userId={post.author.id} className="text-xs" />
           </Link>
@@ -353,7 +400,6 @@ export function PostCard({
           </div>
         </div>
         <NearViewport>
-        {masonry && post.caption && <Caption text={post.caption} />}
         <div className="mt-3 flex flex-wrap gap-3">
           <PinButton client={supabase} currentUserId={user?.id ?? null} postId={String(post.id)} />
           {user && post.status === "published" && <SaveToBoard postId={String(post.id)} />}
@@ -363,31 +409,13 @@ export function PostCard({
             targetUserId={post.author.id}
           />
         </div>
-        {!masonry && post.caption && <Caption text={post.caption} />}
+        {post.caption && <Caption text={post.caption} />}
         {user && post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
             <OutfitRating client={supabase} currentUserId={user.id} postId={String(post.id)} />
           </div>
         )}
-        {mine && user && (
-          <details className="mt-2">
-            <summary className="cursor-pointer text-[11px] tracking-wider text-muted-foreground">
-              ADD LIBRARY MUSIC
-            </summary>
-            <MusicSelection
-              client={supabase}
-              currentUserId={user.id}
-              postId={String(post.id)}
-              schemaVersion="v3"
-              onSelect={async () => {
-                await Promise.all([
-                  qc.invalidateQueries({ queryKey: ["feed"] }),
-                  qc.invalidateQueries({ queryKey: ["my-posts"] }),
-                ]);
-              }}
-            />
-          </details>
-        )}
+        {addMusic}
         {post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
             <PostFeatures
@@ -401,6 +429,7 @@ export function PostCard({
           </div>
         )}
         </NearViewport>
+        </>}
         {reporting && (
           <form
             className="mt-3 space-y-2"

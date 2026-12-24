@@ -212,6 +212,9 @@ Supabase's leaked password setting needs the Pro plan, and the owner stays on fr
 - Only the owner (`wc3_roles.role = 'owner'`) can pin, and only their own live. `wc70_pin_live()` checks both.
 - Tapping somebody in a live makes them the big one, only for the person who tapped.
 
+## Claude update: tidier feed posts (2026-12-23)
+`FeedActions.tsx` is the icon row under feed posts: like, comments, rate, save, and More (pin, report, block, delete, staff tools, library music). Each part loads only when it's opened. `postCounts` gets every comment and rating count on screen with two requests. The plain card on other pages is unchanged.
+
 ## Still to do: the iPhone and Android app
 The owner wants phones to share their screen with sound, and keep the mic on in the background. A web app can't do either. When the Apple Developer account is ready:
 - iPhone: wrap the site (Capacitor), move the live connection to native WebRTC, add the `audio` background mode, and add a ReplayKit Broadcast Upload Extension for the screen and its sound. Send that sound as the existing `screen` track so mute, host controls and full screen work unchanged.

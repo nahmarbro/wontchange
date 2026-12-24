@@ -6,6 +6,8 @@ import { posts as brandPosts } from "@/lib/catalog";
 import { friendStoriesQuery, pagedFeedQuery, storiesQuery, trendingQuery } from "@/lib/posts";
 import { useUser } from "@/lib/session";
 import { profileByIdQuery } from "@/lib/profiles";
+import { Plus } from "lucide-react";
+import { ProfileAvatar } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
 import { Composer } from "@/components/Composer";
 import { StoriesBar } from "@/components/StoriesBar";
@@ -70,15 +72,14 @@ function Feed() {
       <InstallPrompt />
 
       {user ? (
-        <div className="mt-8 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setComposing((v) => !v)} className="min-h-11 rounded-full bg-primary px-5 text-xs font-bold tracking-wider text-primary-foreground transition-transform active:scale-95">
-            {composing ? "CLOSE" : "+ CREATE POST OR STORY"}
-          </button>
+        <div className="mt-7 flex max-w-xl items-center gap-3">
           {profile?.username && (
-            <Link to="/u/$username" params={{ username: profile.username }} className="inline-flex min-h-11 items-center rounded-full border border-border px-5 text-xs font-bold tracking-wider transition-[transform,border-color] hover:border-foreground active:scale-95">
-              MY PUBLIC PROFILE
-            </Link>
+            <Link to="/u/$username" params={{ username: profile.username }} aria-label="My public profile" className="shrink-0 transition-transform active:scale-95"><ProfileAvatar src={profile.avatar_url} name={profile.display_name || profile.username} className="size-12" /></Link>
           )}
+          <button type="button" aria-label={composing ? "Close" : "Create a post or story"} aria-expanded={composing} onClick={() => setComposing((v) => !v)} className="flex h-12 min-w-0 flex-1 items-center justify-between gap-3 rounded-full border border-border bg-card pl-5 pr-1.5 text-left transition-[border-color,transform] hover:border-foreground active:scale-[0.99]">
+            <span className="truncate text-sm text-muted-foreground">{composing ? "Close" : "Post a fit or a story"}</span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"><Plus aria-hidden className={`size-5 transition-transform duration-300 ${composing ? "rotate-45" : ""}`} /></span>
+          </button>
         </div>
       ) : (
         <Link to="/auth" className="mt-8 inline-block rounded-full bg-primary px-5 py-3.5 text-xs font-bold tracking-wider text-primary-foreground">SIGN IN TO POST</Link>
