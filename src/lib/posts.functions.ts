@@ -290,7 +290,7 @@ export const createPost = createServerFn({ method: "POST" })
     const { userId } = context;
     const db = await admin();
     const { moderate } = await import("./moderation.server");
-    const { recordFlag, fileAsDataUrl } = await import("./posts.server");
+    const { recordFlag, fileAsDataUrl, staffPass } = await import("./posts.server");
 
     const { data: me } = await db.from("profiles").select("suspended").eq("id", userId).single();
     if (me?.suspended) return { ok: false as const, message: "Your account is paused while our safety team reviews it." };
@@ -348,6 +348,7 @@ export const createPost = createServerFn({ method: "POST" })
         if (!v.allowed) break;
       }
     }
+    v = await staffPass(userId, v);
     if (carousel && v.needsReview) {
       return { ok: false as const, message: "Could not review all carousel photos. Try again later." };
     }
@@ -469,8 +470,8 @@ export const saveProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const db = await admin();
-    const { moderate } = await import("./moderation.server");
-    const { recordFlag, fileAsDataUrl } = await import("./posts.server");
+    const { moderate, couldNotCheck } = await import("./moderation.server");
+    const { recordFlag, fileAsDataUrl, staffPass } = await import("./posts.server");
     for (const p of [data.avatarPath, data.backgroundPath, data.musicPath]) if (p && !p.startsWith(`${userId}/`)) throw new Error("Invalid file.");
 
     const media: import("./moderation.server").MediaInput[] = [];
@@ -492,12 +493,12 @@ export const saveProfile = createServerFn({ method: "POST" })
       media.push({ kind: "audio", dataUrl: f.dataUrl, filename: "song" });
     }
     const text = [`[USERNAME] ${data.username}`, `[DISPLAY NAME] ${data.display_name}`, `[BIO] ${data.bio}`, `[SONG TITLE] ${data.music_title}`].join("\n");
-    const v = await moderate(text, media, { workersImageReview: canUseImageFallback });
+    const v = await staffPass(userId, await moderate(text, media, { workersImageReview: canUseImageFallback }));
     if (!v.allowed && !v.needsReview) {
       await recordFlag(userId, "profile", v, text);
       return { ok: false as const, message: blockedMessage(v) };
     }
-    if (!v.allowed && v.needsReview && (!data.musicPath || data.avatarPath || data.backgroundPath)) return { ok: false as const, message: "We couldn't safety-check that right now. Please try again." };
+    if (!v.allowed && v.needsReview && (!data.musicPath || data.avatarPath || data.backgroundPath)) return { ok: false as const, message: couldNotCheck(v) };
 
     const { error } = await db
       .from("profiles")

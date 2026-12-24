@@ -4,7 +4,7 @@ vi.mock("@lovable.dev/ai-gateway", () => ({
   GatewayError: class GatewayError extends Error {},
 }));
 import { streamChatCompletion } from "@lovable.dev/ai-gateway";
-import { configureWorkersSafetyAI, moderate, type MediaInput } from "../lib/moderation.server";
+import { configureWorkersSafetyAI, couldNotCheck, moderate, type MediaInput } from "../lib/moderation.server";
 
 const attachment: MediaInput = { kind: "image", url: "data:image/png;base64,AA==" };
 const review = vi.mocked(streamChatCompletion);
@@ -88,7 +88,7 @@ describe("free Workers AI image review fallback", () => {
   });
   it("blocks when any frame is unsafe", async () => {
     const answers = [{ response: ok }, { response: bad }];
-    const run = vi.fn(async (model: string) => (model.includes("llama-4-scout") ? answers.shift() : {}));
+    const run = vi.fn(async (model: string) => (/gemma|scout/.test(model) ? answers.shift() : {}));
     configureWorkersSafetyAI({ run });
     const verdict = await moderate("x", [attachment, attachment], opts);
     expect(verdict.allowed).toBe(false);
@@ -99,8 +99,8 @@ describe("free Workers AI image review fallback", () => {
     expect(await moderate("x", [attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
     configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: "I cannot tell" }) });
     expect(await moderate("x", [attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
-    const frames = [{ response: ok }, {}];
-    configureWorkersSafetyAI({ run: vi.fn(async (model: string) => (model.includes("llama-4-scout") ? frames.shift() : {})) });
+    const frames = [{ response: ok }, {}, {}];
+    configureWorkersSafetyAI({ run: vi.fn(async (model: string) => (/gemma|scout/.test(model) ? frames.shift() : {})) });
     expect(await moderate("x", [attachment, attachment], opts)).toMatchObject({ allowed: false, needsReview: true });
   });
   it("says why the free reviewer could not decide, so a failed upload can be diagnosed", async () => {
@@ -116,7 +116,7 @@ describe("free Workers AI image review fallback", () => {
     expect(await moderate("x", [attachment], { requireMediaReview: true })).toMatchObject({ allowed: false, needsReview: true });
     const video: MediaInput = { kind: "video", dataUrl: "data:video/mp4;base64,AA==", filename: "a.mp4" };
     expect(await moderate("x", [video], opts)).toMatchObject({ allowed: false, needsReview: true });
-    expect(run.mock.calls.filter(([model]) => String(model).includes("llama-4-scout"))).toHaveLength(0);
+    expect(run.mock.calls.filter(([model]) => /gemma|scout/.test(String(model)))).toHaveLength(0);
   });
 });
 
@@ -166,5 +166,40 @@ describe("swearing", () => {
     for (const text of ["fuck it we ball", "my nigga got the fit", "i hate niggas", "[USERNAME] niggafromphilly\n[DISPLAY NAME] that nigga", "[SONG TITLE] Real Nigga"])
       expect(await moderate(text)).toMatchObject({ allowed: true, needsReview: false });
     for (const text of ["you nigger", "i hate niggers", "im going to kill you nigga"]) expect((await moderate(text)).allowed).toBe(false);
+  });
+});
+
+describe("making the free allowance last", () => {
+  const ok = JSON.stringify({ allowed: true, severity: "none", categories: [], reason: "" });
+  const opts = { requireMediaReview: true, workersImageReview: true };
+  beforeEach(() => { review.mockReset(); review.mockRejectedValue(new Error("no key")); });
+  afterEach(() => { configureWorkersSafetyAI(undefined); });
+  const looks = (run: ReturnType<typeof vi.fn>) => run.mock.calls.map(([m]) => String(m)).filter((m) => /gemma|scout/.test(m));
+  it("asks the cheap checker first, and the other one only if it can't answer", async () => {
+    const run = vi.fn().mockResolvedValue({ choices: [{ message: { content: ok } }] });
+    configureWorkersSafetyAI({ run });
+    expect((await moderate("", [attachment], opts)).allowed).toBe(true);
+    expect(looks(run)).toEqual(["@cf/google/gemma-4-26b-a4b-it"]);
+    for (const first of [() => Promise.reject(new Error("busy")), () => Promise.resolve({ response: "hmm" })]) {
+      const both = vi.fn((m: string) => (m.includes("gemma") ? first() : Promise.resolve({ response: ok })));
+      configureWorkersSafetyAI({ run: both });
+      expect((await moderate("", [attachment], opts)).allowed).toBe(true);
+      expect(looks(both)).toHaveLength(2);
+    }
+  });
+  it("never asks a second time after a no", async () => {
+    const run = vi.fn((m: string) => Promise.resolve({ response: m.includes("gemma") ? JSON.stringify({ allowed: false, severity: "high", categories: ["sexual"], reason: "" }) : ok }));
+    configureWorkersSafetyAI({ run });
+    expect((await moderate("", [attachment], opts)).allowed).toBe(false);
+    expect(looks(run)).toHaveLength(1);
+  });
+  it("stops, holds the picture and says when to come back once the allowance is gone", async () => {
+    const run = vi.fn().mockRejectedValue(new Error("4006: you have used up your daily free allocation of 10,000 neurons"));
+    configureWorkersSafetyAI({ run });
+    const verdict = await moderate("", [attachment], opts);
+    expect(verdict).toMatchObject({ allowed: false, needsReview: true, severity: "none" });
+    expect(looks(run)).toHaveLength(1);
+    expect(couldNotCheck(verdict)).toMatch(/7 PM Eastern/);
+    expect(couldNotCheck({ ...verdict, reason: "busy" })).toMatch(/try again/);
   });
 });

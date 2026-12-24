@@ -3,7 +3,10 @@ import { screenText, combine, casualText, type Verdict, type Category, type Seve
 
 const MODEL = "google/gemini-3.8-flash"; // reads text, images, video and audio
 // Free fallback for still images only (chat backgrounds, group pictures), used when the main reviewer is unreachable.
-const WORKERS_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+// The first one costs about a third as much of the shared daily allowance per word, so it goes first. The second steps in if it can't answer.
+const WORKERS_VISION_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-4-scout-17b-16e-instruct"] as const;
+/** The free checker has a daily allowance for the whole app. It starts over at midnight UTC. */
+const usedUp = (why: string) => /\b4006\b|daily free allocation/i.test(why);
 
 const POLICY = `You are the safety moderator for WONTCHANGE, a kid-friendly social app used by children and teens.
 Protect users from abuse and exploitation while allowing broad creative expression. Judge context and actual harm rather than merely the presence of a sensitive subject. Block anything that is:
@@ -135,21 +138,32 @@ async function workersImageReview(images: { kind: "image"; url: string }[]): Pro
     const verdicts: Verdict[] = [];
     for (let i = 0; i < images.length; i += 4) {
       const batch = await Promise.all(images.slice(i, i + 4).map(async (image) => {
-        const result = await ai.run(WORKERS_VISION_MODEL, {
-          messages: [
-            { role: "system", content: POLICY },
-            { role: "user", content: [
-              { type: "text", text: "Review this image. It may show several frames of one animation side by side: check each frame, and block it all if any one is not allowed. Reply ONLY with the JSON object." },
-              { type: "image_url", image_url: { url: image.url } },
-            ] },
-          ],
-          max_tokens: 200,
-          temperature: 0,
-        });
-        const reply = workersReply(result);
-        const verdict = parse(reply);
-        if (!verdict) unclear = reply.replace(/\s+/g, " ").slice(0, 60) || "empty reply";
-        return verdict;
+        let failed: unknown = null;
+        for (const model of WORKERS_VISION_MODELS) try {
+          const result = await ai.run(model, {
+            messages: [
+              { role: "system", content: POLICY },
+              { role: "user", content: [
+                { type: "text", text: "Review this image. It may show several frames of one animation side by side: check each frame, and block it all if any one is not allowed. Reply ONLY with the JSON object." },
+                { type: "image_url", image_url: { url: image.url } },
+              ] },
+            ],
+            max_tokens: 200,
+            temperature: 0,
+            ...(model.includes("gemma") ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+          });
+          const reply = workersReply(result);
+          const verdict = parse(reply);
+          if (verdict) return verdict;
+          failed = null;
+          unclear = reply.replace(/\s+/g, " ").slice(0, 60) || "empty reply";
+        } catch (e) {
+          failed = e;
+          // The allowance is shared, so the other one can't answer either.
+          if (usedUp(String((e as Error)?.message ?? e))) break;
+        }
+        if (failed) throw failed;
+        return null;
       }));
       for (const verdict of batch) {
         if (!verdict) return { verdict: null, why: `free reviewer gave an unclear answer: ${unclear}` };
@@ -161,6 +175,13 @@ async function workersImageReview(images: { kind: "image"; url: string }[]): Pro
     console.error("workers image review failed", e);
     return { verdict: null, why: `free reviewer error: ${String((e as Error)?.message ?? e).slice(0, 120)}` };
   }
+}
+
+/** What to tell somebody whose picture couldn't be checked. */
+export function couldNotCheck(v: Verdict) {
+  return usedUp(v.reason)
+    ? "The photo checker is full for today, so new pictures can't be saved yet. It starts over at midnight UTC (7 PM Eastern)."
+    : "We couldn't safety-check that right now. Please try again.";
 }
 
 /**

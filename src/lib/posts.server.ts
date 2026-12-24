@@ -189,6 +189,16 @@ export async function recordFlag(userId: string, source: string, v: Verdict, exc
   }
 }
 
+/**
+ * Staff can already approve anything that's waiting, so when the checker is only out of reach their own things don't wait.
+ * Anything the checker or the word rules had something against still stops.
+ */
+export async function staffPass<T extends Verdict & { needsReview: boolean }>(userId: string, v: T): Promise<T> {
+  if (v.allowed || !v.needsReview || v.severity !== "none") return v;
+  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "moderator"]);
+  return data?.length ? { ...v, allowed: true, needsReview: false, reason: "Posted by staff. The automatic check couldn't be reached." } : v;
+}
+
 export async function assertStaff(userId: string) {
   const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "moderator"]);
   if (!data || data.length === 0) throw new Error("Moderators only.");
