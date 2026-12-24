@@ -37,7 +37,7 @@ export function OwnerSettings({ userId }: { userId: string }) {
   const pill = "min-h-11 w-fit rounded-full border border-border px-5 text-sm font-bold disabled:opacity-40";
   return (
     <div>
-      {trying && <div className="pointer-events-none fixed inset-0 z-50 bg-black/60"><Entrance name={`@${look.username}`} line="just came in" colors={look.colors} onDone={() => setTrying(false)} /></div>}
+      {trying && <div className="pointer-events-none fixed inset-0 z-50 bg-black/60"><Entrance name={`@${look.username}`} line="is here" colors={look.colors} onDone={() => setTrying(false)} /></div>}
       <Part title="Today">
         {stats.data ? <dl className="grid grid-cols-3 gap-2">{NUMBERS.map(([key, label]) => <div key={key} className="flex flex-col-reverse justify-end rounded-xl bg-card p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-display text-2xl font-extrabold tabular-nums">{stats.data[key].toLocaleString("en-US")}</dd></div>)}</dl>
           : <p className="text-sm text-muted-foreground">{stats.isError ? "Couldn't load your numbers." : "Loading…"}</p>}

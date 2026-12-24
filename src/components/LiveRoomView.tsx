@@ -424,7 +424,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
         <button type="button" aria-label={me.host ? "End live" : "Leave live"} onClick={() => { if (me.host) { setPanel("leave"); act.expand(); } else act.leave(); }} className={small}><X aria-hidden className="size-5" /></button>
       </div>}
 
-      {!mini && arrival && look?.entrance && <Entrance key={arrival} name={`@${arrival}`} line="just came in" colors={look.colors} onDone={() => setArrival(null)} />}
+      {!mini && arrival && look?.entrance && <Entrance key={arrival} name={`@${arrival}`} line="is here" colors={look.colors} onDone={() => setArrival(null)} />}
       {/* Always here, so shrinking the live and coming back doesn't play them again. */}
       <Curtains on={!!extras.movie && !mini} title={state.title} />
 
