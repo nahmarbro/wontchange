@@ -414,3 +414,21 @@
 .wc-entrance { filter: drop-shadow(0 4px 20px rgb(0 0 0 / 0.8)); animation: wc-entrance 3.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 @keyframes wc-entrance { 0% { opacity: 0; scale: 0.5; } 14%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.06; } }
 @media (prefers-reduced-motion: reduce) { .wc-owner-name, .wc-owner-glow { animation: none; } .wc-owner-glow { --glow: var(--o1); } .wc-entrance { animation: none; } }
+
+/* Looks people pick for themselves (YourLook.tsx). --look is their color. */
+.wc-name-bold, .wc-name-glow { font-family: var(--font-display); font-weight: 800; }
+.wc-name-gothic { font-family: "Pirata One", var(--font-display); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; }
+.wc-name-pixel { font-family: "VT323", ui-monospace, monospace; font-weight: 400; font-size: 1.2em; }
+.wc-name-glow { text-shadow: 0 0 0.5em var(--look, currentColor); }
+[class*="wc-name-"]:not(.wc-owner-name) { color: var(--look, inherit); }
+.wc-frame-halo { box-shadow: 0 0 0 2px var(--look, #fff), 0 0 14px 2px var(--look, #fff); }
+.wc-frame-square { border-radius: 22% !important; box-shadow: 0 0 0 2px var(--look, #fff); }
+.wc-frame-film { border-radius: 12% !important; outline: 3px dashed var(--look, #fff); outline-offset: 1px; }
+.wc-frame-chrome { box-shadow: 0 0 0 1px #6e6e78, 0 0 0 2.5px #fff, 0 0 0 4px #a5a5b0, 0 0 0 5px #f1f1f5; }
+
+/* The hype meter going off. */
+.wc-hype-bit { animation: wc-hype-bit 2s cubic-bezier(0.3, 0.2, 0.7, 1) both; }
+@keyframes wc-hype-bit { from { transform: translateY(-5vh) rotate(0); } to { transform: translateY(105dvh) rotate(720deg); } }
+.wc-hype-word { filter: drop-shadow(0 4px 24px rgb(0 0 0 / 0.7)); animation: wc-hype-word 2.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes wc-hype-word { 0% { opacity: 0; scale: 0.4; } 15%, 75% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.1; } }
+@media (prefers-reduced-motion: reduce) { .wc-hype-bit { display: none; } .wc-hype-word { animation: none; } }

@@ -1,4 +1,5 @@
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
+import { bubbleStyle, lookFor } from "@/lib/looks";
 import { StickerChips, StickerChoices } from "@/components/Stickers";
 import { QuoteButton } from "@/components/QuoteWall";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
@@ -1739,7 +1740,7 @@ export function MessagesPanel(
                       @{person(m.sender_id).label}
                     </div>
                   )}
-                  <div className="wc6-bubble-body">
+                  <div className="wc6-bubble-body" style={bubbleStyle(lookFor(m.sender_id))}>
                     {hearted === m.id && <span aria-hidden className="wc84-heart">❤️</span>}
                     {replies[m.id] && (() => {
                       const quoted = messages.find((x) => x.id === replies[m.id]);

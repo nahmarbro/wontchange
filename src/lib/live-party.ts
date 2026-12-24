@@ -1,37 +1,22 @@
-/** Rules for the live party games. The server runs these, so nobody's phone ever holds somebody else's secret. */
-export const IMPOSTER_WORDS = ["Skatepark", "Thrift store", "Rave", "Airport", "Record store", "Barbershop", "Movie theater", "Beach", "Tattoo shop", "Arcade", "Rooftop", "Subway", "Concert", "Sneaker drop", "Diner", "Photo booth"] as const;
-export const IMPOSTER_MIN = 3;
+/** Games in lives, the hype meter and win streaks. The database deals and keeps the time (live-games.sql). */
+export type Player = { id: string; username: string };
+type Base = { id: string; phase: string; round: number; rounds: number; /** Server times, in milliseconds. */ began: number; ends: number; players: Player[]; playing: boolean; winners: Player[] | null };
+export type PartyGame = Base & (
+  | { kind: "imposter"; phase: "talk" | "vote" | "result"; card: { word: string } | { imposter: true } | null; voted: number; mine: string | null; caught?: boolean; word?: string; imposter?: Player }
+  | { kind: "hotseat"; phase: "seat" | "result"; seat: Player; ask: { body: string; by: string } | null; mine: "real" | "cap" | null; real: number; cap: number; waiting: number }
+  | { kind: "guess"; phase: "play" | "reveal" | "result"; names: string[]; file: string | null; mine: string | null; scores: (Player & { n: number })[]; answer?: string; got?: Player | null }
+  | { kind: "aux"; phase: "pick" | "a" | "b" | "vote" | "result"; picked: [boolean, boolean]; file: string | null; song: string | null; mine: "a" | "b" | null; votes: [number, number] | null }
+);
+export type PartyState = { now: number; lead: boolean; game: PartyGame | null; hype: { level: number; burst: number | null } | null; streaks: Record<string, number> };
+export type Board = { top: { id: string; username: string; avatar_url: string | null; wins: number; streak: number }[]; hot: { id: string; username: string; streak: number } | null; me: { streak: number; best: number; wins: number; week: number; chrome: boolean } | null };
 
-export type ImposterRound = { word: string; imposter: string; players: string[] };
-export function dealImposter(players: readonly string[], random: () => number = Math.random): ImposterRound {
-  const all = [...new Set(players)];
-  if (all.length < IMPOSTER_MIN) throw new Error(`Imposter needs at least ${IMPOSTER_MIN} people on the panel.`);
-  return { word: IMPOSTER_WORDS[Math.floor(random() * IMPOSTER_WORDS.length)]!, imposter: all[Math.floor(random() * all.length)]!, players: all };
-}
-/** What one person is told. People who aren't playing learn nothing. */
-export const cardFor = (round: ImposterRound, userId: string): { word: string } | { imposter: true } | null => (!round.players.includes(userId) ? null : userId === round.imposter ? { imposter: true } : { word: round.word });
-
-/** Caught only if they alone have the most votes. Votes for yourself, and from people who aren't playing, don't count. */
-export function settleImposter(round: ImposterRound, votes: Readonly<Record<string, string>>): { caught: boolean; winners: string[] } {
-  const counts = new Map<string, number>();
-  for (const [from, to] of Object.entries(votes)) if (from !== to && round.players.includes(from) && round.players.includes(to)) counts.set(to, (counts.get(to) ?? 0) + 1);
-  const most = Math.max(0, ...counts.values()), top = [...counts].filter(([, n]) => n === most).map(([id]) => id);
-  const caught = top.length === 1 && top[0] === round.imposter;
-  return { caught, winners: caught ? round.players.filter((p) => p !== round.imposter) : [round.imposter] };
-}
-
-/** Everyone gets a turn before anyone goes twice. */
-export function nextInHotSeat(players: readonly string[], been: readonly string[], random: () => number = Math.random): string | null {
-  const all = [...new Set(players)];
-  if (!all.length) return null;
-  const fresh = all.filter((p) => !been.includes(p)), last = been[been.length - 1];
-  const pool = fresh.length ? fresh : all.length > 1 ? all.filter((p) => p !== last) : all;
-  return pool[Math.floor(random() * pool.length)]!;
-}
-
-/** Taps fill the meter and it drains on its own. A bigger room needs more taps. */
-export const HYPE_DRAIN = 4;
-export const hypeAfter = (level: number, taps: number, seconds: number, watching: number) => Math.min(100, Math.max(0, level - HYPE_DRAIN * seconds) + (taps * 100) / (20 + 10 * Math.max(1, watching)));
-
-export type Streak = { streak: number; best: number; wins: number };
-export const afterGame = (s: Streak, won: boolean): Streak => (won ? { streak: s.streak + 1, best: Math.max(s.best, s.streak + 1), wins: s.wins + 1 } : { ...s, streak: 0 });
+export const GAME_INFO = {
+  imposter: { name: "Imposter", note: "Everyone gets the word except one person. Find them", color: "#e5173f", text: "#ffffff" },
+  hotseat: { name: "Hot seat", note: "60 seconds each. Chat sends the questions", color: "#ff8a3d", text: "#000000" },
+  guess: { name: "Guess the song", note: "Five clips. First right answer takes the round", color: "#ff5fa2", text: "#000000" },
+  aux: { name: "Aux battle", note: "Two people, one song each, the room picks", color: "#b79bff", text: "#000000" },
+} as const;
+export const secondsLeft = (ends: number, now: number) => Math.max(0, Math.ceil((ends - now) / 1000));
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+/** Said by whoever won, or that nobody did. */
+export const wonBy = (winners: readonly Player[] | null) => (!winners?.length ? "Nobody won that one" : `${winners.map((w) => `@${w.username}`).join(", ").replace(/, ([^,]*)$/, " and $1")} won`);

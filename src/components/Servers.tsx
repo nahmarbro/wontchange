@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SERVER_COLORS, type ServerCard, type ServerList } from "@/lib/servers";
 import { saveServer } from "@/lib/servers.functions";
+import { ServerBattles } from "@/components/ServerBattles";
 
 export const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
 export async function serverRpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -75,6 +76,7 @@ export function ServersPage({ userId }: { userId: string }) {
           </li>
         ))}</ul>
       </section>}
+      <ServerBattles userId={userId} />
       {mine.length > 0 && <><h2 className={heading}>Yours</h2><div className={grid}>{mine.map((s) => <Card key={s.id} s={s} />)}</div></>}
       {rest.length > 0 && <><h2 className={heading}>{mine.length ? "More to join" : "Find your people"}</h2><div className={grid}>{rest.map((s) => <Card key={s.id} s={s} />)}</div></>}
       <section className="mt-10 rounded-3xl border-2 border-dashed border-border p-6">

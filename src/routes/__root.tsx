@@ -1,3 +1,4 @@
+import { Looks } from "@/components/YourLook";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -111,7 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&family=Pirata+One&family=VT323&display=swap",
       },
       {
         rel: "stylesheet",
@@ -175,6 +176,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <BagProvider>
         <PhoneSafeArea />
+        <Looks userId={user?.id ?? null} />
         <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />
         <div className="flex min-h-screen flex-col">
           <SiteHeader />
