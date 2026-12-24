@@ -123,7 +123,7 @@ async function workersImageReview(images: { kind: "image"; url: string }[]): Pro
           messages: [
             { role: "system", content: POLICY },
             { role: "user", content: [
-              { type: "text", text: "Review this image. Reply ONLY with the JSON object." },
+              { type: "text", text: "Review this image. It may show several frames of one animation side by side: check each frame, and block it all if any one is not allowed. Reply ONLY with the JSON object." },
               { type: "image_url", image_url: { url: image.url } },
             ] },
           ],

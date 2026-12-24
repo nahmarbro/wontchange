@@ -257,12 +257,12 @@ const createInput = z.object({
 
 export const CAROUSEL_PHOTO_LIMIT = 8 * 1024 * 1024;
 
-async function carouselReviewImages(file: { dataUrl: string; size: number; type: string }) {
+async function carouselReviewImages(file: { dataUrl: string; size: number; type: string }, sheets = false) {
   if (!file.size || file.size > CAROUSEL_PHOTO_LIMIT) throw new Error("Each carousel photo must be 8 MB or smaller.");
   const bytes = Uint8Array.from(atob(file.dataUrl.slice(file.dataUrl.indexOf(",") + 1)), (byte) => byte.charCodeAt(0));
   if (file.type === "image/gif") {
-    const { gifReviewFrames } = await import("./notes-gif.server");
-    return gifReviewFrames(bytes).map((frame) => {
+    const { gifReviewFrames, gifReviewSheets } = await import("./notes-gif.server");
+    return (sheets ? gifReviewSheets : gifReviewFrames)(bytes).map((frame) => {
       let binary = "";
       for (let i = 0; i < frame.length; i += 8192) {
         binary += String.fromCharCode(...frame.subarray(i, i + 8192));
@@ -479,7 +479,7 @@ export const saveProfile = createServerFn({ method: "POST" })
       if (!path) continue;
       const file = await fileAsDataUrl("avatars", path);
       try {
-        media.push(...await carouselReviewImages(file));
+        media.push(...await carouselReviewImages(file, true));
       } catch {
         // Keep the primary reviewer available for formats the still-image reviewer can't safely inspect.
         canUseImageFallback = false;
