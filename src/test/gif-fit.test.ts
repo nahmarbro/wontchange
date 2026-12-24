@@ -17,6 +17,13 @@ const movie = (width: number, height: number, count: number, delay = 40) => Arra
 });
 const read = (gif: Uint8Array) => { const g = parseGIF(new Uint8Array(gif).buffer); return { g, frames: decompressFrames(g, true) }; };
 
+// The pretend browser in tests has no File.arrayBuffer. Real ones do.
+if (!File.prototype.arrayBuffer) {
+  File.prototype.arrayBuffer = function (this: File) {
+    return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.onerror = () => reject(r.error); r.readAsArrayBuffer(this); });
+  };
+}
+
 describe("GIF profile pictures", () => {
   it("turns a GIF that was refused into one that can be checked, and it still moves", async () => {
     const big = writeGif(movie(480, 270, 60), 480, 270);
