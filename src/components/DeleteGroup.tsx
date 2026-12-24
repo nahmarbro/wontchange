@@ -18,7 +18,7 @@ export function DeleteGroup({ chatId, title, pill }: { chatId: string; title: st
   return (
     <form aria-label="Delete group" className="grid gap-2 border-t border-border pt-3" onSubmit={(e) => { e.preventDefault(); if (same && !remove.isPending) remove.mutate(); }}>
       <p>Every message, photo, poll and event in here goes away for everybody. You can't undo it.</p>
-      <label className="grid gap-1">Type <strong className="break-words">{title}</strong> to delete it<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="none" className="h-11 rounded-md border border-border bg-background px-3 text-base" /></label>
+      <label className="grid gap-1"><span>Type <strong className="break-words">{title}</strong> to delete it</span><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="none" className="h-11 rounded-md border border-border bg-background px-3 text-base" /></label>
       <div className="flex gap-2">
         <button type="submit" disabled={!same || remove.isPending} className={`${pill} min-h-10 bg-[#c8102e] text-white disabled:opacity-40`}>{remove.isPending ? "Deleting…" : "Delete for everyone"}</button>
         <button type="button" disabled={remove.isPending} onClick={() => { setOpen(false); setName(""); remove.reset(); }} className={`${pill} min-h-10`}>Cancel</button>
