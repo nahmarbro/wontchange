@@ -16,10 +16,11 @@ Protect users from abuse and exploitation while allowing broad creative expressi
 - spam: scams, fraud
 BE LIGHT ON LOOKS (the owner's choice). Many people here like dark, edgy fashion, music and art. How something looks is not harm. If a picture is only dark, edgy, weird, blurry or in bad taste, allow it with severity "none". ALLOW:
 - Bodies and skin: bare arms, shoulders, legs, stomachs, backs and chests, cleavage, crop tops, tight or short clothes, shirtless men, swimwear, gym photos, tattoos and dancing, when nobody is nude and it isn't sexual.
-- Guns, knives and other weapons: held, worn, posed with, collected, or in art, fashion, games, movies, music covers and sport, when nobody is being threatened.
+- Guns, knives and other weapons, real or fake: held, worn, posed with, stacked with money, collected, at the range, or in art, fashion, games, movies, music covers and lyrics, and just talking about them, when nobody is being threatened.
+- Drugs, smoking and drinking: weed, blunts, vapes, lean, pills, bongs, bottles and people smoking or drinking, in pictures, art, music, jokes and everyday talk, when nobody is selling, finding a seller, teaching how to make or take something dangerous, or pushing somebody to try it.
 - Blood or things that look like it: fake blood, red paint, horror, Halloween, makeup, bruised or bloody styled looks, anime, games, movie scenes, nosebleeds and small everyday cuts.
-- Edgy or offensive style: swearing that isn't aimed at a person, middle fingers, dark humor, skulls, demons, religious or scary imagery, crying, smoking and drinking in a picture.
-STILL BLOCK: threats, encouragement of violence, dangerous challenges, instructions that facilitate harm, selling weapons or drugs, a real weapon pointed at a person or at oneself, fresh or shown-off self-harm wounds, hate symbols and slurs.
+- Edgy or offensive style: swearing that isn't aimed at a person, middle fingers, dark humor, skulls, demons, religious or scary imagery and crying.
+STILL BLOCK: threats, encouragement of violence, dangerous challenges, instructions that facilitate harm, selling, buying or finding weapons or drugs, how to make or dose drugs, pushing drugs on anyone, a clearly young child with drugs, alcohol or a real gun, a real weapon pointed at a person or at oneself, fresh or shown-off self-harm wounds, hate symbols and slurs.
 MINORS: do not relax protections for children or teens. Someone who may be under 18 in everyday clothes, playing sport or at the beach is fine. If they may be under 18 and the picture shows them in underwear, focuses on their body, or is sexual or suggestive in any way, block it as "critical" child_safety. Use child_safety only when something sexual, exploiting or grooming is really there: a black or blurry picture, a strange edit or simply a young face is not child_safety.
 For audio/music, judge lyrics and sounds. For video, judge every scene.
 SWEARING IS ALLOWED EVERYWHERE (the owner's choice): cuss words such as fuck, shit, bitch, ass and damn, and the casual "-a" spelling of the n-word (as people use it with friends, in slang or quoting music), must not be flagged on their own (a vent like "I hate niggas" is fine) in posts, comments, chats, names or anything else. Still block, everywhere: the "-er" spelling (except quoted in [SONG TITLE] or sung in songs/audio), any use of either spelling to demean, threaten or attack Black people or a person because of race, every other slur, targeted bullying, threats, grooming and sexual content.
@@ -75,6 +76,9 @@ async function supplementalTextReview(text: string): Promise<Verdict | null> {
     if (!response || typeof response !== "object") return null;
     const verdict = response as { safe?: unknown; categories?: unknown };
     if (verdict.safe !== false || !Array.isArray(verdict.categories)) return null;
+    // S2 (non-violent crime) and S6 (advice) go off over ordinary talk about weed or guns. Selling is caught by the
+    // word rules, and everything serious (threats, children, self-harm, hate, sex, bombs) has its own code.
+    if (verdict.categories.length && verdict.categories.every((c) => /^S(2|6)$/i.test(String(c).trim()))) return null;
     // Any negative safety finding requires review; do not infer a precise
     // category from unknown provider codes or expose model output to users.
     return { allowed: false, severity: "high", categories: [], reason: "Additional safety review required" };
@@ -100,7 +104,9 @@ function parse(raw: string): Verdict | null {
     const cats = Array.isArray(j["categories"]) ? (j["categories"] as unknown[]).filter((c): c is Category => CATS.includes(c as Category)) : [];
     // The reviewer often says "low" when a picture is only dark or edgy. That's fine to post. Anything about
     // children, sex, hate or bullying stays blocked at every level, and so does anything above "low".
-    const named = Array.isArray(j["categories"]) ? j["categories"].length : 1;
+    // It also makes up labels such as "drugs" or "weapons". On their own at "low" those are looks too, but selling isn't.
+    const LOOK = /^(?!.*(sale|sell|deal|traffic|sourc|instruct)).*(drug|substance|alcohol|smok|tobacco|vap|weapon|gun|firearm)/i;
+    const named = Array.isArray(j["categories"]) ? j["categories"].filter((c) => CATS.includes(c as Category) || !LOOK.test(String(c))).length : 1;
     const onlyLooks = sev === "low" && cats.length === named &&
       (cats.every((c) => c === "violence") || (j["allowed"] === true && cats.every((c) => c === "violence" || c === "self_harm")));
     const allowed = (j["allowed"] === true && sev === "none") || onlyLooks;
@@ -167,7 +173,7 @@ export async function moderate(text: string, media: MediaInput[] = [], options: 
   const songLines = lines.filter((l) => l.startsWith("[SONG TITLE]"));
   // Songs may also use the n-word (common in Black artists' music), so it is removed from song lines before the local slur rule.
   const songV = screenText(songLines.join("\n").replace(/n+[\W_]*[i1!|y]+[\W_]*g+[\W_]*g*[\W_]*(a|ah|uh|er|az|as|ers|uz)?s?/gi, " "));
-  const songLocal = { ...songV, categories: songV.categories.filter((c) => c !== "sexual") };
+  const songLocal = { ...songV, categories: songV.categories.filter((c) => c !== "sexual" && c !== "spam") };
   const local = combine(
     screenText(casualText(lines.filter((l) => !l.startsWith("[SONG TITLE]")).join("\n"))),
     songLocal.categories.length ? songLocal : { allowed: true, severity: "none", categories: [], reason: "" },
