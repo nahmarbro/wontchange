@@ -296,3 +296,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `edge-functions/push-notify` takes `ttl` and `urgent` now, so a late ring isn't delivered an hour later. Deployed to production as version 3, with verify_jwt = false.
 - A web app can't ring a locked phone like a real phone call: it's one notification. The store app is needed for more.
 - Tested: the SQL on Postgres 16, and two people calling each other in a real browser with a stand-in for Cloudflare. NOT tested: the real Cloudflare service, real phones, real push notifications, or networks that block direct media (still no TURN server).
+
+## Claude update: Christmas (2026-12-24, branch feature/christmas)
+- `christmas.ts` + `Christmas.tsx`: lights under the header, snow behind the page, and a card on the feed with three gifts (one opens on the 24th, all on the 25th). It goes by the clock on each person's phone, puts itself away on the 26th, and comes back every year unless it's removed.
+- No database changes. Opened gifts and the snow switch are saved on the device. Posts from the card start with #wontchangechristmas.
+- No lights or snow in messages or lives, no snow on the sign in page, and snow stops during a call or a live.

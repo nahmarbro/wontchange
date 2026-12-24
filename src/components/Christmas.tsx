@@ -9,7 +9,7 @@ const Composer = lazy(() => import("@/components/Composer").then((m) => ({ defau
 const BULBS = ["#ff3b4e", "#ffd400", "#3ddc84", "#45b8ff", "#ff7ebd"];
 const GIFTS = [
   { name: "Pink", paper: "#ff7ebd", ribbon: "#ffffff", text: "Message somebody you haven't talked to since summer.", to: "/messages", go: "Open messages" },
-  { name: "Yellow", paper: "#ffd400", ribbon: "#c4122f", text: "Put a song on for the whole house.", to: "/music", go: "Open music" },
+  { name: "Yellow", paper: "#ffd400", ribbon: "#2457d6", text: "Put a song on for the whole house.", to: "/music", go: "Open music" },
   { name: "Green", paper: "#1faa59", ribbon: "#ffe9a8", text: "Find a fit you love and tell them.", to: "/explore", go: "Open Explore" },
 ] as const;
 
