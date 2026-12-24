@@ -239,6 +239,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     pin: (id) => work.mutate(() => liveRpc("wc71_pin", { p_live: liveId, p_chat: id })),
     movieNight: (on) => work.mutate(() => liveRpc("wc71_movie_night", { p_live: liveId, p_on: on })),
     slow: (seconds) => work.mutate(() => liveRpc("wc71_slow", { p_live: liveId, p_seconds: seconds })),
+    here: () => liveRpc("wc89_here", { p_live: liveId }) as Promise<LiveFound[]>,
     find: (text) => liveRpc("wc72_invite_find", { p_live: liveId, p_text: text }) as Promise<LiveFound[]>,
     invite: (user) => liveRpc("wc72_invite", { p_live: liveId, p_user: user }).then((r) => { toast.success(r === "wait" ? "Sent to the host to approve." : r === "watch" ? "Invited to watch. Only members approved as 18+ can go up in a public live." : "Invited. They can go up whenever they want."); return true; }, (e: unknown) => { problem(e); return false; }),
     answerInvite: (user, yes) => work.mutate(() => liveRpc("wc72_invite_answer", { p_live: liveId, p_user: user, p_yes: yes })),
