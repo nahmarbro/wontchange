@@ -25,7 +25,7 @@
 
   .top { display: flex; flex-direction: column; gap: 28px; padding: max(28px, env(safe-area-inset-top)) clamp(20px, 5vw, 72px) 36px; }
   .top b { font: 800 18px/1 Syne, sans-serif; }
-  .top > div { position: sticky; top: 28px; margin-block: auto; }
+  .top > div { position: sticky; top: 28px; margin-top: 6vh; }
   h1 { font-size: clamp(40px, 5.4vw, 76px); }
   .top p { margin-top: 18px; max-width: 32ch; font-size: 19px; font-weight: 500; }
   .badge { display: block; width: clamp(110px, 17vw, 230px); margin-bottom: 26px; color: var(--blue); }
@@ -39,7 +39,7 @@
   label, legend { display: block; padding: 0; font-weight: 700; }
   fieldset { border: 0; padding: 0; }
   small { display: block; font-size: 15px; font-weight: 400; color: var(--soft); }
-  input[type=text], input[type=url], textarea { display: block; width: 100%; margin-top: 8px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
+  input[type=text], input[type=url], textarea { display: block; width: 100%; margin-top: 8px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
   input[type=text]:focus, input[type=url]:focus, textarea:focus { border-color: var(--ink); }
   textarea { min-height: 170px; resize: vertical; }
   .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
