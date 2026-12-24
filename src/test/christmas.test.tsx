@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AnnouncementCard } from "@/components/AnnouncementCard";
 import { ChristmasCard, ChristmasDecor, ChristmasHello, LiveLights } from "@/components/Christmas";
 import { canOpen, christmasOn, setDecorations, untilMidnight } from "@/lib/christmas";
 
@@ -103,4 +104,15 @@ it("lights hang on the live page and inside a live, where they hold still", () =
   expect(screen.getByTestId("lights").dataset.still).toBe("true");
   act(() => setDecorations(false));
   expect(screen.queryByTestId("lights")).toBeNull();
+});
+
+it("announcements come gift wrapped on Christmas only", () => {
+  at(24);
+  const text = "HI\n\nCALLS\nCall your friends.";
+  const first = render(<AnnouncementCard id="a" text={text} onClose={() => {}} />);
+  expect(screen.getByRole("button", { name: "Unwrap it" })).toBeTruthy();
+  first.unmount();
+  at(26);
+  render(<AnnouncementCard id="a" text={text} onClose={() => {}} />);
+  expect(screen.getByRole("button", { name: "See what's new" })).toBeTruthy();
 });
