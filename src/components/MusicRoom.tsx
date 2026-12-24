@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Pause, Play, Plus, Search, Shuffle, SkipBack, SkipForward, X } from "lucide-react";
+import { Bookmark, ImagePlus, Pause, Play, Plus, Search, Shuffle, SkipBack, SkipForward, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
+import { COVER_BUCKET, squareCover } from "@/lib/track-covers";
+import { removeTrackCover, setTrackCover } from "@/lib/track-covers.functions";
+import { useLookOf } from "@/lib/owner";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
-export type Song = { id: string; title: string; artist: string; storage_path: string };
+export type Song = { id: string; title: string; artist: string; storage_path: string; uploader_id?: string | null; /** Its album cover, ready to show. */ cover?: string | null };
+type CoverRow = { path: string };
+type SongRow = Omit<Song, "cover"> & { cover: CoverRow | CoverRow[] | null };
+function withCover({ cover, ...song }: SongRow): Song {
+  const path = (Array.isArray(cover) ? cover[0] : cover)?.path;
+  return { ...song, cover: path ? supabase.storage.from(COVER_BUCKET).getPublicUrl(path).data.publicUrl : null };
+}
 const PAGE = 50, MAX_BYTES = 50 * 1024 * 1024;
 // Text on these is always black.
 const LABELS = ["#ff5fa2", "#ffd400", "#3ddcff", "#8dff6e", "#ff8a3d", "#b79bff"];
@@ -15,18 +25,63 @@ export const colorOf = (id: string) => LABELS[[...id].reduce((n, c) => (n * 31 +
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
 
-function Record({ color, spinning, title, className = "" }: { color: string; spinning: boolean; title?: string; className?: string }) {
+function Record({ color, spinning, title, cover, className = "" }: { color: string; spinning: boolean; title?: string; cover?: string | null; className?: string }) {
   return (
     <span aria-hidden data-paused={!spinning} className={`wc-vinyl wc-disc grid aspect-square place-items-center rounded-full ${className}`}>
-      <span className="grid size-[36%] place-items-center overflow-hidden rounded-full text-center text-black" style={{ background: color }}>
-        {title ? <span className="line-clamp-2 px-2 font-display text-[clamp(8px,2.4vw,13px)] font-extrabold leading-tight">{title}</span> : null}
+      <span className={`relative grid place-items-center overflow-hidden rounded-full text-center text-black ${cover ? "size-[50%]" : "size-[36%]"}`} style={{ background: color }}>
+        {cover ? <><img src={cover} alt="" decoding="async" className="size-full object-cover" /><span className="absolute size-[9%] rounded-full bg-black ring-1 ring-white/50" /></> : title ? <span className="line-clamp-2 px-2 font-display text-[clamp(8px,2.4vw,13px)] font-extrabold leading-tight">{title}</span> : null}
       </span>
     </span>
   );
 }
 
+function CoverPick({ picture, onPick, onBusy }: { picture: string | null; onPick: (picture: string) => void; onBusy?: (busy: boolean) => void }) {
+  const [opening, setOpening] = useState(false);
+  const choose = async (file?: File) => {
+    if (!file) return;
+    setOpening(true); onBusy?.(true);
+    try { onPick(await squareCover(file)); } catch (e) { problem(e); } finally { setOpening(false); onBusy?.(false); }
+  };
+  return <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-current px-4 text-center text-sm font-bold focus-within:outline-2"><ImagePlus aria-hidden className="size-5 shrink-0" />{opening ? "Opening…" : picture ? "Choose a different picture" : "Choose a picture"}<input type="file" aria-label="Album cover" accept="image/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} /></label>;
+}
+
+/** Try a cover on the sleeve and the record before saving it. */
+function CoverEditor({ song, onClose, onSaved }: { song: Song; onClose: () => void; onSaved: () => void }) {
+  const [picture, setPicture] = useState<string | null>(null);
+  const work = useMutation({
+    mutationFn: (remove: boolean) => (remove ? removeTrackCover({ data: { trackId: song.id } }) : setTrackCover({ data: { trackId: song.id, picture: picture! } })),
+    onSuccess: (_r, remove) => { toast.success(remove ? "Cover removed." : "Your cover is on."); onSaved(); onClose(); },
+    onError: problem,
+  });
+  const color = colorOf(song.id), shown = picture ?? song.cover;
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !work.isPending) onClose(); }}>
+      <DialogContent className="w-[92vw] max-w-sm grid-cols-1 gap-4 rounded-3xl p-5">
+        <DialogTitle className="truncate pr-8 font-display text-2xl font-extrabold">{song.title}</DialogTitle>
+        <DialogDescription className="sr-only">Pick an album cover for this song</DialogDescription>
+        <span className="relative mx-auto block aspect-[1.45] w-full">
+          <span className="absolute inset-y-[4%] right-0 aspect-square"><Record color={color} cover={shown} title={song.title} spinning className="size-full" /></span>
+          <Sleeve song={song} cover={shown} className="absolute inset-y-0 left-0 aspect-square" />
+        </span>
+        <CoverPick picture={shown ?? null} onPick={setPicture} />
+        <button type="button" disabled={!picture || work.isPending} onClick={() => work.mutate(false)} className="min-h-12 rounded-full bg-foreground text-sm font-bold text-background disabled:opacity-40">{work.isPending ? "Saving…" : "Save cover"}</button>
+        {song.cover && !picture && <button type="button" disabled={work.isPending} onClick={() => work.mutate(true)} className="min-h-11 text-sm underline">Remove cover</button>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The square a record comes in: its album cover, or its title on its color. */
+function Sleeve({ song, cover, className = "" }: { song: Song; cover?: string | null; className?: string }) {
+  return (
+    <span className={`wc-sleeve-cover overflow-hidden rounded-lg text-left text-black ${className}`} style={{ "--sleeve": colorOf(song.id) } as CSSProperties}>
+      {cover ? <img src={cover} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="m-3 line-clamp-4 break-words font-display text-lg font-extrabold leading-[1.05] sm:text-xl">{song.title}</span>}
+    </span>
+  );
+}
+
 function Publish({ userId, onDone }: { userId: string; onDone: () => void }) {
-  const [title, setTitle] = useState(""), [artist, setArtist] = useState(""), [rights, setRights] = useState(false), [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState(""), [artist, setArtist] = useState(""), [rights, setRights] = useState(false), [file, setFile] = useState<File | null>(null), [picture, setPicture] = useState<string | null>(null), [opening, setOpening] = useState(false);
   const send = useMutation({
     mutationFn: async () => {
       if (!file || !title.trim() || !rights) throw new Error("Add a title, audio and permission to share it.");
@@ -36,10 +91,13 @@ function Publish({ userId, onDone }: { userId: string; onDone: () => void }) {
       const path = `${userId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const up = await supabase.storage.from("wc3-music").upload(path, file, { contentType: mime });
       if (up.error) throw new Error(up.error.message);
-      const row = await supabase.from("wc3_tracks" as never).insert({ uploader_id: userId, rights_confirmed: true, title: title.trim(), artist: artist.trim(), storage_path: path } as never);
+      const row = await supabase.from("wc3_tracks" as never).insert({ uploader_id: userId, rights_confirmed: true, title: title.trim(), artist: artist.trim(), storage_path: path } as never).select("id").single();
       if (row.error) { await supabase.storage.from("wc3-music").remove([path]); throw new Error(row.error.message); }
+      // The song is in either way. A cover that didn't work can be added again from its sleeve.
+      if (!picture) return null;
+      return setTrackCover({ data: { trackId: (row.data as unknown as { id: string }).id, picture } }).then(() => null, (e: unknown) => (e instanceof Error ? e.message : "Try again."));
     },
-    onSuccess: () => { toast.success("Your song is in the library."); onDone(); },
+    onSuccess: (coverTrouble) => { toast.success("Your song is in the library."); if (coverTrouble) toast.error(`The cover didn't save. ${coverTrouble}`); onDone(); },
     onError: problem,
   });
   const field = "h-12 w-full rounded-xl border-0 bg-white px-4 text-base text-black placeholder:text-black/55";
@@ -49,8 +107,12 @@ function Publish({ userId, onDone }: { userId: string; onDone: () => void }) {
       <input aria-label="Song title" maxLength={120} placeholder="Song title" value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
       <input aria-label="Artist" maxLength={120} placeholder="Artist" value={artist} onChange={(e) => setArtist(e.target.value)} className={field} />
       <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-black px-4 text-center text-sm font-bold focus-within:outline-2"><span className="truncate">{file?.name ?? "Choose the audio file"}</span><input type="file" aria-label="Audio file" accept={MUSIC_ACCEPT} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      <div className="flex items-center gap-3">
+        {picture && <img src={picture} alt="Your album cover" className="size-20 shrink-0 rounded-lg object-cover" />}
+        <div className="grid min-w-0 flex-1 gap-1"><CoverPick picture={picture} onPick={setPicture} onBusy={setOpening} /><p className="text-xs">Album cover, if you have one</p></div>
+      </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="size-5 accent-black" />I have permission to share this audio</label>
-      <button type="submit" disabled={send.isPending || !rights || !file || !title.trim()} className="min-h-12 rounded-full bg-black text-sm font-bold text-white disabled:opacity-40">{send.isPending ? "Adding…" : "Put it in the library"}</button>
+      <button type="submit" disabled={send.isPending || opening || !rights || !file || !title.trim()} className="min-h-12 rounded-full bg-black text-sm font-bold text-white disabled:opacity-40">{send.isPending ? "Adding…" : "Put it in the library"}</button>
     </form>
   );
 }
@@ -60,7 +122,8 @@ export function MusicRoom({ userId }: { userId: string | null }) {
   const qc = useQueryClient();
   const audio = useRef<HTMLAudioElement>(null);
   const [tab, setTab] = useState<"all" | "saved">("all"), [query, setQuery] = useState(""), [adding, setAdding] = useState(false);
-  const [now, setNow] = useState<Song | null>(null), [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [length, setLength] = useState(0), [getting, setGetting] = useState(false);
+  const [covering, setCovering] = useState<Song | null>(null), runsApp = !!useLookOf(userId);
+  const [picked, setNow] = useState<Song | null>(null), [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [length, setLength] = useState(0), [getting, setGetting] = useState(false);
   // Only the last song tapped may start, however slowly the others arrive.
   const wanted = useRef<string | null>(null), links = useRef(new Map<string, { url: string; at: number }>());
   const saves = useQuery({ queryKey: ["music-saves", userId], enabled: !!userId, staleTime: 60_000, retry: false, queryFn: async () => { const r = await supabase.from("wc6_music_saves" as never).select("track_id").eq("user_id", userId!).order("created_at", { ascending: false }); if (r.error) throw new Error("Couldn't load your saved songs."); return ((r.data ?? []) as { track_id: string }[]).map((x) => x.track_id); } });
@@ -69,16 +132,17 @@ export function MusicRoom({ userId }: { userId: string | null }) {
     queryKey: ["music-room", tab, words, savedKey], enabled: tab === "all" || saves.isSuccess, staleTime: 60_000, retry: false, initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       if (tab === "saved" && !saved.length) return [];
-      let q = supabase.from("wc3_tracks" as never).select("id,title,artist,storage_path").order("created_at", { ascending: false }).range(pageParam, pageParam + PAGE - 1);
+      let q = supabase.from("wc3_tracks" as never).select("id,title,artist,storage_path,uploader_id,cover:wc85_track_covers(path)").order("created_at", { ascending: false }).range(pageParam, pageParam + PAGE - 1);
       if (words) q = q.ilike("title", `%${words}%`);
       if (tab === "saved") q = q.in("id", saved);
       const r = await q;
       if (r.error) throw new Error("Couldn't load the music.");
-      return (r.data ?? []) as unknown as Song[];
+      return ((r.data ?? []) as unknown as SongRow[]).map(withCover);
     },
     getNextPageParam: (last, pages) => (last.length === PAGE ? pages.length * PAGE : undefined),
   });
-  const songs = list.data?.pages.flat() ?? [], top = now ?? songs[0] ?? null;
+  // The list has the newest cover, so the song that's playing takes it from there.
+  const songs = list.data?.pages.flat() ?? [], now = songs.find((s) => s.id === picked?.id) ?? picked, top = now ?? songs[0] ?? null;
   const save = useMutation({
     mutationFn: async (song: Song) => {
       const on = saved.includes(song.id), table = supabase.from("wc6_music_saves" as never);
@@ -121,7 +185,7 @@ export function MusicRoom({ userId }: { userId: string | null }) {
       <section aria-label="Record player" className="relative isolate overflow-hidden rounded-3xl p-5 text-black transition-colors duration-700 sm:p-10" style={{ background: color }}>
         <h1 className="relative z-10 font-display text-[clamp(2.5rem,12.8vw,5.5rem)] font-extrabold leading-[0.85] tracking-tight">MUSIC.</h1>
         <div className="relative mx-auto mt-4 w-full max-w-md sm:absolute sm:-right-10 sm:top-1/2 sm:mt-0 sm:w-[26rem] sm:-translate-y-1/2">
-          <button type="button" aria-label={top ? `${playing ? "Pause" : "Play"} ${top.title}` : "No songs yet"} disabled={!top || getting} onClick={() => top && void play(top)} className="block w-full rounded-full transition-transform active:scale-[0.98]"><Record color={color} spinning={playing} title={top?.title} className="w-full" /></button>
+          <button type="button" aria-label={top ? `${playing ? "Pause" : "Play"} ${top.title}` : "No songs yet"} disabled={!top || getting} onClick={() => top && void play(top)} className="block w-full rounded-full transition-transform active:scale-[0.98]"><Record color={color} cover={top?.cover} spinning={playing} title={top?.title} className="w-full" /></button>
           <span aria-hidden data-on={playing} className="wc-tonearm absolute -top-2 right-[4%] h-[46%] w-3" />
         </div>
         <div className="relative z-10 mt-5 sm:mt-24 sm:max-w-[48%]">
@@ -151,15 +215,16 @@ export function MusicRoom({ userId }: { userId: string | null }) {
         {songs.map((s) => {
           const on = now?.id === s.id, spinning = on && playing;
           return (
-            <li key={s.id} className="min-w-0">
+            <li key={s.id} className="relative min-w-0">
               {/* The record slides out of its sleeve while it plays. */}
               <button type="button" aria-label={`${spinning ? "Pause" : "Play"} ${s.title}${s.artist ? ` by ${s.artist}` : ""}`} onClick={() => void play(s)} data-on={on} className="wc-sleeve relative block aspect-square w-full pr-[14%]" style={{ "--sleeve": colorOf(s.id) } as CSSProperties}>
-                <span className="wc-sleeve-disc absolute inset-y-[5%] right-[2%] aspect-square"><Record color={colorOf(s.id)} spinning={spinning} className="size-full" /></span>
-                <span className="wc-sleeve-cover relative flex size-full flex-col justify-between overflow-hidden rounded-lg p-3 text-left text-black">
-                  <span className="line-clamp-4 break-words font-display text-lg font-extrabold leading-[1.05] sm:text-xl">{s.title}</span>
-                  <span className="grid size-9 place-items-center rounded-full bg-black text-white">{spinning ? <Pause aria-hidden className="size-4 fill-current" /> : <Play aria-hidden className="size-4 fill-current" />}</span>
+                <span className="wc-sleeve-disc absolute inset-y-[5%] right-[2%] aspect-square"><Record color={colorOf(s.id)} cover={s.cover} spinning={spinning} className="size-full" /></span>
+                <span className="relative block size-full">
+                  <Sleeve song={s} cover={s.cover} className="block size-full" />
+                  <span className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-full bg-black text-white">{spinning ? <Pause aria-hidden className="size-4 fill-current" /> : <Play aria-hidden className="size-4 fill-current" />}</span>
                 </span>
               </button>
+              {userId && (runsApp || s.uploader_id === userId) && <span className="pointer-events-none absolute inset-x-0 top-0 aspect-square pr-[14%]"><span className="relative block size-full"><button type="button" aria-label={`${s.cover ? "Change" : "Add"} the cover for ${s.title}`} onClick={() => setCovering(s)} className="pointer-events-auto absolute bottom-2 right-2 grid size-11 place-items-center rounded-full bg-white text-black shadow-md transition-transform active:scale-90"><ImagePlus aria-hidden className="size-5" /></button></span></span>}
               <div className="mt-2 flex items-start gap-1">
                 <p className="min-w-0 flex-1 text-sm"><span className="block truncate font-bold">{s.title}</span><span className="block truncate text-xs text-muted-foreground">{s.artist || "Unknown artist"}</span></p>
                 {userId && <button type="button" aria-label={`${saved.includes(s.id) ? "Unsave" : "Save"} ${s.title}`} aria-pressed={saved.includes(s.id)} disabled={save.isPending} onClick={() => save.mutate(s)} className="grid size-10 shrink-0 place-items-center rounded-full transition-transform active:scale-90"><Bookmark aria-hidden className={`size-[18px] ${saved.includes(s.id) ? "fill-current" : ""}`} /></button>}
@@ -170,10 +235,11 @@ export function MusicRoom({ userId }: { userId: string | null }) {
       </ul>
       {list.hasNextPage && <button type="button" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} className="mx-auto mt-8 block min-h-12 rounded-full border border-border px-7 text-sm font-bold disabled:opacity-50">{list.isFetchingNextPage ? "Loading…" : "More songs"}</button>}
 
+      {covering && <CoverEditor song={covering} onClose={() => setCovering(null)} onSaved={() => void qc.invalidateQueries({ queryKey: ["music-room"] })} />}
       {now && (
         <div role="region" aria-label="Now playing" className="wc-tg-rise fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl overflow-hidden rounded-2xl text-black shadow-2xl" style={{ background: colorOf(now.id) }}>
           <div className="flex items-center gap-1 p-2 pr-1">
-            <Record color={colorOf(now.id)} spinning={playing} className="size-12 shrink-0" />
+            <Record color={colorOf(now.id)} cover={now.cover} spinning={playing} className="size-12 shrink-0" />
             <p className="ml-2 min-w-0 flex-1 text-sm leading-tight"><span className="block truncate font-bold">{now.title}</span><span className="block truncate text-xs tabular-nums">{clock(time)} of {clock(length)}</span></p>
             <button type="button" aria-label="Previous song" onClick={() => step(-1)} className="grid size-10 shrink-0 place-items-center"><SkipBack aria-hidden className="size-5 fill-current" /></button>
             <button type="button" aria-label={playing ? "Pause song" : "Play song"} disabled={getting} onClick={() => void play(now)} className="grid size-11 shrink-0 place-items-center rounded-full bg-black text-white">{playing ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 fill-current" />}</button>

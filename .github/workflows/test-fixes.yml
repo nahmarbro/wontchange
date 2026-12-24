@@ -28,6 +28,7 @@ on:
       - feature/music-chat-shop
       - feature/one-live-people
       - feature/people-songs
+      - feature/album-covers
   workflow_dispatch:
 
 permissions:
