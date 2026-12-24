@@ -269,3 +269,7 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Which payment methods show is set in Stripe's dashboard. Chime has no button of its own: it's a Visa card, by itself or in Apple Pay.
 - The store is on Squarespace and doesn't see app orders or stock. The owner packs them from the payment's metadata in Stripe.
 - NOT tested: a real or test payment, Apple Pay, Cash App Pay.
+
+## Claude update: album covers (2026-12-23)
+- `track-covers.sql`: one cover per library song in `wc85_track_covers`, pictures in the public `track-covers` bucket. Neither can be written from a browser: `setTrackCover` runs the safety check and saves the same picture it checked. Keep it that way.
+- Whoever added the song can change its cover, and so can the owner and co-owners. Covers show on the sleeve and in the middle of every record on /music.

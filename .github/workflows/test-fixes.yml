@@ -29,6 +29,7 @@ on:
       - feature/one-live-people
       - feature/people-songs
       - feature/bag-checkout
+      - feature/album-covers
   workflow_dispatch:
 
 permissions:

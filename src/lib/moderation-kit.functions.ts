@@ -29,6 +29,7 @@ async function removeKitAudio(adminClient: any, userId: string) {
     }
   };
   await removeFolder('wc3-music', userId);
+  await removeFolder('track-covers', userId);
   let offset = 0;
   for (;;) {
     const { data, error } = await adminClient.from('wc3_members').select('chat_id').eq('user_id', userId).order('chat_id').range(offset, offset + 99);
