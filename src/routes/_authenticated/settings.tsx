@@ -10,6 +10,7 @@ import { myPosts, saveProfile } from "@/lib/posts.functions";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
 import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
+import { BlurSettings } from "@/components/BlurCover";
 import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
 import { MusicSelection } from "@/components/social-kit";
 import { profileExtrasQuery } from "@/lib/posts";
@@ -26,7 +27,7 @@ import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
 import { CustomSoundSettings } from "@/components/CustomSounds";
 import { GlowSettings } from "@/components/GlowSettings";
 import { CloseFriendsManager } from "@/components/CloseFriendsManager";
-import { Crown, Sparkles, Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
+import { EyeOff, Crown, Sparkles, Bell, Bookmark, ChevronLeft, ChevronRight, Flame, LayoutGrid, Link2, Mic, Music, Palette, Search, ShieldCheck, Trophy, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   loader: ({ context }) => context.queryClient.ensureQueryData(profileByIdQuery(context.userId)),
@@ -85,7 +86,7 @@ function usePicturePreview(file: File | null) {
   return url;
 }
 
-type Section = "owner" | "look" | "connections" | "voice" | "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
+type Section = "blur" | "owner" | "look" | "connections" | "voice" | "profile" | "appearance" | "posts" | "music" | "notifications" | "account";
 
 function Settings() {
   const { userId } = Route.useRouteContext();
@@ -188,6 +189,7 @@ function Settings() {
     { id: "account", group: "Your account", label: "Account, messaging & support", hint: "Password, privacy, blocking, deleting", icon: <ShieldCheck className="size-6" aria-hidden="true" /> },
     { id: "boards", group: "How you use WONTCHANGE", label: "Saved boards", hint: "Posts you saved", icon: <Bookmark className="size-6" aria-hidden="true" />, to: "/boards" },
     { id: "posts", group: "How you use WONTCHANGE", label: "Your posts & stories", hint: "See and delete your posts", icon: <LayoutGrid className="size-6" aria-hidden="true" /> },
+    { id: "blur", group: "How you use WONTCHANGE", label: "Sensitive photos", hint: "Turn the blur on or off", icon: <EyeOff className="size-6" aria-hidden="true" /> },
     { id: "notifications", group: "How you use WONTCHANGE", label: "Notifications", hint: "Push alerts for messages and new posts", icon: <Bell className="size-6" aria-hidden="true" /> },
     { id: "music", group: "How you use WONTCHANGE", label: "Shared music library", hint: "Add music everyone can use", icon: <Music className="size-6" aria-hidden="true" /> },
     { id: "challenges", group: "Explore", label: "Challenges", hint: "Today's and this week's prompts", icon: <Flame className="size-6" aria-hidden="true" />, to: "/challenges" },
@@ -196,7 +198,7 @@ function Settings() {
   const needle = query.trim().toLowerCase();
   const shown = rows.filter((r) => !needle || `${r.label} ${r.hint}`.toLowerCase().includes(needle));
   const groups = [...new Set(shown.map((r) => r.group))];
-  const titles: Record<Section, string> = { owner: "Owner settings", look: "Your look", connections: "Connections", voice: "Voice & video", profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
+  const titles: Record<Section, string> = { blur: "Sensitive photos", owner: "Owner settings", look: "Your look", connections: "Connections", voice: "Voice & video", profile: "Edit profile", appearance: "Colors & background", posts: "Your posts & stories", music: "Shared music library", notifications: "Notifications", account: "Account, messaging & support" };
   const rowClass = "flex w-full items-center gap-4 px-1 py-4 text-left focus-visible:outline focus-visible:outline-2";
   const saveButton = (
     <Button disabled={submit.isPending} className="h-auto w-full rounded-full py-3 text-xs font-bold tracking-wider">
@@ -339,6 +341,7 @@ function Settings() {
             {section === "look" && <YourLook userId={userId} username={p.display_name || p.username} avatar={p.avatar_url} />}
             {section === "connections" && <ConnectionsEditor userId={userId} />}
             {section === "voice" && <><VoiceSettings /><GlowSettings /><CameraSettings /><CustomSoundSettings /></>}
+            {section === "blur" && <BlurSettings userId={userId} />}
             {section === "notifications" && <NotificationSettings userId={userId} />}
             {section === "account" && (
               <>

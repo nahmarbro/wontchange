@@ -1,3 +1,4 @@
+import { BlurCover } from "@/components/BlurCover";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Grid3x3, MoreHorizontal, Pencil, Play, RectangleVertical, Share } from "lucide-react";
 import { toast } from "sonner";
@@ -98,8 +99,8 @@ function Tile({ post, onOpen }: { post: FeedPost; onOpen: () => void }) {
   return (
     <button type="button" aria-label={post.caption ? `Open post: ${post.caption.slice(0, 80)}` : "Open post"} onClick={onOpen} className="wc-profile-tile relative aspect-[4/5] overflow-hidden rounded-xl bg-card text-left">
       {!post.media_url ? <span className="line-clamp-5 break-words p-3 text-xs font-medium">{post.caption}</span>
-        : post.media_type === "video" ? <><video src={`${post.media_url}#t=0.001`} muted playsInline preload="metadata" className="size-full object-cover" /><Play aria-hidden className="absolute right-2 top-2 size-4 fill-white text-white drop-shadow" /></>
-        : <img src={post.media_url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
+        : <BlurCover post={post} small>{post.media_type === "video" ? <><video src={`${post.media_url}#t=0.001`} muted playsInline preload="metadata" className="size-full object-cover" /><Play aria-hidden className="absolute right-2 top-2 size-4 fill-white text-white drop-shadow" /></>
+        : <img src={post.media_url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}</BlurCover>}
     </button>
   );
 }

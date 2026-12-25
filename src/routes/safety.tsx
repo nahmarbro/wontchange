@@ -19,7 +19,7 @@ const RULES = [
   ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
   ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves. Jokes and swearing are okay. Going after someone, or not stopping when they ask, isn't."],
   ["18 and older only.", "If you're under 18, you can't have an account. If you think somebody is, report them."],
-  ["Know the line.", "Guns you legally own, smoking, drugs in a picture, fashion, art and fake blood are fine. No nudity, sexual content, real gore or threats, and no selling drugs or weapons or pushing anyone to use them."],
+  ["Know the line.", "Guns you legally own, smoking, drugs in a picture, fashion, art and fake blood are fine. Sexy photos are fine, and nudity in posts gets blurred. No porn or sex acts, nobody who looks under 18, no real gore or threats, and no selling drugs or weapons or pushing anyone to use them."],
   ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets that scare you, tell someone you trust and report them."],
   ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
 ];
@@ -47,6 +47,10 @@ function Safety() {
           <li>The owner of WONTCHANGE can join any live to help or keep it safe, including friends lives. Everyone in it always sees when that happens.</li>
           <li>Tap the flag on any post to report it. Reports about children hide the post right away.</li>
         </ul>
+      </section>
+      <section id="private-photos" className="mt-6 border border-border p-6 text-sm">
+        <h2 className="font-bold">A private photo of you was shared without your permission?</h2>
+        <p className="mt-2 text-muted-foreground">We take it down within 48 hours, real or fake, and any copies we know about. You don't need an account. Email <a className="underline" href="mailto:wewontchange@yahoo.com?subject=Take%20down%20a%20private%20photo">wewontchange@yahoo.com</a> with a link to the post or the username that shared it, a sentence saying it was shared without your permission, your name as a signature, and how to reach you. Someone you trust can send it for you. If you're signed in, you can also report the post and pick "Private photo shared without permission", which hides it right away.</p>
       </section>
       <section className="mt-6 border border-border p-6 text-sm">
         <h2 className="font-bold">Need help now?</h2>

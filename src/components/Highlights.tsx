@@ -61,7 +61,7 @@ export function HighlightsRow({ username, ownerId, currentUserId }: { username: 
         {items.map((h) => (
           <button key={h.id} type="button" onClick={() => { setOpenList(h.id); setIndex(0); }} className="flex w-16 shrink-0 flex-col items-center gap-1">
             <span className="rounded-full p-0.5 ring-2 ring-border">
-              <ProfileAvatar src={h.stories.find((story) => story.media_type === "image")?.media_url ?? null} name={h.title} className="size-14" />
+              <ProfileAvatar src={h.stories.find((story) => story.media_type === "image" && !story.blur)?.media_url ?? null} name={h.title} className="size-14" />
             </span>
             <span className="w-full truncate text-[10px]">{h.title}</span>
           </button>

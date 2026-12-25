@@ -13,6 +13,8 @@ import { deletePost, reportContent } from "@/lib/posts.functions";
 import { splitHashtags } from "@/lib/hashtags";
 import { postLikes, postPhotos } from "@/lib/post-lookups";
 import { useUser } from "@/lib/session";
+import { BlurCover } from "@/components/BlurCover";
+import { BlurPost } from "@/components/BlurPost";
 import { PostVideo } from "@/components/PostVideo";
 import { FeedPostSound } from "@/components/FeedPostSound";
 import { ProfileAvatar, VerifiedBadge } from "@/components/ProfileBits";
@@ -59,7 +61,10 @@ export function Caption({ text }: { text: string }) {
   );
 }
 
-export function PostMedia({
+export function PostMedia(props: { post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean; transparentPhoto?: boolean; natural?: boolean }) {
+  return props.post.media_url ? <BlurCover post={props.post}><OpenMedia {...props} /></BlurCover> : null;
+}
+function OpenMedia({
   post, eager, autoPlayInView, pauseOutOfView, transparentPhoto, natural = false,
 }: {
   post: FeedPost; eager?: boolean; autoPlayInView?: boolean; pauseOutOfView?: boolean; transparentPhoto?: boolean; natural?: boolean;
@@ -357,6 +362,7 @@ export function PostCard({
               {!mine && <BlockButton client={supabase} currentUserId={user?.id ?? null} targetUserId={post.author.id} />}
               {!mine && <OwnerBanControl client={supabase} moderate={moderateAction} targetId={post.author.id} />}
               <ModerationDelete client={supabase} moderate={moderateAction} targetId={String(post.id)} targetKind="post" onDeleted={() => qc.invalidateQueries()} />
+              {post.media_url && <BlurPost postId={String(post.id)} blur={post.blur ?? null} />}
               {addMusic}
             </>} />
           </NearViewport>
@@ -421,6 +427,7 @@ export function PostCard({
             <OutfitRating client={supabase} currentUserId={user.id} postId={String(post.id)} />
           </div>
         )}
+        {post.media_url && <BlurPost postId={String(post.id)} blur={post.blur ?? null} />}
         {addMusic}
         {post.status === "published" && (
           <div className="mt-3 border-t border-border pt-3">
@@ -453,6 +460,7 @@ export function PostCard({
               <option value="">Why are you reporting this?</option>
               <option>Involves a child or minor in an unsafe way</option>
               <option>Nudity or sexual content</option>
+              <option>Private photo shared without permission</option>
               <option>Racism, sexism or hate</option>
               <option>Bullying or harassment</option>
               <option>Violence or self-harm</option>

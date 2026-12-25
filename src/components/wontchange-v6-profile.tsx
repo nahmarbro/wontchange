@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { BlurCover } from '@/components/BlurCover';
 import { Button } from '@/components/ui/button';
 import { loadProfilePins, type PinnedPost } from './wontchange-v63-profile';
 function PinMedia({ post, showProfileBackdrop }: { post: PinnedPost; showProfileBackdrop: boolean }) {
@@ -12,7 +13,7 @@ function PinMedia({ post, showProfileBackdrop }: { post: PinnedPost; showProfile
   const go = (by: number) => setIndex(i => (i + by + total) % total);
   const arrow = 'absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-lg text-white hover:bg-black/80';
   return <article className={`min-w-0 overflow-hidden rounded-2xl border border-border ${transparentPhoto ? "" : "bg-card"}`}>
-    {url && <div className={`relative ${total > 1 ? 'touch-pan-y' : ''}`}
+    {url && <BlurCover post={{ blur: post.blur, media_type: post.mediaType }}><div className={`relative ${total > 1 ? 'touch-pan-y' : ''}`}
       onTouchStart={e => { from.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null; }}
       onTouchEnd={e => {
         const start = from.current, end = e.changedTouches[0]; from.current = null;
@@ -26,7 +27,7 @@ function PinMedia({ post, showProfileBackdrop }: { post: PinnedPost; showProfile
         <button type="button" aria-label="Next pinned photo" onClick={() => go(1)} className={`right-2 ${arrow}`}>›</button>
         <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white">{index + 1} / {total}</span>
       </>}
-    </div>}
+    </div></BlurCover>}
     {post.caption && <p className="break-words bg-card p-4 text-sm">{post.caption}</p>}
   </article>;
 }

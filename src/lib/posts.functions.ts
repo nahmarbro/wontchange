@@ -339,11 +339,11 @@ export const createPost = createServerFn({ method: "POST" })
 
     const text = [data.caption, data.musicTitle ? `[SONG TITLE] ${data.musicTitle}` : ""].filter(Boolean).join("\n");
     // Photos fall back to the free Cloudflare reviewer when the main reviewer is unavailable; anything unclear still waits for a moderator.
-    let v = await moderate(text, media, { requireMediaReview: carousel, workersImageReview: true });
+    let v = await moderate(text, media, { requireMediaReview: carousel, workersImageReview: true, canBlur: true });
     if (carousel && v.allowed) {
       for (const path of data.extraMediaPaths) {
         const file = await fileAsDataUrl("media", path);
-        const review = await moderate("", await carouselReviewImages(file), { requireMediaReview: true, workersImageReview: true });
+        const review = await moderate("", await carouselReviewImages(file), { requireMediaReview: true, workersImageReview: true, canBlur: true });
         v = { ...combine(v, review), needsReview: review.needsReview };
         if (!v.allowed) break;
       }
@@ -351,6 +351,7 @@ export const createPost = createServerFn({ method: "POST" })
     if (carousel && v.needsReview) {
       return { ok: false as const, message: "Could not review all carousel photos. Try again later." };
     }
+    const blur = v.allowed && data.mediaPath ? v.blur : undefined;
     // Friends-only stories are stored as "friends", never "published", so no public read path can return them.
     const status = v.allowed ? (data.audience === "friends" ? "friends" : "published") : v.needsReview ? "pending" : "removed";
     const row = {
@@ -362,7 +363,8 @@ export const createPost = createServerFn({ method: "POST" })
       music_path: data.musicPath,
       music_title: data.musicTitle,
       hashtags: extractHashtags(data.caption),
-      status,
+      // Waits out of sight until its blur is saved, so nobody sees it bare for a moment.
+      status: blur ? "pending" : status,
       audience: data.audience,
       moderation_note: v.reason,
       expires_at: data.kind === "story" ? new Date(Date.now() + 24 * 3600 * 1000).toISOString() : null,
@@ -379,6 +381,12 @@ export const createPost = createServerFn({ method: "POST" })
       postId = saved.id;
     }
 
+    if (blur) {
+      const blurDb = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+      const marked = await blurDb.from("wc102_blurred").upsert({ post_id: postId, why: blur }, { onConflict: "post_id" });
+      const shown = marked.error ? marked : await blurDb.from("posts").update({ status }).eq("id", postId);
+      if (shown.error) return { ok: true as const, message: "Thanks! A moderator will check your post before it goes live." };
+    }
     if (status === "removed") {
       await recordFlag(userId, data.kind, v, text, postId);
       // Never keep files that failed the safety check where they could be shared.
@@ -439,7 +447,7 @@ export const reportContent = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("Couldn't send the report.");
     // Serious reports hide the post right away until a moderator looks.
-    if (data.postId && /child|minor|kid|under ?18|underage|abuse|naked|nude|groom/i.test(data.reason)) {
+    if (data.postId && /child|minor|kid|under ?18|underage|abuse|naked|nude|groom|without permission/i.test(data.reason)) {
       await (await admin()).from("posts").update({ status: "pending" }).eq("id", data.postId);
     }
     return { ok: true };

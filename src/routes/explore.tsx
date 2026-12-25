@@ -1,3 +1,4 @@
+import { BlurCover } from "@/components/BlurCover";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Play, Search, X } from "lucide-react";
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/explore")({
   component: Explore,
 });
 
-type Tile = Pick<FeedPost, "id" | "caption" | "media_url" | "media_type" | "author">;
+type Tile = Pick<FeedPost, "id" | "caption" | "media_url" | "media_type" | "author" | "blur">;
 
 /** One square-ish picture in the mosaic. Every tenth tile is a big 2x2 feature, like a discovery grid. */
 function PostTile({ post, featured, onOpen }: { post: Tile; featured: boolean; onOpen: () => void }) {
@@ -28,6 +29,7 @@ function PostTile({ post, featured, onOpen }: { post: Tile; featured: boolean; o
       onClick={onOpen}
       className={`group relative block overflow-hidden bg-white/10 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${featured ? "col-span-2 row-span-2" : "aspect-[3/4]"}`}
     >
+      <span className="absolute inset-0 block"><BlurCover post={post.media_url && !broken ? post : {}} small>
       {post.media_url && !broken && post.media_type === "video" ? (
         <>
           <video src={post.media_url.includes("#") ? post.media_url : `${post.media_url}#t=0.001`} muted playsInline preload="metadata" onError={() => setBroken(true)} className="absolute inset-0 h-full w-full object-cover" />
@@ -40,6 +42,7 @@ function PostTile({ post, featured, onOpen }: { post: Tile; featured: boolean; o
           <span className="line-clamp-6">{post.caption || "Post"}</span>
         </span>
       )}
+      </BlurCover></span>
     </button>
   );
 }

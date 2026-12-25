@@ -52,6 +52,7 @@ on:
       - feature/headset-echo
       - feature/adults-only
       - feature/iphone-app
+      - feature/blur-setting
   workflow_dispatch:
 
 permissions:

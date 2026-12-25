@@ -9,6 +9,8 @@ export type FeedPost = {
   hashtags: string[];
   media_url: string | null;
   media_type: "image" | "video" | null;
+  /** Starts out blurred, and why. */
+  blur?: "nudity" | "drugs" | null;
   music_url: string | null;
   music_title: string;
   library_music?: { url: string; title: string };
@@ -100,6 +102,17 @@ async function getMusicLinks(rows: Row[]) {
   return links;
 }
 
+async function getBlurs(rows: Row[]) {
+  const ids = rows.filter((row) => row.media_path).map((row) => row.id), blurs = new Map<string, "nudity" | "drugs">();
+  if (!ids.length) return blurs;
+  const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+  const { data, error } = await db.from("wc102_blurred").select("post_id, why").in("post_id", ids);
+  // Not knowing means covering all of them until the next look, never showing one that should be blurred.
+  if (error) { console.error("[WONTCHANGE] Unable to read blurs", error.message); for (const id of ids) blurs.set(id, "nudity"); }
+  for (const row of data ?? []) if (row.why === "nudity" || row.why === "drugs") blurs.set(row.post_id, row.why);
+  return blurs;
+}
+
 function publicAvatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (/^https?:\/\//.test(path)) return path;
@@ -116,10 +129,11 @@ export async function toFeedPosts(rows: unknown[], includeProfileMusic = false):
       ? profile.music_path
       : null;
   });
-  const [mediaUrls, libraryMusic, musicLinks] = await Promise.all([
+  const [mediaUrls, libraryMusic, musicLinks, blurs] = await Promise.all([
     signBatch("media", posts.flatMap((post, index) => [post.media_path, post.music_path, profileMusicPaths[index]])),
     getLibraryMusic(posts),
     getMusicLinks(posts),
+    getBlurs(posts),
   ]);
   return posts.map((r, index) => {
     const musicUrl = mediaUrls.get(r.music_path ?? "") ?? null;
@@ -133,6 +147,7 @@ export async function toFeedPosts(rows: unknown[], includeProfileMusic = false):
       hashtags: r.hashtags,
       media_url: mediaUrls.get(r.media_path ?? "") ?? null,
       media_type: r.media_type === "image" || r.media_type === "video" ? r.media_type : null,
+      blur: blurs.get(r.id) ?? null,
       music_url: musicUrl,
       music_title: r.music_title,
       library_music: libraryTrack,

@@ -232,6 +232,7 @@ export function SiteFooter() {
     <footer className="mt-20 border-t border-border py-8 text-center text-[11px] tracking-normal text-muted-foreground">
       WONTCHANGE — A PLACE FOR FRIENDS, 18+
       <a href="/privacy" className="ml-3 underline">Privacy</a>
+      <a href="/safety#private-photos" className="ml-3 underline">Take down a private photo</a>
     </footer>
   );
 }

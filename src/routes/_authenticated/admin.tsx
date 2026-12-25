@@ -11,6 +11,7 @@ import { applicationsQuery, VerifyApplications } from "@/components/VerifyApplic
 import { LiveStaff } from "@/components/Live";
 import { StaffDashboardPanel } from "@/components/wontchange-v5-staff";
 import { supabase } from "@/integrations/supabase/client";
+import { BlurPost } from "@/components/BlurPost";
 import { Caption, MusicBar, PostMedia } from "@/components/PostCard";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -190,6 +191,8 @@ function Admin() {
                 </p>
                 {p.caption && <Caption text={p.caption} />}
                 <MusicBar url={p.music_url} title={p.music_title} />
+                {/* Blur it first, then approve it. */}
+                {p.media_url && <div className="flex flex-wrap gap-2"><BlurPost postId={p.id} blur={p.blur ?? null} /></div>}
                 <div className="flex gap-2 pt-2">
                   <button
                     className={btnPrimary}

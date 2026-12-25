@@ -370,3 +370,13 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Added a Report button on other people's chat messages. Apple asks for one.
 - Not built: phone screen share, a real call screen for a locked phone, links that open the app, and blurring hard drugs. The mic in the background is allowed (`audio`) but hasn't been tried on a real iPhone.
 - `icon.png` is enlarged from a 512 picture that was already soft. It needs the original.
+
+## Claude update: blurred photos (2026-12-25)
+- `blur.sql` (`wc102_`, run after adults.sql and backstage.sql) has to be applied BEFORE this code: when the server can't read `wc102_blurred`, it covers every photo.
+- The owner's choice for an 18+ app: sexy photos (lingerie, thongs, bare butts, suggestive poses) post normally. Nudity posts blurred. Close-ups of hard drugs post blurred. Sex acts, porn, anybody who may be under 18, and anything shared without permission stay blocked.
+- Nudity is only for posts and stories (`canBlur`). Profile pictures, chats, servers, lives and everything else have no blur, so `moderate()` still blocks it there. Keep it that way unless they get a blur too.
+- Settings > Sensitive photos turns each kind off, per account. In the iPhone app, nudity can't be tapped open or turned on: Apple's guideline 1.2 wants that done from the website.
+- A blurred post is saved as pending, marked, then published, so it's never seen bare.
+- Anything that draws a post's picture has to go inside `BlurCover`.
+- Staff can blur or unblur a post from its menu. Posts from before this aren't marked.
+- The US Take It Down Act needs private photos shared without permission gone within 48 hours. The steps are on `/safety`, linked from the footer, and reports for it hide the post at once. Somebody has to read wewontchange@yahoo.com daily.

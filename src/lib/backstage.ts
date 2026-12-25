@@ -31,7 +31,7 @@ export function waiting(q: Queue | undefined, board: Pick<Board, "reports" | "se
 const SAID: Record<string, string> = {
   approve_post: "approved a post by", remove_post: "removed a post by", resolve_flag: "handled a flag about", resolve_report: "handled a report about", suspend: "paused", unsuspend: "unpaused",
   verify: "verified", unverify: "unverified", verify_no: "turned down verification for", approve_song: "approved a song by", reject_song: "turned down a song by", ban_account: "banned", unban_account: "unbanned",
-  delete_post: "deleted a post", request_account_delete: "deleted an account", role_admin: "made a co-owner:", role_moderator: "made a mod:", role_none: "took a role away from",
+  delete_post: "deleted a post", blur_post: "blurred a post by", unblur_post: "took the blur off a post by", request_account_delete: "deleted an account", role_admin: "made a co-owner:", role_moderator: "made a mod:", role_none: "took a role away from",
   server_open: "opened a server for", server_no: "said no to a server from", server_close: "closed a server run by", server_kick: "kicked from a server:", server_ban: "banned from a server:", server_unban: "unbanned from a server:", server_mute: "muted in a server:", server_remove: "removed a server message by",
   tag_give: "gave a tag to", tag_take: "took a tag from",
   end_live: "ended a live by", spotlight: "put in the spotlight:",
