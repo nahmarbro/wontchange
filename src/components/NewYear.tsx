@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clockParts, firstLook, RECAP_TAG, secondsLeft, setFireworks, useFireworks, useMidnight, useNewYear, type NewYearDay } from "@/lib/new-year";
 import { runFireworks } from "@/lib/fireworks";
+import { afterIntro } from "@/lib/intro";
 import { useCallDock } from "@/lib/call-dock";
 import { useLiveDock } from "@/lib/live-dock";
 import { drawRecap, loadRecap } from "@/lib/recap";
@@ -95,7 +96,7 @@ function Card({ day, me }: { day: NewYearDay; me: Me | null }) {
   const busy = [useLiveDock().id, useCallDock()].some((x) => x !== null);
   const [show, setShow] = useState(false), [recap, setRecap] = useState(false);
   // Midnight already had its own show, so opening the app after that gets one too, once.
-  useEffect(() => { if (day === "day" && secondsLeft(new Date()) <= -12 && firstLook()) setShow(true); }, [day]);
+  useEffect(() => { if (day !== "day" || secondsLeft(new Date()) > -12 || !firstLook()) return; return afterIntro(() => setShow(true)); }, [day]);
   useEffect(() => { if (!show) return; const t = setTimeout(() => setShow(false), 8000); return () => clearTimeout(t); }, [show]);
   return (
     <section aria-label={day === "eve" ? "New Year's Eve" : "New Year's Day"} className="wc-ny-card">

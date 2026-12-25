@@ -388,3 +388,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Only "passed" is saved. The state comes from Cloudflare (`request.cf`) on each request and isn't saved. A VPN gets around it. Finished checks are erased at Stripe.
 - The Safety Center shows whether it's on and which state the app sees you in. Check that line first: if it can't tell a state, nobody is ever asked.
 - An ID under 18 pauses the account, like the birth date screen. Three new checks a day each.
+
+## Claude update: loading intro (2026-12-25, branch feature/loading-intro)
+- The WONTCHANGE name bounces in and the sign in page's dots fall behind it. It runs from text inside the page (`src/lib/intro.ts`, `intro-show.js`, `intro.css`), before React, and `IntroReady` tells it when there's a page to show.
+- It plays once per visit, only on `/` and `/auth`. Shared links, email links and refreshes skip it. A tap skips it once the page is ready, and it always leaves within 12 seconds.
+- Anything else that covers the screen when the app opens should go through `afterIntro()`, like Happy Holidays and the New Year's fireworks do.
