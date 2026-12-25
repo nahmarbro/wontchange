@@ -1,3 +1,4 @@
+import { clipEnded } from "@/lib/song-clip";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -168,7 +169,8 @@ function OpenMedia({
   );
 }
 
-export function MusicBar({ url, title }: { url: string | null; title: string }) {
+/** Everybody hears the clip. Staff checking a song pass `full` to hear all of it. */
+export function MusicBar({ url, title, full = false }: { url: string | null; title: string; full?: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const audio = audioRef.current;
@@ -180,7 +182,7 @@ export function MusicBar({ url, title }: { url: string | null; title: string }) 
       <Music className="size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         {title && <p className="truncate text-[11px] tracking-wider">{title}</p>}
-        <audio key={url} ref={audioRef} src={url} controls preload="none" onPlay={(event) => {
+        <audio key={url} ref={audioRef} src={url} controls preload="none" onTimeUpdate={(event) => { if (!full && clipEnded(event.currentTarget)) event.currentTarget.pause(); }} onPlay={(event) => {
           document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
             if (media !== event.currentTarget) media.pause();
           });

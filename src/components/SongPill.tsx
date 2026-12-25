@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 import { MusicLinkChip } from "@/components/MusicLinkPicker";
+import { clipEnded, clipLength } from "@/lib/song-clip";
 import { MUSIC_LINK_LABEL, parseMusicLink, type MusicLink } from "@/lib/music-links";
 
 const PILL = "relative inline-flex h-9 max-w-full items-center rounded-full bg-background/55 text-foreground backdrop-blur-md";
@@ -66,8 +67,8 @@ export function SongPill({ url, title, art }: { url: string; title: string; art:
         }}
         onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setTime(0); }}
-        onLoadedMetadata={(event) => setLength(event.currentTarget.duration)}
-        onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+        onLoadedMetadata={(event) => setLength(clipLength(event.currentTarget.duration))}
+        onTimeUpdate={(event) => { if (clipEnded(event.currentTarget)) event.currentTarget.pause(); setTime(event.currentTarget.currentTime); }}
       />
       <div ref={pill} className={PILL}>
         <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible" fill="none">

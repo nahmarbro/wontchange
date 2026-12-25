@@ -1,11 +1,11 @@
 /** Soundboard clips are always the same plain kind of file: one channel, 16 bits, 24 kHz, five seconds at most. */
 export const WAV_RATE = 24_000, MAX_SECONDS = 5;
 
-export function toWav(samples: Float32Array): Uint8Array {
+export function toWav(samples: Float32Array, rate = WAV_RATE): Uint8Array {
   const out = new Uint8Array(44 + samples.length * 2), v = new DataView(out.buffer);
   const word = (at: number, text: string) => [...text].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
   word(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); word(8, "WAVEfmt "); v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, WAV_RATE, true); v.setUint32(28, WAV_RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
   word(36, "data"); v.setUint32(40, samples.length * 2, true);
   samples.forEach((s, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
   return out;

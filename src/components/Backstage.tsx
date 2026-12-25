@@ -123,7 +123,7 @@ export function BackstagePage({ userId }: { userId: string }) {
               return <Waiting key={`${item.kind} ${item.id}`} item={item} holder={held?.username ?? null} mine={held?.user_id === userId} busy={claim.isPending || work.isPending} onClaim={(on) => claim.mutate({ item, on })} onDo={(action) => work.mutate({ item, action })}>
                 {held?.user_id === userId && item.picture && <img src={item.picture} alt={item.title} className="mt-3 max-h-80 max-w-full rounded-2xl object-contain" />}
                 {held?.user_id === userId && post && <div className="mt-3 max-w-xs overflow-hidden rounded-2xl"><PostMedia post={post} /></div>}
-                {held?.user_id === userId && song?.url && <div className="mt-3"><MusicBar url={song.url} title={song.title} /></div>}
+                {held?.user_id === userId && song?.url && <div className="mt-3"><MusicBar full url={song.url} title={song.title} /></div>}
               </Waiting>;
             })}</ul>
             : <div className="rounded-3xl bg-[#8dff6e] p-8 text-black"><Check aria-hidden className="size-10" /><p className="mt-3 font-display text-3xl font-extrabold leading-none">All caught up</p><p className="mt-3 text-base font-medium">Nothing is waiting on staff right now.</p></div>}
