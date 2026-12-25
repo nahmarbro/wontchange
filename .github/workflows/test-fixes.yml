@@ -48,6 +48,7 @@ on:
       - fix/share-without-voices
       - feature/movie-dim
       - fix/movie-computer-sound
+      - fix/vr-share-sound
   workflow_dispatch:
 
 permissions:
