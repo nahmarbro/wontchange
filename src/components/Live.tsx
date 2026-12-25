@@ -1,3 +1,4 @@
+import { NotATabError } from "@/lib/screen-share";
 import { circleFirst, circleQuery, circleSet } from "@/lib/circle";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -256,14 +257,15 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     options: (next) => work.mutate(() => liveRpc("wc70_options", { p_live: liveId, p_ask: next.ask, p_chat: next.chat, p_share: next.share })),
     setShareSound: room.setShareSound,
     // Closing the browser's "choose a screen" window isn't an error.
-    setSharing: (on, movie) => work.mutate(() => room.setSharing(on, movie).catch((e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") return; throw new Error("Couldn't share your screen. Try again."); })),
+    setCleaning: room.setCleaning,
+    setSharing: (on, movie, tab) => work.mutate(() => room.setSharing(on, movie, tab).catch((e: unknown) => { if (e instanceof NotATabError) throw e; if (e instanceof DOMException && e.name === "NotAllowedError") return; throw new Error("Couldn't share your screen. Try again."); })),
     setCamera: (on) => work.mutate(() => room.setCamera(on).catch((e: unknown) => { if (e instanceof BackgroundError) throw e; throw new Error("Couldn't turn your camera on. Check that your browser is allowed to use it."); })),
     flip: () => { void room.flip().catch((e: unknown) => problem(e instanceof BackgroundError ? e : new Error("Couldn't switch cameras."))); },
     heart: room.heart,
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { nudge(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} movieBy={room.movieBy} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} party={party} />;
+  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} movieBy={room.movieBy} cleaning={room.cleaning} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} party={party} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

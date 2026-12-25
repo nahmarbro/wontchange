@@ -7,7 +7,7 @@ import { OwnerName } from "@/components/OwnerName";
 import { ownerColors, useLooks } from "@/lib/owner";
 import { useAnyLook } from "@/lib/tags";
 import { Curtains } from "@/components/Curtains";
-import { inHeadset, sharesComputerSound } from "@/lib/screen-share";
+import { sharesComputerSound } from "@/lib/screen-share";
 import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
 import { HereNow, JoinedBar, useHere, useJustJoined } from "@/components/LiveHere";
 import { LiveLights } from "@/components/Christmas";
@@ -29,7 +29,7 @@ export type LiveActions = {
   here(): Promise<LiveFound[]>; find(text: string): Promise<LiveFound[]>; invite(userId: string): Promise<boolean>; answerInvite(userId: string, yes: boolean): void;
   helper(userId: string, on: boolean): void; share(userId: string, muted: boolean, off: boolean): void; options(next: LiveState["allow"]): void;
   playSound(id: Playable): void; stopSound(): void; allowSounds(on: boolean): void;
-  setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean, movie?: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
+  setQuiet(on: boolean): void; setCamera(on: boolean): void; setSharing(on: boolean, movie?: boolean, tab?: boolean): void; /** Takes the live's voices out of a headset's shared sound. */ setCleaning(on: boolean): void; setShareSound(on: boolean): void; flip(): void; heart(): void; say(body: string): Promise<boolean>; report(reason: string): void;
 };
 const round = "grid size-12 shrink-0 place-items-center rounded-full bg-white/12 text-white disabled:opacity-40";
 const small = "grid size-11 shrink-0 place-items-center rounded-full";
@@ -314,9 +314,9 @@ function useCorner() {
   };
 }
 
-export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, movieBy = null, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar, radio = null, party = null }: {
+export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, movieBy = null, cleaning = null, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar, radio = null, party = null }: {
   /** The games. Missing until they've been checked. */ party?: PartyHandle | null;
-  /** Missing until the radio has been checked, and whenever it isn't available. */ radio?: RadioHandle | null; mini?: boolean; movie?: boolean; /** Who is showing a movie, for the people watching it. */ movieBy?: string | null; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
+  /** Missing until the radio has been checked, and whenever it isn't available. */ radio?: RadioHandle | null; mini?: boolean; movie?: boolean; /** Who is showing a movie, for the people watching it. */ movieBy?: string | null; /** Null when the echo remover isn't in use. */ cleaning?: boolean | null; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice, allow, extras } = state;
@@ -396,7 +396,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
 
       {!mini && sharing && movie && shareSound !== "none" && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Movie mode is on</p>}
-      {!mini && sharing && shareSound === "on" && inHeadset() && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">If people hear themselves, tap "Mute voices" on your screen. Headsets can send voices back with the movie.</p>}
+      {!mini && sharing && shareSound === "on" && cleaning !== null && <div className="mx-3 mt-2 flex items-center gap-3 rounded-2xl bg-white/12 px-3 py-2 text-xs"><p role="status" className="min-w-0 flex-1">{cleaning ? "Taking voices out of your movie's sound. It gets better after people have talked for a bit." : "People may hear themselves in your movie's sound."}</p><button type="button" aria-pressed={cleaning} onClick={() => act.setCleaning(!cleaning)} className="min-h-11 shrink-0 rounded-full bg-white px-4 font-bold text-black">{cleaning ? "Turn off" : "Remove echo"}</button></div>}
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
       {playing && <RadioTile radio={playing} mini={mini} hush={!!party?.data.game && "file" in party.data.game && !!party.data.game.file} onOpen={() => setPanel("radio")} />}
@@ -517,6 +517,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             </>}
             {panel === "share" && <>
               <h2 className="text-lg font-bold">Share your screen</h2>
+              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true, true); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Just one tab</strong><span className="mt-1 block text-white/75">Best for a movie in your browser. Only that tab's picture and sound go out, so you hear everyone and nobody hears themselves.</span></button>
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Movie mode</strong><span className="mt-1 block">Pick a tab, a window or a whole screen. The voices from the live stay out of its sound.</span></button>
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, false); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Everything</strong><span className="mt-1 block text-white/75">Any screen or window. Your computer's sound comes too, if your browser can leave out the voices from the live.</span></button>
               <p className="text-white/75">Turn on the sound switch in the box where you pick. A tab shares only its own sound. A window or a whole screen shares everything your computer plays, so turn off notifications first. That needs an up-to-date Chrome or Edge on Windows or Mac, or a VR headset. Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
