@@ -54,6 +54,7 @@ on:
       - feature/iphone-app
       - feature/blur-setting
       - feature/state-id
+      - feature/loading-intro
   workflow_dispatch:
 
 permissions:

@@ -23,6 +23,7 @@ import { NewYearMidnight } from "@/components/NewYear";
 import { InviteClaim } from "@/components/Circle";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
+import { AppIntro, IntroReady } from "@/components/AppIntro";
 import { AppAnnouncementBanner } from "@/components/AppAnnouncementBanner";
 import { FRONT_DOOR } from "@/lib/front-door";
 import { Toaster } from "@/components/ui/sonner";
@@ -138,6 +139,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <AppIntro />
         {children}
         <Scripts />
       </body>
@@ -176,6 +178,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <BagProvider>
+        <IntroReady />
         <PhoneSafeArea />
         <Looks userId={user?.id ?? null} />
         <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />

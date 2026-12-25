@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { canOpen, CHRISTMAS_TAG, justOpened, openedGifts, saveGifts, setDecorations, untilMidnight, useChristmas, useDecorations, type ChristmasDay } from "@/lib/christmas";
+import { afterIntro } from "@/lib/intro";
 import { useCallDock } from "@/lib/call-dock";
 import { useLiveDock } from "@/lib/live-dock";
 
@@ -33,7 +34,7 @@ export function ChristmasHello() {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!day || !justOpened()) return;
-    setShown(true);
+    return afterIntro(() => setShown(true));
   }, [day]);
   useEffect(() => { if (!shown) return; const t = setTimeout(() => setShown(false), 3400); return () => clearTimeout(t); }, [shown]);
   if (!shown) return null;
