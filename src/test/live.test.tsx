@@ -468,13 +468,12 @@ it("mutes the voices but not the shared screen, only while something is shared",
 it("never shares sound that has the live's own voices in it", () => {
   // A browser that can't leave them out only gets to share another tab's sound.
   expect(shareOptions(false, false)).toMatchObject({ systemAudio: "exclude", windowAudio: "exclude" });
-  expect(mayUseSound(false, "monitor", undefined, false)).toBe(false);
-  expect(mayUseSound(false, "window", undefined, false)).toBe(false);
-  expect(mayUseSound(false, "browser", undefined, false)).toBe(true);
+  expect(mayUseSound("monitor", undefined, false)).toBe(false);
+  expect(mayUseSound("window", undefined, false)).toBe(false);
+  expect(mayUseSound("browser", undefined, false)).toBe(true);
   // It said it could, but didn't.
-  expect(mayUseSound(false, "monitor", false, true)).toBe(false);
-  // Movie mode on a browser window would bring the live's tab along.
-  expect(mayUseSound(true, "window", true, true)).toBe(false);
+  expect(mayUseSound("monitor", false, true)).toBe(false);
+  expect(mayUseSound("window", true, true)).toBe(true);
   // The mic takes echo out while sharing, even with that turned off in settings.
   localStorage.clear(); setLivePrefs({ echo: false });
   expect(mic()).toMatchObject({ echoCancellation: false });
@@ -509,17 +508,20 @@ it("dims everything but the movie while you watch, and brings the lights back wh
   } finally { vi.useRealTimers(); }
 });
 
-it("offers movie mode, which never takes the whole computer's sound", () => {
+it("offers movie mode, with the sound of a tab, a window or a whole screen", () => {
   const act = room(state({ host: true, role: "stage" }), "h");
   fireEvent.click(screen.getByLabelText("Share your screen"));
   expect(act.setSharing).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Movie mode"));
   expect(act.setSharing).toHaveBeenCalledWith(true, true);
-  expect(shareOptions(true, true)).toMatchObject({ systemAudio: "exclude", windowAudio: "exclude", monitorTypeSurfaces: "exclude" });
+  // A movie playing in an app or on a whole screen keeps its sound, where the live's voices can be left out of it.
+  expect(shareOptions(true, true)).toMatchObject({ systemAudio: "include", windowAudio: "system", audio: { restrictOwnAudio: true } });
+  expect(shareOptions(true, true)).not.toHaveProperty("monitorTypeSurfaces");
+  expect(shareOptions(true, false)).toMatchObject({ systemAudio: "exclude", windowAudio: "exclude", monitorTypeSurfaces: "exclude" });
   expect(shareOptions(false, true)).toMatchObject({ systemAudio: "include", windowAudio: "system", audio: { restrictOwnAudio: true } });
-  expect(mayUseSound(true, "monitor")).toBe(false);
-  expect(mayUseSound(true, "browser")).toBe(true);
-  expect(mayUseSound(false, "monitor", undefined, true)).toBe(true);
+  expect(mayUseSound("monitor")).toBe(false);
+  expect(mayUseSound("browser")).toBe(true);
+  expect(mayUseSound("monitor", undefined, true)).toBe(true);
   cleanup();
   const on = room(state({ host: true, role: "stage" }), "h", false, true, false, true, "on");
   fireEvent.click(screen.getByLabelText("Stop sharing your screen"));

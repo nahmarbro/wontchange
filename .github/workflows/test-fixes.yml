@@ -47,6 +47,7 @@ on:
       - fix/name-glow-box
       - fix/share-without-voices
       - feature/movie-dim
+      - fix/movie-computer-sound
   workflow_dispatch:
 
 permissions:
