@@ -354,19 +354,19 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Picture frames find the owner from the picture's address (`ownerOfPicture`), so people without a picture don't get one.
 - Guess the song and aux battle only use the app's own music library. Spotify doesn't allow games with its songs.
 
-## Claude update: 18+ only (2026-12-25, branch feature/adults-only, NOT merged)
-- The owner decided Wontchange is 18+ only, ahead of the App Store version. `adults.sql` (`wc100_`, run after co-owner.sql) is NOT applied to production. Apply it before merging, or the check never shows (`AgeCheck` stays hidden when it can't ask).
+## Claude update: 18+ only (2026-12-25, merged)
+- The owner decided Wontchange is 18+ only, ahead of the App Store version. `adults.sql` (`wc100_`, run after co-owner.sql) was applied to production on 2026-12-25 as `wc100_adults_only`. `AgeCheck` stays hidden when it can't ask.
 - Every member, old and new, enters a birth date once. Only the yes or no is kept. Under 18 sets `profiles.suspended`; if staff unpause the account, it's asked again. The owner can't be paused by a typo.
 - It's self-declared, and the screen is a cover: a signed in account that never answers can still reach the database directly. Pages open to people who aren't signed in are unchanged.
 - Being approved for public lives is still separate.
 - Drug and gun photos were already allowed. Blurring hard drugs is for the iPhone version and isn't built.
 - `/privacy` is a first draft for the owner to read.
 
-## Claude update: the iPhone app (2026-12-25, branch feature/iphone-app, on top of feature/adults-only, NOT merged)
+## Claude update: the iPhone app (2026-12-25, merged)
 - `ios/` is a small Swift app around the site, with no packages. It replaces the Capacitor idea above. The Xcode project is made from `ios/project.yml` with XcodeGen and isn't committed. `.github/workflows/ios.yml` builds it on a cloud Mac, runs its tests, and takes a picture.
 - It opens the Worker's address, because app.wontchange.com drops the path. That's one line in `Site.swift`, and `APP_ID` must match in `push-notify`.
 - Pages talk to the phone through `src/lib/native.ts`. Everything about alerts goes through `src/lib/alerts.ts`, for the app and for browsers.
-- NOT applied or deployed: `ios-push.sql` (`wc101_`, after push-notifications.sql) and the new `push-notify`. Alerts also need the APNS_ secrets listed in that file, which come from the Apple Developer account.
+- `ios-push.sql` (`wc101_`, after push-notifications.sql) was applied on 2026-12-25 as `wc101_iphone_alerts`. The new `push-notify` is NOT deployed yet. Alerts also need the APNS_ secrets listed in that file, which come from the Apple Developer account.
 - Added a Report button on other people's chat messages. Apple asks for one.
 - Not built: phone screen share, a real call screen for a locked phone, links that open the app, and blurring hard drugs. The mic in the background is allowed (`audio`) but hasn't been tried on a real iPhone.
 - `icon.png` is enlarged from a 512 picture that was already soft. It needs the original.
