@@ -263,7 +263,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     say: (body) => sayInLive({ data: { liveId, body } }).then(() => { nudge(); return true; }, (e: unknown) => { problem(e); return false; }),
     report: (reason) => work.mutate(async () => { const r = await reportLive({ data: { liveId, reason } }); toast.success(r.stopped ? "Thanks. The live was stopped." : "Thanks. Moderators have been told."); }),
   };
-  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} party={party} />;
+  return <LiveRoomView mini={mini} state={state} userId={userId} streams={room.streams} sounds={room.sounds} shareSound={room.shareSound} mine={room.mine} quiet={room.quiet} camOff={cameraOff(room.mine)} backCam={backCamera(room.mine)} sharing={room.sharing} movie={room.movie} movieBy={room.movieBy} canShare={canShareScreen()} homeScreenApp={(navigator as Navigator & { standalone?: boolean }).standalone === true} trouble={room.trouble} busy={work.isPending} stageRef={stage} act={act} resolveAvatar={liveAvatar} radio={radio} party={party} />;
 }
 
 /** Safety center: the public switch, who is approved as 18+, and how much of the free allowance is left. */

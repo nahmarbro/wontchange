@@ -14,6 +14,8 @@ import type { LiveBeat, LiveState } from "@/lib/live";
 const BEAT = 3000;
 /** Something happened in the live: other people's phones check in now instead of at their next turn. At most once a second each. */
 const NUDGE = "nudge", NUDGE_GAP = 1000;
+/** Somebody sharing in movie mode says so when they start, and now and then for people who come in later. */
+const MOVIE = "movie", MOVIE_EVERY = 20_000;
 
 export const liveAvatar = (path: string | null) => (!path || /^(https?:|data:|blob:)/.test(path) ? path : supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl);
 
@@ -52,8 +54,8 @@ export const cameraOff = (stream: MediaStream | null) => { const track = stream?
 const rear = new WeakSet<MediaStreamTrack>();
 export const backCamera = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !!track && rear.has(track); };
 
-// In movie mode the sharer's mic must not pick up the movie from their speakers, whatever they chose in settings.
-export const mic = (movie = false) => ({ ...micOptions(livePrefs()), ...(movie ? { echoCancellation: true, noiseSuppression: true, voiceIsolation: true } : {}) });
+// While sharing, the mic must not send everybody's voices back from the speakers, whatever they chose in settings. In movie mode it must not pick up the movie either.
+export const mic = (movie = false, sharing = false) => ({ ...micOptions(livePrefs()), ...(sharing ? { echoCancellation: true } : {}), ...(movie ? { echoCancellation: true, noiseSuppression: true, voiceIsolation: true } : {}) });
 // The camera picked in settings stands in for the selfie camera.
 const picture = (facing: "user" | "environment") => ({ ...(facing === "user" && livePrefs().camera ? { deviceId: { ideal: livePrefs().camera } } : { facingMode: facing }), width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } });
 
@@ -119,6 +121,9 @@ export function useLiveRoom(liveId: string, userId: string) {
   const [sharing, setSharing] = useState(false);
   const [movie, setMovie] = useState(false);
   const movieRef = useRef(false);
+  /** Who is showing everybody a movie. */
+  const [movieBy, setMovieBy] = useState<string | null>(null);
+  const sayMovie = useRef<() => void>(() => {});
   const [shareSound, setShareSound] = useState<"on" | "muted" | "none">("none");
   const slot = useRef<Slot | null>(null);
   const shareMuted = useRef({ me: false, host: false });
@@ -269,10 +274,19 @@ export function useLiveRoom(liveId: string, userId: string) {
       }
     };
     wake.current = () => { if (busy) again = true; else if (alive.current) timer.set(() => void beat(), 150); };
-    let joined = false;
+    let joined = false, forgetting: ReturnType<typeof setTimeout> | undefined;
     const channel = typeof supabase.channel === "function" ? supabase.channel(`live-${liveId}`) : null;
     channel?.on("broadcast", { event: NUDGE }, () => { if (busy) again = true; else if (alive.current) timer.set(() => void beat(), Math.max(100, last + NUDGE_GAP - Date.now())); })
+      .on("broadcast", { event: MOVIE }, ({ payload }: { payload?: { by?: string; on?: boolean } }) => {
+        const by = payload?.by;
+        if (!by) return;
+        clearTimeout(forgetting);
+        setMovieBy((was) => (payload.on ? by : was === by ? null : was));
+        if (payload.on) forgetting = setTimeout(() => setMovieBy(null), MOVIE_EVERY * 2.5);
+      })
       .subscribe((status) => { joined = status === "SUBSCRIBED"; });
+    sayMovie.current = () => { if (joined) void channel?.send({ type: "broadcast", event: MOVIE, payload: { by: userId, on: !!screen.current && movieRef.current } }); };
+    const reminding = setInterval(() => { if (screen.current && movieRef.current) sayMovie.current(); }, MOVIE_EVERY);
     nudge.current = () => { wake.current(); if (joined) void channel?.send({ type: "broadcast", event: NUDGE, payload: {} }); };
     // Back from another app: if the phone took the microphone or camera away, get it back.
     const recover = async () => {
@@ -280,7 +294,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (!now || document.visibilityState !== "visible") return;
       const lost = (t?: MediaStreamTrack) => !!t && !blanks.has(t) && t !== screen.current?.video && (realTrack(t).readyState === "ended" || realTrack(t).muted);
       if (lost(now.getAudioTracks()[0])) {
-        const track = (await navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current) })).getAudioTracks()[0];
+        const track = (await navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current, !!screen.current) })).getAudioTracks()[0];
         if (track) await swap(track);
       }
       if (lost(camera.current?.getVideoTracks()[0])) {
@@ -309,19 +323,20 @@ export function useLiveRoom(liveId: string, userId: string) {
     // Keep the screen on while the live is open, where phones allow it.
     let lock: { release(): Promise<void> } | undefined;
     void (navigator as Navigator & { wakeLock?: { request(kind: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").then((l) => { if (alive.current) lock = l; else void l.release(); }, () => undefined);
-    return () => { closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); window.removeEventListener("pageshow", back); if (channel) void supabase.removeChannel(channel); alive.current = false; timer.end(); clearTimeout(returning); clearTimeout(checking); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
-  }, [liveId, copy, sync, swap, sendVoice, disconnect, dropCamera]);
+    return () => { clearInterval(reminding); clearTimeout(forgetting); closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); window.removeEventListener("pageshow", back); if (channel) void supabase.removeChannel(channel); alive.current = false; timer.end(); clearTimeout(returning); clearTimeout(checking); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
+  }, [liveId, userId, copy, sync, swap, sendVoice, disconnect, dropCamera]);
 
   // Settings changed during the live take effect right away. The first run is just the starting values.
   const changedBackground = prefs.background !== "off";
   const { mic: micId, camera: cameraId, echo, noise, autoGain, micVolume, pushToTalk, talkKey } = prefs;
+  const noEcho = echo || sharing;
   const first = useRef(true), usedCamera = useRef(cameraId);
   useEffect(() => {
     if (first.current || !camera.current) return;
     let on = true;
-    navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current) }).then((s) => { const track = s.getAudioTracks()[0]; if (track && on && camera.current) return swap(track); s.getTracks().forEach((t) => t.stop()); }).catch(() => setTrouble("Couldn't switch microphones. Pick another one in Settings."));
+    navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current, !!screen.current) }).then((s) => { const track = s.getAudioTracks()[0]; if (track && on && camera.current) return swap(track); s.getTracks().forEach((t) => t.stop()); }).catch(() => setTrouble("Couldn't switch microphones. Pick another one in Settings."));
     return () => { on = false; };
-  }, [micId, echo, noise, autoGain, movie, swap]);
+  }, [micId, noEcho, noise, autoGain, movie, swap]);
   useEffect(() => {
     if (first.current || !camera.current || screen.current || cameraOff(camera.current)) return;
     let on = true;
@@ -345,7 +360,7 @@ export function useLiveRoom(liveId: string, userId: string) {
   const takeCamera = useCallback((stream: MediaStream) => { camera.current = stream; sending.current = false; setMine(stream); quietRef.current = false; setQuiet(false); gate(); if (latest.current) sync(latest.current); }, [gate, sync]);
 
   return {
-    state, over, moved, streams, sounds, mine, quiet, sharing, movie, shareSound, trouble, checkNo,
+    state, over, moved, streams, sounds, mine, quiet, sharing, movie, movieBy, shareSound, trouble, checkNo,
     /** Mutes just the sound of your screen, for everybody. Your voice keeps going. */
     setShareSound: (on: boolean) => { shareMuted.current.me = !on; tune(); setShareSound((s) => (s === "none" ? s : on ? "on" : "muted")); },
     refresh: useCallback(() => wake.current(), []),
@@ -382,7 +397,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (!camera.current || screen.current) return;
       void slot.current?.ctx.resume().catch(() => undefined);
       const shown = await navigator.mediaDevices.getDisplayMedia(shareOptions(movieMode) as DisplayMediaStreamOptions);
-      const video = shown.getVideoTracks()[0], surface = video?.getSettings().displaySurface, all = shown.getAudioTracks(), sound = mayUseSound(movieMode, surface) ? all : [];
+      const video = shown.getVideoTracks()[0], surface = video?.getSettings().displaySurface, all = shown.getAudioTracks(), kept = (all[0]?.getSettings() as { restrictOwnAudio?: boolean } | undefined)?.restrictOwnAudio, sound = mayUseSound(movieMode, surface, kept) ? all : [];
       if (!sound.length) all.forEach((t) => t.stop());
       if (!video || !camera.current) { shown.getTracks().forEach((t) => t.stop()); return; }
       // With sound it's most likely a video or a game, so keep it smooth. Without, keep words sharp.
@@ -394,7 +409,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       const next: Screen = { video, tracks: shown.getTracks(), source };
       // The browser's own "Stop sharing" button.
       video.onended = () => void stopShare();
-      screen.current = next; setSharing(true); movieRef.current = movieMode; setMovie(movieMode);
+      screen.current = next; setSharing(true); movieRef.current = movieMode; setMovie(movieMode); sayMovie.current();
       await swap(video);
     },
   };

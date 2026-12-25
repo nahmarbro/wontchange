@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -32,6 +32,8 @@ import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { PANEL, REPORT_REASONS, type LiveState } from "@/lib/live";
 import { pictureFor } from "@/lib/live-media";
 import { mayUseSound, shareOptions } from "@/lib/screen-share";
+import { mic } from "@/components/useLiveRoom";
+import { setLivePrefs } from "@/lib/live-prefs";
 import { readFileSync } from "node:fs";
 import { checkLivePicture, liveReady, openLiveSession, receiveLiveTracks, sendLiveTracks, startLive, startVote } from "@/lib/live.functions";
 
@@ -463,17 +465,61 @@ it("mutes the voices but not the shared screen, only while something is shared",
   expect(screen.queryByText("Mute voices")).toBeNull();
 });
 
+it("never shares sound that has the live's own voices in it", () => {
+  // A browser that can't leave them out only gets to share another tab's sound.
+  expect(shareOptions(false, false)).toMatchObject({ systemAudio: "exclude", windowAudio: "exclude" });
+  expect(mayUseSound(false, "monitor", undefined, false)).toBe(false);
+  expect(mayUseSound(false, "window", undefined, false)).toBe(false);
+  expect(mayUseSound(false, "browser", undefined, false)).toBe(true);
+  // It said it could, but didn't.
+  expect(mayUseSound(false, "monitor", false, true)).toBe(false);
+  // Movie mode on a browser window would bring the live's tab along.
+  expect(mayUseSound(true, "window", true, true)).toBe(false);
+  // The mic takes echo out while sharing, even with that turned off in settings.
+  localStorage.clear(); setLivePrefs({ echo: false });
+  expect(mic()).toMatchObject({ echoCancellation: false });
+  expect(mic(false, true)).toMatchObject({ echoCancellation: true });
+  setLivePrefs({ echo: true });
+});
+
+it("dims everything but the movie while you watch, and brings the lights back when you move", () => {
+  vi.useFakeTimers();
+  try {
+    const nova = state({}).stage[0]!, zed = { ...nova, id: "p2", user_id: "z", username: "zed" };
+    const dimmed = () => document.querySelector("[data-dim]");
+    const wait = () => act(() => { vi.advanceTimersByTime(4100); });
+    // Movie night, but nobody is showing anything yet.
+    room(state({}, { stage: [nova, zed], extras: { slow: 0, pinned: null, vote: null, movie: true } })); wait();
+    expect(dimmed()).toBeNull();
+    cleanup();
+    room(state({}, { stage: [{ ...nova, screen: true }, zed], extras: { slow: 0, pinned: null, vote: null, movie: true } }));
+    expect(dimmed()).toBeNull();
+    wait();
+    expect(dimmed()).not.toBeNull();
+    expect([...document.querySelectorAll(".wc-live-tile")].map((t) => t.hasAttribute("data-lit"))).toEqual([true, false]);
+    fireEvent.pointerMove(window);
+    expect(dimmed()).toBeNull();
+    // Not in the middle of writing something.
+    fireEvent.change(screen.getByLabelText("Say something"), { target: { value: "lol" } }); wait();
+    expect(dimmed()).toBeNull();
+    cleanup();
+    // An ordinary shared screen keeps the lights on.
+    room(state({}, { stage: [{ ...nova, screen: true }, zed] })); wait();
+    expect(dimmed()).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
 it("offers movie mode, which never takes the whole computer's sound", () => {
   const act = room(state({ host: true, role: "stage" }), "h");
   fireEvent.click(screen.getByLabelText("Share your screen"));
   expect(act.setSharing).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Movie mode"));
   expect(act.setSharing).toHaveBeenCalledWith(true, true);
-  expect(shareOptions(true)).toMatchObject({ systemAudio: "exclude", windowAudio: "window", monitorTypeSurfaces: "exclude" });
-  expect(shareOptions(false)).toMatchObject({ systemAudio: "include", windowAudio: "system" });
+  expect(shareOptions(true, true)).toMatchObject({ systemAudio: "exclude", windowAudio: "exclude", monitorTypeSurfaces: "exclude" });
+  expect(shareOptions(false, true)).toMatchObject({ systemAudio: "include", windowAudio: "system", audio: { restrictOwnAudio: true } });
   expect(mayUseSound(true, "monitor")).toBe(false);
   expect(mayUseSound(true, "browser")).toBe(true);
-  expect(mayUseSound(false, "monitor")).toBe(true);
+  expect(mayUseSound(false, "monitor", undefined, true)).toBe(true);
   cleanup();
   const on = room(state({ host: true, role: "stage" }), "h", false, true, false, true, "on");
   fireEvent.click(screen.getByLabelText("Stop sharing your screen"));

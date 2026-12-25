@@ -45,6 +45,8 @@ on:
       - feature/live-radio-and-games
       - feature/games-looks-drops
       - fix/name-glow-box
+      - fix/share-without-voices
+      - feature/movie-dim
   workflow_dispatch:
 
 permissions:

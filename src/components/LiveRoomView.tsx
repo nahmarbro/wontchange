@@ -63,7 +63,7 @@ export function useSound(stream: MediaStream | null, person: string, onBlocked: 
   return ref;
 }
 
-function Tile({ mini, tight, royal, focused, aside, onFocus, glow, voicesOff, onVoicesOff, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; tight: boolean; /** The owner's glow moves through these colors. */ royal?: CSSProperties; /** Picked to be the big one. */ focused: boolean; /** Small, because somebody else was picked. */ aside: boolean; onFocus?: () => void; glow: string | undefined; voicesOff: boolean; onVoicesOff: (off: boolean) => void; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
+function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOff, onVoicesOff, person: p, avatar, stream, screenSound, shareSound, onShareSound, own, mirror, quiet, off, shareAllowed, place, onBlocked }: { mini: boolean; /** The screen everybody's watching. It stays bright when the lights go down. */ lit: boolean; tight: boolean; /** The owner's glow moves through these colors. */ royal?: CSSProperties; /** Picked to be the big one. */ focused: boolean; /** Small, because somebody else was picked. */ aside: boolean; onFocus?: () => void; glow: string | undefined; voicesOff: boolean; onVoicesOff: (off: boolean) => void; person: LivePerson; avatar: string | null; stream: MediaStream | null; screenSound: MediaStream | null; shareSound: "on" | "muted" | "none"; onShareSound: (on: boolean) => void; own: boolean; mirror: boolean; quiet: boolean; off: boolean; shareAllowed: boolean; place: string; onBlocked: (sound: HTMLAudioElement) => void }) {
   const video = useRef<HTMLVideoElement>(null), tile = useRef<HTMLDivElement>(null);
   // Sound plays on its own, not inside the video: phones pause videos when you leave the app, but let sound carry on.
   const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
@@ -101,7 +101,7 @@ function Tile({ mini, tight, royal, focused, aside, onFocus, glow, voicesOff, on
   const heard = own ? shareSound === "on" : !hushed && !p.share_muted;
   const corner = "grid size-11 place-items-center rounded-full bg-black/60 text-white disabled:opacity-50";
   return (
-    <div ref={tile} style={{ ...(royal ?? { "--glow": glow }) } as CSSProperties} className={`wc-live-tile ${royal ? "wc-owner-glow" : ""} min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative ${tight ? "rounded-xl" : "rounded-3xl"} ${place}`}`}>
+    <div ref={tile} data-lit={lit || undefined} style={{ ...(royal ?? { "--glow": glow }) } as CSSProperties} className={`wc-live-tile ${royal ? "wc-owner-glow" : ""} min-h-0 min-w-0 ${full ? "fixed inset-0 z-40 bg-black" : `relative ${tight ? "rounded-xl" : "rounded-3xl"} ${place}`}`}>
       <div className={`absolute inset-0 overflow-hidden ${full ? "" : tight ? "rounded-xl" : "rounded-3xl"} bg-neutral-900`} onDoubleClick={shared ? () => grow(!big) : undefined}>
         {!showing && avatar && <img src={avatar} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-35 blur-2xl" />}
         <video ref={video} {...(showing ? { "data-live-video": "" } : {})} playsInline autoPlay muted className={`absolute inset-0 size-full ${p.screen || focused ? "bg-black object-contain" : "object-cover"} ${showing ? "" : "opacity-0"} ${mirror ? "-scale-x-100" : ""}`} />
@@ -125,6 +125,21 @@ function Tile({ mini, tight, royal, focused, aside, onFocus, glow, voicesOff, on
       </div>
     </div>
   );
+}
+
+/** The lights go down after a few still seconds. Touching anything, moving the mouse or typing brings them back up. */
+function useLightsDown(on: boolean) {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const up = () => { setDown(false); clearTimeout(timer); timer = setTimeout(() => setDown(true), 4000); };
+    const moves = ["pointermove", "pointerdown", "wheel", "keydown", "focusin"] as const;
+    up();
+    moves.forEach((m) => window.addEventListener(m, up, { passive: true }));
+    return () => { clearTimeout(timer); moves.forEach((m) => window.removeEventListener(m, up)); setDown(false); };
+  }, [on]);
+  return on && down;
 }
 
 function Floating({ total }: { total: number }) {
@@ -298,9 +313,9 @@ function useCorner() {
   };
 }
 
-export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar, radio = null, party = null }: {
+export function LiveRoomView({ mini = false, state, userId, streams, sounds, shareSound, mine, quiet, camOff, backCam, sharing, movie = false, movieBy = null, canShare, homeScreenApp, trouble, busy, stageRef, act, resolveAvatar, radio = null, party = null }: {
   /** The games. Missing until they've been checked. */ party?: PartyHandle | null;
-  /** Missing until the radio has been checked, and whenever it isn't available. */ radio?: RadioHandle | null; mini?: boolean; movie?: boolean; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
+  /** Missing until the radio has been checked, and whenever it isn't available. */ radio?: RadioHandle | null; mini?: boolean; movie?: boolean; /** Who is showing a movie, for the people watching it. */ movieBy?: string | null; state: LiveState; userId: string; streams: Record<string, MediaStream>; sounds: Record<string, MediaStream>; shareSound: "on" | "muted" | "none"; mine: MediaStream | null; quiet: boolean; camOff: boolean; backCam: boolean; sharing: boolean; canShare: boolean; homeScreenApp: boolean; trouble: string | null; busy: boolean;
   stageRef: RefObject<HTMLDivElement | null>; act: LiveActions; resolveAvatar: (path: string | null) => string | null;
 }) {
   const { me, stage, voice, allow, extras } = state;
@@ -348,6 +363,9 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const { grid, place } = mini ? miniLayout(people, sharer) : layout(people, single ?? sharer);
   // Lots of people means small tiles, with smaller pictures and names to match.
   const tight = mini || people.length > 4;
+  // Watching somebody's movie: everything around it dims, except while you're writing or have something open.
+  const watchingMovie = !mini && !!sharer && sharer.user_id !== userId && (!single || single.id === sharer.id) && (!!extras.movie || movieBy === sharer.user_id);
+  const dim = useLightsDown(watchingMovie && !panel && !text);
   const own = people.find((p) => p.user_id === userId);
   const shareStopped = !!own && (own.share_off || !mayShare(own));
   // Leave room to actually see the outfit.
@@ -358,7 +376,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
   const canChat = me.can_talk && (allow.chat || lead);
 
   return (
-    <div ref={corner.box} role={mini ? "region" : undefined} aria-label={mini ? "Live window" : undefined} style={mini ? corner.style : light ? { boxShadow: `inset 0 0 110px -30px ${light}` } : undefined} className={`dark fixed flex flex-col text-white ${mini ? `z-[60] ${video ? "h-[26rem] w-[200px]" : "h-60 w-44"} rounded-2xl bg-neutral-950 shadow-2xl ring-1 ring-white/20` : "inset-0 z-[70] bg-[#0a0a0b]"}`}>
+    <div ref={corner.box} data-dim={dim || undefined} role={mini ? "region" : undefined} aria-label={mini ? "Live window" : undefined} style={mini ? corner.style : light && !dim ? { boxShadow: `inset 0 0 110px -30px ${light}` } : undefined} className={`wc-live-room dark fixed flex flex-col text-white ${mini ? `z-[60] ${video ? "h-[26rem] w-[200px]" : "h-60 w-44"} rounded-2xl bg-neutral-950 shadow-2xl ring-1 ring-white/20` : "inset-0 z-[70] bg-[#0a0a0b]"}`}>
       {!mini && <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <ProfileAvatar src={resolveAvatar(state.host.avatar_url)} name={state.host.username} className="size-10" />
@@ -380,8 +398,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
       {playing && <RadioTile radio={playing} mini={mini} hush={!!party?.data.game && "file" in party.data.game && !!party.data.game.file} onOpen={() => setPanel("radio")} />}
-      <div ref={stageRef} className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : tight ? "mx-3 mt-3 gap-1.5" : "mx-3 mt-3 gap-2"} ${grid}`}>
-        {people.map((p, i) => <Tile key={p.id} mini={mini} royal={glowOf(p.user_id)} tight={tight && single?.id !== p.id} focused={single?.id === p.id} aside={!!single && single.id !== p.id} onFocus={mini || people.length < 2 ? undefined : () => setFocus(single?.id === p.id ? null : p.user_id)} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
+      <div ref={stageRef} data-lit className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : tight ? "mx-3 mt-3 gap-1.5" : "mx-3 mt-3 gap-2"} ${grid}`}>
+        {people.map((p, i) => <Tile key={p.id} mini={mini} royal={glowOf(p.user_id)} lit={p.id === sharer?.id} tight={tight && single?.id !== p.id} focused={single?.id === p.id} aside={!!single && single.id !== p.id} onFocus={mini || people.length < 2 ? undefined : () => setFocus(single?.id === p.id ? null : p.user_id)} voicesOff={voicesOff} onVoicesOff={setVoicesOff} glow={p.user_id === userId && picked !== undefined ? picked ?? undefined : extras.glow?.[p.user_id]} person={p} avatar={resolveAvatar(p.avatar_url)} own={p.user_id === userId} mirror={p.user_id === userId && !p.screen && !backCam && mirror} stream={p.user_id === userId ? mine : streams[p.id] ?? null} screenSound={sounds[p.id] ?? null} shareSound={shareSound} onShareSound={act.setShareSound} quiet={p.user_id === userId ? quiet : p.quiet} off={voice || (p.user_id === userId ? camOff : p.cam_off && !p.screen)} shareAllowed={mayShare(p)} place={place(p, i)} onBlocked={blocked} />)}
         {!stage.length && <p className="self-center text-center text-sm text-white/75">Waiting for the host…</p>}
         {mini && <button type="button" aria-label="Back to the live" {...corner.handle} onClick={() => { if (corner.dragged.current) corner.dragged.current = false; else act.expand(); }} className="absolute inset-0 z-10 touch-none rounded-2xl"><span className="absolute left-2.5 top-2.5 rounded-full bg-[#e5173f] px-2 py-0.5 text-[11px] font-bold">LIVE</span></button>}
         {silenced.length > 0 && <button type="button" onClick={() => { silenced.forEach((s) => void s.play().catch(() => undefined)); setSilenced([]); }} className={`absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white font-bold text-black ${mini ? "min-h-11 px-4 text-xs" : "px-5 py-3 text-sm"}`}>Tap for sound</button>}
@@ -497,8 +515,8 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
             </>}
             {panel === "share" && <>
               <h2 className="text-lg font-bold">Share your screen</h2>
-              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Movie mode</strong><span className="mt-1 block">Only the sound of the tab or window you pick. No voices, notifications or other apps get in.</span></button>
-              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, false); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Everything</strong><span className="mt-1 block text-white/75">Any screen, with all the sound your computer plays.</span></button>
+              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Movie mode</strong><span className="mt-1 block">Only the sound of the tab you pick. No voices, notifications or other apps get in.</span></button>
+              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, false); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Everything</strong><span className="mt-1 block text-white/75">Any screen or window. Your computer's sound comes too, if your browser can leave out the voices from the live.</span></button>
               <p className="text-white/75">For movie mode, play it in its own browser tab and turn on "Also share tab audio". Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
             </>}
             {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (lead || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}

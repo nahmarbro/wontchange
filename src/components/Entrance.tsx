@@ -26,7 +26,7 @@ export function Entrance({ name, line, colors, onDone }: { name: string; line?: 
     return () => { clearTimeout(end); cancelAnimationFrame(frame); };
   }, [palette]);
   return (
-    <div role="status" className="pointer-events-none absolute inset-0 z-[25] overflow-hidden">
+    <div role="status" className="wc-live-over pointer-events-none absolute inset-0 z-[25] overflow-hidden">
       <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />
       <p className="wc-entrance absolute inset-x-6 top-[38%] text-center font-display text-white" style={{ "--o1": colors[0], "--o2": colors[1], "--o3": colors[2] } as React.CSSProperties}>
         <span className="wc-owner-name block break-words text-5xl font-extrabold tracking-tight sm:text-7xl">{name}</span>
