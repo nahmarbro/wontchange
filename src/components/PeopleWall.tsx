@@ -1,3 +1,4 @@
+import { clipEnded } from "@/lib/song-clip";
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, Music, Plus, Volume2, VolumeX, X } from "lucide-react";
@@ -68,7 +69,7 @@ export function PeoplePile({ members, follow }: { members: Profile[]; follow: Fo
   const round = "grid size-14 shrink-0 place-items-center rounded-full border border-border bg-card transition-transform active:scale-90";
   return (
     <section ref={song.pile} aria-label="Meet somebody" className="mx-auto mt-8 w-full max-w-[19rem] sm:max-w-sm">
-      <audio ref={song.player} loop playsInline preload="auto" onPlay={() => song.setPlaying(true)} onPause={() => song.setPlaying(false)} />
+      <audio ref={song.player} loop playsInline preload="auto" onPlay={() => song.setPlaying(true)} onPause={() => song.setPlaying(false)} onTimeUpdate={(e) => { clipEnded(e.currentTarget); }} />
       <div className="wc-pile relative aspect-[4/5]">
         {[2, 1].filter((n) => n < members.length).map((n) => {
           const m = members[(at + n) % members.length]!;

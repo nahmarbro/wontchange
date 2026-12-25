@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import { COVER_BUCKET, squareCover } from "@/lib/track-covers";
 import { removeTrackCover, setTrackCover } from "@/lib/track-covers.functions";
+import { CLIP_SECONDS, clipEnded, clipLength } from "@/lib/song-clip";
 import { useLookOf } from "@/lib/owner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -112,6 +113,7 @@ function Publish({ userId, onDone }: { userId: string; onDone: () => void }) {
         <div className="grid min-w-0 flex-1"><CoverPick picture={picture} onPick={setPicture} onBusy={setOpening} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="size-5 accent-black" />I have permission to share this audio</label>
+      <p className="text-xs">On this page, and in posts and stories, people hear the first {CLIP_SECONDS} seconds.</p>
       <button type="submit" disabled={send.isPending || opening || !rights || !file || !title.trim()} className="min-h-12 rounded-full bg-black text-sm font-bold text-white disabled:opacity-40">{send.isPending ? "Adding…" : "Put it in the library"}</button>
     </form>
   );
@@ -180,7 +182,7 @@ export function MusicRoom({ userId }: { userId: string | null }) {
   const color = top ? colorOf(top.id) : LABELS[0]!, round = "grid size-12 place-items-center rounded-full transition-transform active:scale-90 disabled:opacity-40";
   return (
     <div className={now ? "pb-24" : ""}>
-      <audio ref={audio} preload="none" onPlay={(e) => { setPlaying(true); document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((m) => { if (m !== e.currentTarget) m.pause(); }); }} onPause={() => setPlaying(false)} onEnded={() => step(1)} onLoadedMetadata={(e) => setLength(e.currentTarget.duration)} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />
+      <audio ref={audio} preload="none" onPlay={(e) => { setPlaying(true); document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((m) => { if (m !== e.currentTarget) m.pause(); }); }} onPause={() => setPlaying(false)} onEnded={() => step(1)} onLoadedMetadata={(e) => setLength(clipLength(e.currentTarget.duration))} onTimeUpdate={(e) => { if (clipEnded(e.currentTarget)) { setTime(0); step(1); } else setTime(e.currentTarget.currentTime); }} />
 
       <section aria-label="Record player" className="relative isolate overflow-hidden rounded-3xl p-5 text-black transition-colors duration-700 sm:p-10" style={{ background: color }}>
         <h1 className="relative z-10 font-display text-[clamp(2.5rem,12.8vw,5.5rem)] font-extrabold leading-[0.85] tracking-tight">MUSIC.</h1>

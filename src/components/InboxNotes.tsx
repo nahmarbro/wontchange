@@ -1,3 +1,4 @@
+import { clipEnded } from "@/lib/song-clip";
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { LibrarySongPicker, type LibraryTrack } from "@/components/LibrarySongPicker";
 import { MusicLinkChip, MusicLinkPicker } from "@/components/MusicLinkPicker";
@@ -301,6 +302,7 @@ function NoteSong({ ownerId, title }: { ownerId: string; title: string }) {
           aria-label={title}
           className="w-full"
           src={url}
+          onTimeUpdate={(e) => { if (clipEnded(e.currentTarget)) e.currentTarget.pause(); }}
           onError={() => { setUrl(null); setUnavailable(true); }}
         />
       ) : (

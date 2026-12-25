@@ -1,3 +1,4 @@
+import { clipEnded } from "@/lib/song-clip";
 import { detectAvatarCutout } from "@/lib/avatar-transparency";
 import { bubbleStyle, lookFor } from "@/lib/looks";
 import { StickerChips, StickerChoices } from "@/components/Stickers";
@@ -494,7 +495,7 @@ export function LibraryAudio(p: Base & { bucket: string; path: string }) {
   }, [db, p.bucket, p.path]);
   return (
     <Surface>
-      {url && <audio controls preload="none" src={url} aria-label="Play audio" />}
+      {url && <audio controls preload="none" src={url} aria-label="Play audio" onTimeUpdate={(e) => { if (p.bucket === "wc3-music" && clipEnded(e.currentTarget)) e.currentTarget.pause(); }} />}
       <ErrorLine text={error} />
     </Surface>
   );

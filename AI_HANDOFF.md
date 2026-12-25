@@ -393,3 +393,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - The WONTCHANGE name bounces in and the sign in page's dots fall behind it. It runs from text inside the page (`src/lib/intro.ts`, `intro-show.js`, `intro.css`), before React, and `IntroReady` tells it when there's a page to show.
 - It plays once per visit, only on `/` and `/auth`. Shared links, email links and refreshes skip it. A tap skips it once the page is ready, and it always leaves within 12 seconds.
 - Anything else that covers the screen when the app opens should go through `afterIntro()`, like the New Year's fireworks do. The Happy Holidays greeting was removed on 2026-12-25 at the owner's request.
+
+## Claude update: 30 second songs (2026-12-25, branch feature/short-songs)
+- The owner wants publicly shared songs short, in case people share music they don't have the rights to. A short clip isn't a legal pass, so rights and reports still matter.
+- `CLIP_SECONDS` in `src/lib/song-clip.ts` is the limit. Every public player calls `clipEnded()` in onTimeUpdate, so older songs are covered too: posts, stories, notes, profiles, the people pile and the music page. Any new public player has to do the same.
+- New post, story and profile songs are cut on the phone before upload (`cutSong`), and people pick their part. A file the phone can't open uploads whole and is only limited by the players.
+- Not limited: SoundCloud and Spotify links (their own players), the radio, DJ booth and games in lives, and songs inside videos. The shared library keeps whole files because the radio and DJ booth use them. Staff hear whole songs when checking them.

@@ -8,6 +8,8 @@ import { shrinkPhoto } from "@/lib/shrink-photo";
 import { CAROUSEL_PHOTO_LIMIT, createPost } from "@/lib/posts.functions";
 import { extractHashtags } from "@/lib/hashtags";
 import { musicUploadMime } from "@/lib/upload-media";
+import { CLIP_SECONDS, cutSong } from "@/lib/song-clip";
+import { SongClip } from "@/components/SongClip";
 import { LibrarySongPicker, type LibraryTrack } from "@/components/LibrarySongPicker";
 import { MusicLinkPicker } from "@/components/MusicLinkPicker";
 import { parseMusicLink } from "@/lib/music-links";
@@ -38,6 +40,7 @@ export function Composer({ userId, onDone, startWith = "", startFiles = [] }: { 
   const [caption, setCaption] = useState(startWith);
   const [mediaFiles, setMediaFiles] = useState<File[]>(startFiles);
   const [music, setMusic] = useState<File | null>(null);
+  const [musicStart, setMusicStart] = useState(0);
   const [musicTitle, setMusicTitle] = useState("");
   const [track, setTrack] = useState<LibraryTrack | null>(null);
   const [musicLink, setMusicLink] = useState("");
@@ -92,7 +95,7 @@ export function Composer({ userId, onDone, startWith = "", startFiles = [] }: { 
       }
       const first = files[0] ?? null;
       const mediaPath = first ? await upload(userId, first) : null;
-      const musicPath = music ? await upload(userId, music, true) : null;
+      const musicPath = music ? await upload(userId, await cutSong(music, musicStart), true) : null;
       const extraMediaPaths = [];
       for (const photo of files.slice(1)) extraMediaPaths.push(await upload(userId, photo));
       const res = await create({
@@ -203,6 +206,7 @@ export function Composer({ userId, onDone, startWith = "", startFiles = [] }: { 
         <div className="space-y-2 border border-border p-2">
           <div className="flex items-center gap-2 text-xs"><Music className="size-4" /><span className="min-w-0 flex-1 truncate">{music.name}</span><button aria-label="Remove music" onClick={() => setMusic(null)}><X className="size-4" /></button></div>
           <input value={musicTitle} maxLength={100} onChange={(e) => setMusicTitle(e.target.value)} placeholder="Song name" aria-label="Song name" className={field} />
+          <SongClip file={music} start={musicStart} onStart={setMusicStart} />
         </div>
       ) : (
         <label className="flex cursor-pointer items-center gap-2 text-xs tracking-wider text-muted-foreground">
@@ -214,7 +218,7 @@ export function Composer({ userId, onDone, startWith = "", startFiles = [] }: { 
               e.target.value = "";
               return;
             }
-            setMusic(file);
+            setMusic(file); setMusicStart(0);
           }} />
         </label>
       )}
@@ -233,7 +237,7 @@ export function Composer({ userId, onDone, startWith = "", startFiles = [] }: { 
       <button onClick={() => submit.mutate()} disabled={submit.isPending || (mediaFiles.length === 0 && !caption.trim() && !music && !track && !parseMusicLink(musicLink))} className="w-full bg-primary px-4 py-3 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-40">
         {submit.isPending ? "SAFETY CHECK…" : kind === "story" ? "SHARE STORY" : "POST"}
       </button>
-      <p className="text-[10px] leading-relaxed text-muted-foreground">Photos and videos can be up to 50 MB each. Music is limited to 20 MB. Every post is safety-checked. Be kind — hate, bullying and adult content are never allowed.</p>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">Photos and videos can be up to 50 MB each. Songs can be up to 20 MB and play for {CLIP_SECONDS} seconds. Every post is safety-checked. Be kind — hate, bullying and adult content are never allowed.</p>
     </div>
   );
 }

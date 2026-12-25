@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
+import { clipEnded } from "@/lib/song-clip";
 
 const preferenceKey = "wontchange-feed-sound";
 let soundEnabled: boolean | undefined;
@@ -107,6 +108,7 @@ export function FeedPostSound({ url, title }: { url: string; title: string }) {
         onPlaying={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
+        onTimeUpdate={(event) => { if (clipEnded(event.currentTarget)) stop(event.currentTarget); }}
         onError={() => {
           const player = audio.current;
           if (player) stop(player);

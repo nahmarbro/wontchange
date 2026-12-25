@@ -12,6 +12,8 @@ import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { BlurSettings } from "@/components/BlurCover";
 import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
+import { SongClip } from "@/components/SongClip";
+import { cutSong } from "@/lib/song-clip";
 import { MusicSelection } from "@/components/social-kit";
 import { profileExtrasQuery } from "@/lib/posts";
 import { PhoneVerification, usePhoneRecoveryEnabled } from "@/components/wontchange-v64-phone";
@@ -106,6 +108,7 @@ function Settings() {
   const [bg, setBg] = useState<File | null>(null);
   const [clearBg, setClearBg] = useState(false);
   const [music, setMusic] = useState<File | null>(null);
+  const [musicStart, setMusicStart] = useState(0);
   const [clearMusic, setClearMusic] = useState(false);
   const avatarPreview = usePicturePreview(avatar);
   const backgroundPreview = usePicturePreview(bg);
@@ -137,7 +140,7 @@ function Settings() {
           username: f.username.toLowerCase(),
           avatarPath,
           backgroundPath,
-          ...(music ? { musicPath: await up("media", music, "song") } : clearMusic ? { musicPath: null } : {}),
+          ...(music ? { musicPath: await up("media", await cutSong(music, musicStart), "song") } : clearMusic ? { musicPath: null } : {}),
         },
       });
       return { result, avatarPath, backgroundPath };
@@ -275,10 +278,11 @@ function Settings() {
 
           <h2 className="pt-4 font-display text-lg font-bold tracking-wider">PROFILE SONG</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <FilePick accept="audio/*" onPick={(file) => { setMusic(file); setClearMusic(false); }}>{music ? music.name.slice(0, 24) : "UPLOAD SONG"}</FilePick>
+            <FilePick accept="audio/*" onPick={(file) => { setMusic(file); setMusicStart(0); setClearMusic(false); }}>{music ? music.name.slice(0, 24) : "UPLOAD SONG"}</FilePick>
             {(p.music_path || music) && <button type="button" onClick={() => { setMusic(null); setClearMusic(true); }} className="text-xs underline">REMOVE SONG</button>}
             {p.music_status === "pending" && <span className="text-[11px] text-muted-foreground">Waiting for a moderator</span>}
           </div>
+          {music && <SongClip file={music} start={musicStart} onStart={setMusicStart} />}
           <label className={label}>SONG NAME<input value={f.music_title} maxLength={100} onChange={(e) => set("music_title")(e.target.value)} className={`${field} mt-1`} /></label>
           <ProfileMusicLinkEditor username={p.username} />
         </div>

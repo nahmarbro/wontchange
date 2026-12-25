@@ -192,7 +192,7 @@ function Admin() {
                   @{p.author.username} · {p.kind}
                 </p>
                 {p.caption && <Caption text={p.caption} />}
-                <MusicBar url={p.music_url} title={p.music_title} />
+                <MusicBar full url={p.music_url} title={p.music_title} />
                 {/* Blur it first, then approve it. */}
                 {p.media_url && <div className="flex flex-wrap gap-2"><BlurPost postId={p.id} blur={p.blur ?? null} /></div>}
                 <div className="flex gap-2 pt-2">
@@ -323,7 +323,7 @@ function Admin() {
           {q?.songs.map((s) => (
             <li key={s.id} className="space-y-2 p-4">
               <p className="text-xs font-bold">@{s.username}</p>
-              <MusicBar url={s.url} title={s.title} />
+              <MusicBar full url={s.url} title={s.title} />
               <div className="flex gap-2">
                 <button
                   className={btnPrimary}

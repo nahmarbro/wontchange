@@ -42,6 +42,7 @@ function Safety() {
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
           <li>Words are screened for slurs, bullying and grooming — even when letters are swapped to hide them.</li>
           <li>Photos, videos and music are reviewed by an automatic safety checker before they go live.</li>
+          <li>Songs in posts, stories, notes, profiles and the music page play for 30 seconds at most. Only share music you have the rights to.</li>
           <li>Anything the checker isn't sure about waits for a human moderator.</li>
           <li>Repeated or serious problems pause the account automatically.</li>
           <li>The owner of WONTCHANGE can join any live to help or keep it safe, including friends lives. Everyone in it always sees when that happens.</li>
