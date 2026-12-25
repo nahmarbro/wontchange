@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -480,6 +480,33 @@ it("never shares sound that has the live's own voices in it", () => {
   expect(mic()).toMatchObject({ echoCancellation: false });
   expect(mic(false, true)).toMatchObject({ echoCancellation: true });
   setLivePrefs({ echo: true });
+});
+
+it("dims everything but the movie while you watch, and brings the lights back when you move", () => {
+  vi.useFakeTimers();
+  try {
+    const nova = state({}).stage[0]!, zed = { ...nova, id: "p2", user_id: "z", username: "zed" };
+    const dimmed = () => document.querySelector("[data-dim]");
+    const wait = () => act(() => { vi.advanceTimersByTime(4100); });
+    // Movie night, but nobody is showing anything yet.
+    room(state({}, { stage: [nova, zed], extras: { slow: 0, pinned: null, vote: null, movie: true } })); wait();
+    expect(dimmed()).toBeNull();
+    cleanup();
+    room(state({}, { stage: [{ ...nova, screen: true }, zed], extras: { slow: 0, pinned: null, vote: null, movie: true } }));
+    expect(dimmed()).toBeNull();
+    wait();
+    expect(dimmed()).not.toBeNull();
+    expect([...document.querySelectorAll(".wc-live-tile")].map((t) => t.hasAttribute("data-lit"))).toEqual([true, false]);
+    fireEvent.pointerMove(window);
+    expect(dimmed()).toBeNull();
+    // Not in the middle of writing something.
+    fireEvent.change(screen.getByLabelText("Say something"), { target: { value: "lol" } }); wait();
+    expect(dimmed()).toBeNull();
+    cleanup();
+    // An ordinary shared screen keeps the lights on.
+    room(state({}, { stage: [{ ...nova, screen: true }, zed] })); wait();
+    expect(dimmed()).toBeNull();
+  } finally { vi.useRealTimers(); }
 });
 
 it("offers movie mode, which never takes the whole computer's sound", () => {
