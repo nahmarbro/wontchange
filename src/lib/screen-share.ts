@@ -24,5 +24,9 @@ export const shareOptions = (movie: boolean, whole = sharesComputerSound()) => (
   // A whole screen would have no sound here, and a movie needs it.
   ...(movie && !whole ? { monitorTypeSurfaces: "exclude" } : {}),
 });
+/** Just one tab, with just its own sound. Whole screens and windows aren't offered where the browser listens to that. */
+export const tabOptions = () => ({ ...shareOptions(true, false), monitorTypeSurfaces: "exclude" as const });
+/** The browser gave us something other than the tab they asked for. */
+export class NotATabError extends Error { constructor() { super(inHeadset() ? "That wasn't a tab. If your headset doesn't list tabs, use Movie mode instead. It takes the echo out." : "That wasn't a tab. Share again and pick one under tabs."); } }
 /** Browsers may still hand over sound they weren't asked for. Another tab's sound never has the live's voices in it. `kept` is what the browser says it did about them. */
 export const mayUseSound = (surface: string | undefined, kept?: boolean, clean = leavesVoicesOut()) => surface === "browser" || inHeadset() || (clean && kept !== false);

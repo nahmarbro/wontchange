@@ -49,6 +49,7 @@ on:
       - feature/movie-dim
       - fix/movie-computer-sound
       - fix/vr-share-sound
+      - feature/headset-echo
   workflow_dispatch:
 
 permissions:

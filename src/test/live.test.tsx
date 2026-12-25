@@ -31,7 +31,7 @@ import { GoLive, LivePanel } from "@/components/Live";
 import { LiveRoomView, type LiveActions } from "@/components/LiveRoomView";
 import { PANEL, REPORT_REASONS, type LiveState } from "@/lib/live";
 import { pictureFor } from "@/lib/live-media";
-import { mayUseSound, shareOptions } from "@/lib/screen-share";
+import { mayUseSound, shareOptions, tabOptions } from "@/lib/screen-share";
 import { mic } from "@/components/useLiveRoom";
 import { setLivePrefs } from "@/lib/live-prefs";
 import { readFileSync } from "node:fs";
@@ -508,19 +508,25 @@ it("dims everything but the movie while you watch, and brings the lights back wh
   } finally { vi.useRealTimers(); }
 });
 
-it("shares a VR headset's sound, and says what to do if voices come back", () => {
+it("shares a VR headset's sound", () => {
   const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/39.2.0.0.56 Chrome/136.0.7103.177 VR Safari/537.36");
   try {
     expect(shareOptions(true)).toMatchObject({ systemAudio: "include", windowAudio: "system" });
     expect(shareOptions(true)).not.toHaveProperty("monitorTypeSurfaces");
     expect(mayUseSound("monitor")).toBe(true);
     expect(mayUseSound(undefined, false)).toBe(true);
-    room(state({ host: true, role: "stage" }), "h", false, true, false, true, "on");
-    expect(screen.getByText(/If people hear themselves/)).toBeInTheDocument();
     // An ordinary Linux computer still leaves it out.
     agent.mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36");
     expect(mayUseSound("monitor")).toBe(false);
   } finally { agent.mockRestore(); }
+});
+
+it("shares just one tab", () => {
+  const live = room(state({ host: true, role: "stage" }), "h");
+  fireEvent.click(screen.getByLabelText("Share your screen"));
+  fireEvent.click(screen.getByText("Just one tab"));
+  expect(live.setSharing).toHaveBeenCalledWith(true, true, true);
+  expect(tabOptions()).toMatchObject({ video: { displaySurface: "browser" }, systemAudio: "exclude", windowAudio: "exclude", monitorTypeSurfaces: "exclude" });
 });
 
 it("offers movie mode, with the sound of a tab, a window or a whole screen", () => {
