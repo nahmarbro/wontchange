@@ -11,11 +11,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Two kinds of Mac, because GitHub sometimes has none of the newer ones free.
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     defaults: { run: { working-directory: ios } }
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest Xcode 26, which Apple requires
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - run: brew install xcodegen && xcodegen && xcodebuild -version
       - name: Pick a simulator
         run: |
@@ -35,4 +39,4 @@ jobs:
           sips -Z 1100 app.jpg
           echo "PICTURE_START"; base64 -b 200 -i app.jpg; echo "PICTURE_END"
       - uses: actions/upload-artifact@v4
-        with: { name: iphone-screenshot, path: ios/app.jpg }
+        with: { name: "iphone-screenshot-${{ matrix.mac }}", path: ios/app.jpg }
