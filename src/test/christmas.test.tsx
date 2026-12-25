@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AnnouncementCard } from "@/components/AnnouncementCard";
-import { ChristmasCard, ChristmasDecor, ChristmasHello, LiveLights } from "@/components/Christmas";
+import { ChristmasCard, ChristmasDecor, LiveLights } from "@/components/Christmas";
 import { canOpen, christmasOn, setDecorations, untilMidnight } from "@/lib/christmas";
 
 let path = "/";
@@ -75,23 +75,6 @@ it("snow can be turned off, and stays out of chats and other days", () => {
   path = "/"; at(27);
   act(() => { vi.advanceTimersByTime(1000); });
   expect(screen.queryByTestId("snow")).toBeNull();
-});
-
-it("says Happy Holidays once when the app opens, on any page, then goes away", () => {
-  at(24); path = "/messages";
-  const first = render(<ChristmasHello />);
-  expect(screen.getByRole("status").textContent).toBe("HappyHolidays");
-  act(() => { vi.advanceTimersByTime(3500); });
-  expect(screen.queryByRole("status")).toBeNull();
-  first.unmount();
-  render(<ChristmasHello />);
-  expect(screen.queryByRole("status")).toBeNull();
-});
-
-it("no greeting after Christmas", () => {
-  at(26);
-  render(<ChristmasHello />);
-  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("lights hang on the live page and inside a live, where they hold still", () => {

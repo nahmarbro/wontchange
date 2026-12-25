@@ -392,4 +392,4 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 ## Claude update: loading intro (2026-12-25, branch feature/loading-intro)
 - The WONTCHANGE name bounces in and the sign in page's dots fall behind it. It runs from text inside the page (`src/lib/intro.ts`, `intro-show.js`, `intro.css`), before React, and `IntroReady` tells it when there's a page to show.
 - It plays once per visit, only on `/` and `/auth`. Shared links, email links and refreshes skip it. A tap skips it once the page is ready, and it always leaves within 12 seconds.
-- Anything else that covers the screen when the app opens should go through `afterIntro()`, like Happy Holidays and the New Year's fireworks do.
+- Anything else that covers the screen when the app opens should go through `afterIntro()`, like the New Year's fireworks do. The Happy Holidays greeting was removed on 2026-12-25 at the owner's request.

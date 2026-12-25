@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { canOpen, CHRISTMAS_TAG, justOpened, openedGifts, saveGifts, setDecorations, untilMidnight, useChristmas, useDecorations, type ChristmasDay } from "@/lib/christmas";
-import { afterIntro } from "@/lib/intro";
+import { canOpen, CHRISTMAS_TAG, openedGifts, saveGifts, setDecorations, untilMidnight, useChristmas, useDecorations, type ChristmasDay } from "@/lib/christmas";
 import { useCallDock } from "@/lib/call-dock";
 import { useLiveDock } from "@/lib/live-dock";
 
@@ -26,19 +25,6 @@ export function ChristmasDecor() {
       {!live && !call && path !== "/auth" && <Snow />}
     </>
   );
-}
-
-/** Says Happy Holidays over whatever page the app opens on, once per visit. */
-export function ChristmasHello() {
-  const day = useChristmas();
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (!day || !justOpened()) return;
-    return afterIntro(() => setShown(true));
-  }, [day]);
-  useEffect(() => { if (!shown) return; const t = setTimeout(() => setShown(false), 3400); return () => clearTimeout(t); }, [shown]);
-  if (!shown) return null;
-  return <div role="status" className="wc-xmas-hello"><Lights /><p>Happy<br />Holidays</p></div>;
 }
 
 /** Lights under the top bar of a live. They hold still so the phone can spend itself on the video. */

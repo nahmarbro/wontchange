@@ -38,15 +38,6 @@ const giftsKey = () => `wc-christmas-gifts-${new Date().getFullYear()}`;
 export const openedGifts = () => (read(giftsKey()) ?? "").split(",").filter(Boolean).map(Number).filter((n) => Number.isInteger(n));
 export const saveGifts = (opened: number[]) => write(giftsKey(), opened.join(","));
 
-/** True the first time it's asked after the app is opened. A refresh doesn't count as opening it again. */
-export function justOpened() {
-  try {
-    if (sessionStorage.getItem("wc-christmas-hello")) return false;
-    sessionStorage.setItem("wc-christmas-hello", "1");
-  } catch { /* Private browsing: say hello every time. */ }
-  return true;
-}
-
 // Snow and lights, on or off for this device.
 let off: boolean | null = null;
 const watching = new Set<() => void>();

@@ -55,6 +55,7 @@ on:
       - feature/blur-setting
       - feature/state-id
       - feature/loading-intro
+      - fix/no-holiday-hello
   workflow_dispatch:
 
 permissions:
