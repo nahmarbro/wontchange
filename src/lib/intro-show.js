@@ -127,7 +127,7 @@ const limit=setTimeout(close,LONGEST);
 addEventListener("resize",fit);box.addEventListener("pointerdown",touch);box.addEventListener("pointermove",touch);
 const go=()=>{
   fit();
-  if(still){T=HOME+.6;rain();for(const d of dots)d.y=Math.random()*h;paint();draw();setTimeout(()=>{T=FULL;check()},900)}
+  if(still){T=IDLE;rain();for(const d of dots)d.y=Math.random()*h;paint();draw();T=0;setTimeout(()=>{T=FULL;check()},900)}
   else{rain();draw();last=performance.now();raf=requestAnimationFrame(tick)}
 };
 if(document.fonts&&document.fonts.load)document.fonts.load("900 100px WCInter").then(go,go);else go();
