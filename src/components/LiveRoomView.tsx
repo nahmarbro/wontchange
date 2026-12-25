@@ -7,7 +7,7 @@ import { OwnerName } from "@/components/OwnerName";
 import { ownerColors, useLooks } from "@/lib/owner";
 import { useAnyLook } from "@/lib/tags";
 import { Curtains } from "@/components/Curtains";
-import { leavesVoicesOut } from "@/lib/screen-share";
+import { inHeadset, sharesComputerSound } from "@/lib/screen-share";
 import { GlowSettings, useGlowPick } from "@/components/GlowSettings";
 import { HereNow, JoinedBar, useHere, useJustJoined } from "@/components/LiveHere";
 import { LiveLights } from "@/components/Christmas";
@@ -291,7 +291,7 @@ function miniLayout(stage: LivePerson[], shown: LivePerson | undefined) {
 }
 
 /** Sharers can't hear their own screen, so say so when no sound is going out. */
-const noSound = (movie: boolean) => (movie && !/Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? leavesVoicesOut() ? "Movie mode has no sound yet. Share again, pick what's playing, and turn on the sound switch in that same box." : "Movie mode has no sound yet. Share again, pick the tab that's playing, and turn on \"Also share tab audio\"." : /Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? "Your screen has no sound. This browser can't share it, so use Chrome or Edge." : "Your screen has no sound. To add it, share again, pick a tab, and turn on \"Also share tab audio\".");
+const noSound = (movie: boolean) => (movie && !/Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? sharesComputerSound() ? "Movie mode has no sound yet. Share again, pick what's playing, and turn on the sound switch in that same box." : "Movie mode has no sound yet. Share again, pick the tab that's playing, and turn on \"Also share tab audio\"." : /Firefox|^((?!Chrom).)*Safari/.test(navigator.userAgent) ? "Your screen has no sound. This browser can't share it, so use Chrome or Edge." : "Your screen has no sound. To add it, share again, pick a tab, and turn on \"Also share tab audio\".");
 
 /** The small window can be dragged to any corner. */
 function useCorner() {
@@ -396,6 +396,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
       {!mini && me.role === "stage" && pushToTalk && onComputer() && !quiet && <p className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Hold <strong>{keyName(talkKey)}</strong> to talk</p>}
 
       {!mini && sharing && movie && shareSound !== "none" && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Movie mode is on</p>}
+      {!mini && sharing && shareSound === "on" && inHeadset() && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">If people hear themselves, tap "Mute voices" on your screen. Headsets can send voices back with the movie.</p>}
       {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
 
       {playing && <RadioTile radio={playing} mini={mini} hush={!!party?.data.game && "file" in party.data.game && !!party.data.game.file} onOpen={() => setPanel("radio")} />}
@@ -518,7 +519,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               <h2 className="text-lg font-bold">Share your screen</h2>
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Movie mode</strong><span className="mt-1 block">Pick a tab, a window or a whole screen. The voices from the live stay out of its sound.</span></button>
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, false); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Everything</strong><span className="mt-1 block text-white/75">Any screen or window. Your computer's sound comes too, if your browser can leave out the voices from the live.</span></button>
-              <p className="text-white/75">Turn on the sound switch in the box where you pick. A tab shares only its own sound. A window or a whole screen shares everything your computer plays, so turn off notifications first. That needs an up-to-date Chrome or Edge on Windows or Mac. Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
+              <p className="text-white/75">Turn on the sound switch in the box where you pick. A tab shares only its own sound. A window or a whole screen shares everything your computer plays, so turn off notifications first. That needs an up-to-date Chrome or Edge on Windows or Mac, or a VR headset. Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
             </>}
             {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (lead || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
             {panel === "radio" && radio && <RadioPanel radio={radio} state={state} liveId={radio.liveId} userId={userId} onHorn={() => act.playSound("horn")} />}
