@@ -17,11 +17,10 @@ export const shownQuery = (userId: string) => queryOptions({
 });
 
 /**
- * "open" shows it, "tap" blurs it until it's tapped, and "shut" can't be opened here.
- * Apple only allows revealing in the app for people who turned it on from the website, so there it's never one tap away.
+ * "open" shows it, "tap" blurs it until it's tapped, and "shut" is for people who haven't said they're 18.
  */
-export function coverFor(why: BlurWhy, shown: Shown, inApp: boolean): "open" | "tap" | "shut" {
+export function coverFor(why: BlurWhy, shown: Shown): "open" | "tap" | "shut" {
   if (!shown.adult) return "shut";
   if (shown[why]) return "open";
-  return inApp && why === "revealing" ? "shut" : "tap";
+  return "tap";
 }

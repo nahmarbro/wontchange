@@ -18,13 +18,12 @@ beforeEach(() => { h.user = { id: "me" }; });
 afterEach(() => { cleanup(); h.rpc.mockReset(); delete (window as any).webkit; configureWorkersSafetyAI(undefined); });
 
 describe("the cover", () => {
-  it("only ever opens for adults, and revealing in the app only from the website's setting", () => {
+  it("only ever opens for adults, by tapping or with the setting", () => {
     const adult = { adult: true, revealing: false, drugs: false };
-    expect(coverFor("revealing", { adult: false, revealing: true, drugs: true }, false)).toBe("shut");
-    expect(coverFor("revealing", adult, false)).toBe("tap");
-    expect(coverFor("revealing", adult, true)).toBe("shut");
-    expect(coverFor("drugs", adult, true)).toBe("tap");
-    expect(coverFor("revealing", { ...adult, revealing: true }, true)).toBe("open");
+    expect(coverFor("revealing", { adult: false, revealing: true, drugs: true })).toBe("shut");
+    expect(coverFor("revealing", adult)).toBe("tap");
+    expect(coverFor("drugs", adult)).toBe("tap");
+    expect(coverFor("revealing", { ...adult, revealing: true })).toBe("open");
   });
   it("blurs until it's tapped", async () => {
     mine({ adult: true, revealing: false, drugs: false }); show(photo());
@@ -47,16 +46,16 @@ describe("the cover", () => {
   it("leaves everything else alone", () => { show(photo({ blur: null })); expect(bare()).toBe(true); expect(h.rpc).not.toHaveBeenCalled(); });
 });
 
-it("saves the setting, and locks revealing inside the app", async () => {
+it("saves the setting, and locks the revealing one inside the app", async () => {
   mine({ adult: true, revealing: false, drugs: true }); show(<BlurSettings userId="me" />);
-  const revealing = screen.getByRole("switch", { name: "Show revealing" });
+  const revealing = screen.getByRole("switch", { name: "Show revealing photos" });
   await waitFor(() => expect(revealing).toBeEnabled());
   fireEvent.click(revealing);
   await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("wc102_show", { p_revealing: true, p_drugs: true }));
   cleanup(); (window as any).webkit = { messageHandlers: { wontchange: { postMessage: vi.fn() } } };
   show(<BlurSettings userId="me" />);
   await waitFor(() => expect(screen.getByRole("switch", { name: "Show hard drugs" })).toBeEnabled());
-  expect(screen.getByRole("switch", { name: "Show revealing" })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Show revealing photos" })).toBeDisabled();
 });
 
 describe("what the checker decides", () => {
@@ -64,7 +63,7 @@ describe("what the checker decides", () => {
     configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: JSON.stringify(answer) }) });
     return moderate("x", [{ kind: "image", url: "data:image/png;base64,AA==" }], { requireMediaReview: true, workersImageReview: true, canBlur });
   };
-  it("lets blurred revealing into posts and nowhere else", async () => {
+  it("lets blurred pictures into posts and nowhere else", async () => {
     for (const answer of [{ allowed: true, severity: "none", categories: [], blur: "revealing" }, { allowed: true, severity: "low", categories: ["sexual"], blur: "revealing" }]) {
       expect(await says(answer)).toMatchObject({ allowed: true, blur: "revealing" });
       expect(await says(answer, false)).toMatchObject({ allowed: false, needsReview: false });

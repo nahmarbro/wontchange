@@ -372,18 +372,18 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `icon.png` is enlarged from a 512 picture that was already soft. It needs the original.
 
 ## Claude update: blurred photos (2026-12-25)
-- `blur.sql` (`wc102_`, run after adults.sql and backstage.sql) has to be applied BEFORE this code: when the server can't read `wc102_blurred`, it covers every photo.
-- The owner's choice for an 18+ app: sexy photos (lingerie, thongs, bare butts, suggestive poses) post normally. Nudity posts blurred. Close-ups of hard drugs post blurred. Sex acts, porn, anybody who may be under 18, and anything shared without permission stay blocked.
-- Nudity is only for posts and stories (`canBlur`). Profile pictures, chats, servers, lives and everything else have no blur, so `moderate()` still blocks it there. Keep it that way unless they get a blur too.
-- Settings > Sensitive photos turns each kind off, per account. In the iPhone app, nudity can't be tapped open or turned on: Apple's guideline 1.2 wants that done from the website.
+- `blur.sql` (`wc102_`, run after adults.sql and backstage.sql) was applied on 2026-12-25 as `wc102_blurred_photos`. It has to be there before this code: when the server can't read `wc102_blurred`, it covers every photo.
+- The owner's choice: sexy photos (lingerie, thongs, bare butts, suggestive poses) post normally. Almost-nude ones (see-through, covered by hands) post blurred as "revealing". Close-ups of hard drugs post blurred. Full nudity, sex acts, anybody who may be under 18, and anything shared without permission stay blocked.
+- "Revealing" is only for posts and stories (`canBlur`). Nothing else has a blur, so `moderate()` blocks it there.
+- Settings > Sensitive photos turns each kind off, per account. In the iPhone app a tap still opens one, but the revealing switch can only be changed on the website, to stay inside Apple's guideline 1.2.
 - A blurred post is saved as pending, marked, then published, so it's never seen bare.
 - Anything that draws a post's picture has to go inside `BlurCover`.
 - Staff can blur or unblur a post from its menu. Posts from before this aren't marked.
 - The US Take It Down Act needs private photos shared without permission gone within 48 hours. The steps are on `/safety`, linked from the footer, and reports for it hide the post at once. Somebody has to read wewontchange@yahoo.com daily.
 
-## Claude update: ID checks in some states (2026-12-25, branch feature/state-id, NOT merged)
+## Claude update: ID checks in some states (2026-12-25, merged)
 - The owner asked for ID checks in Mississippi, Tennessee and Georgia, whose social media laws ask for age checks on accounts. The list is `ID_STATES` in `src/lib/id-check.ts`. A lawyer hasn't looked at it.
-- `id-check.sql` (`wc103_`, run after adults.sql) is NOT applied.
+- `id-check.sql` (`wc103_`, run after adults.sql) was applied on 2026-12-25 as `wc103_id_checks`.
 - Stripe Identity does the check (a paid service, per check). It stays off until `STRIPE_IDENTITY_KEY` is in the Worker's settings: a restricted key (`rk_`) with Verification Sessions write, Identity Verification Results read and Recent Detailed Verification Results read. Never use the shop's secret key here.
 - Only "passed" is saved. The state comes from Cloudflare (`request.cf`) on each request and isn't saved. A VPN gets around it. Finished checks are erased at Stripe.
 - The Safety Center shows whether it's on and which state the app sees you in. Check that line first: if it can't tell a state, nobody is ever asked.

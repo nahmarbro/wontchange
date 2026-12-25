@@ -17,10 +17,10 @@ function Cover({ why, video, by, small, children }: { why: BlurWhy; video: boole
   const { user } = useUser();
   const shown = useQuery(shownQuery(user?.id ?? "")).data ?? HIDDEN;
   const [open, setOpen] = useState(false);
-  const cover = coverFor(why, shown, inPhoneApp());
+  const cover = coverFor(why, shown);
   if (cover === "open" || (open && cover === "tap") || (user && user.id === by)) return <>{children}</>;
-  const name = why === "nudity" ? "Nudity" : "Drugs";
-  const help = !user ? "Sign in to see this. 18 and older only." : cover === "tap" ? null : !shown.adult ? "Only for people 18 and older." : "To see this, turn it on in your settings on the Wontchange website.";
+  const name = why === "revealing" ? "Revealing" : "Drugs";
+  const help = !user ? "Sign in to see this. 18 and older only." : cover === "tap" ? null : "Only for people 18 and older.";
   return (
     <span className={`relative block overflow-hidden bg-neutral-900 ${small ? "size-full" : ""}`}>
       {/* A video would still play its sound, and someone signed out shouldn't be sent the picture at all. */}
@@ -38,7 +38,7 @@ function Cover({ why, video, by, small, children }: { why: BlurWhy; video: boole
 }
 
 const ROWS: [BlurWhy, string, string][] = [
-  ["nudity", "Show nudity", "Nude photos and videos won't be blurred."],
+  ["revealing", "Show revealing photos", "Very revealing photos and videos won't be blurred."],
   ["drugs", "Show hard drugs", "Close-ups of hard drugs won't be blurred."],
 ];
 /** Settings > Sensitive photos. */
@@ -46,7 +46,7 @@ export function BlurSettings({ userId }: { userId: string }) {
   const qc = useQueryClient();
   const query = shownQuery(userId), mine = useQuery(query), shown = mine.data ?? HIDDEN, app = inPhoneApp();
   const save = useMutation({
-    mutationFn: async (next: Shown) => { await blurRpc("wc102_show", { p_nudity: next.nudity, p_drugs: next.drugs }); return next; },
+    mutationFn: async (next: Shown) => { await blurRpc("wc102_show", { p_revealing: next.revealing, p_drugs: next.drugs }); return next; },
     onSuccess: (next) => qc.setQueryData(query.queryKey, next),
     onError: (e) => toast.error(e.message),
   });
@@ -54,7 +54,8 @@ export function BlurSettings({ userId }: { userId: string }) {
     <section aria-label="Sensitive photos" className="grid gap-1 text-sm">
       <p className="text-muted-foreground">Some photos and videos start out blurred. Turn these on to always see them.</p>
       {ROWS.map(([key, title, hint]) => {
-        const locked = app && key === "nudity";
+        // Apple wants this one switched from the website.
+        const locked = app && key === "revealing";
         return (
           <div key={key} className="flex items-center justify-between gap-4 py-3">
             <div><p className="font-semibold">{title}</p><p className="text-xs text-muted-foreground">{locked ? "You can only change this on the Wontchange website." : hint}</p></div>

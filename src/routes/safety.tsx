@@ -19,7 +19,7 @@ const RULES = [
   ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
   ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves. Jokes and swearing are okay. Going after someone, or not stopping when they ask, isn't."],
   ["18 and older only.", "If you're under 18, you can't have an account. If you think somebody is, report them."],
-  ["Know the line.", "Guns you legally own, smoking, drugs in a picture, fashion, art and fake blood are fine. Sexy photos are fine, and nudity in posts gets blurred. No porn or sex acts, nobody who looks under 18, no real gore or threats, and no selling drugs or weapons or pushing anyone to use them."],
+  ["Know the line.", "Guns you legally own, smoking, drugs in a picture, fashion, art and fake blood are fine. Sexy photos are fine, and very revealing ones get blurred. No nudity, porn or sex acts, nobody who looks under 18, no real gore or threats, and no selling drugs or weapons or pushing anyone to use them."],
   ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets that scare you, tell someone you trust and report them."],
   ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
 ];
