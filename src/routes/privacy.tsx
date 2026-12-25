@@ -20,7 +20,7 @@ const PARTS: [string, string[]][] = [
     "Whether you said you're 18 or older. We don't keep your birth date.",
     "What you put on Wontchange: your profile, posts, pictures, videos, music, comments, messages, servers and lives you host or join.",
     "Who you follow, block and report, and your settings.",
-    "If you turn on notifications, an address for your phone or browser so we can send them.",
+    "If you turn on notifications, an address for your phone or browser so we can send them (iPhone alerts go through Apple).",
   ]],
   ["What we use it for", [
     "Running the app: showing your posts, delivering your messages and connecting your calls and lives.",

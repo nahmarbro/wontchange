@@ -38,3 +38,7 @@ dist-ssr
 
 # TypeScript build cache
 tsconfig.tsbuildinfo
+
+# iPhone app: made by XcodeGen from ios/project.yml
+ios/*.xcodeproj
+ios/build

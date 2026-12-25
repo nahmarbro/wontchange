@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { alertsOn, alertsPermission, testAlert, turnAlertsOff, turnAlertsOn } from "@/lib/alerts";
+import { inPhoneApp } from "@/lib/native";
 import { fetchPushPublicKey, pushSupport, urlBase64ToUint8Array, type PushSupport } from "@/lib/push";
 
 type Prefs = { messages: boolean; posts: boolean };
 const DEFAULT_PREFS: Prefs = { messages: true, posts: true };
 
 export const detect = (): PushSupport =>
-  typeof window === "undefined" ? "unsupported" : pushSupport({ win: window as never, nav: navigator as never });
+  typeof window === "undefined" ? "unsupported" : inPhoneApp() ? "ready" : pushSupport({ win: window as never, nav: navigator as never });
 
 export async function currentSubscription(): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.getRegistration("/");
@@ -37,13 +39,13 @@ export function NotificationSettings({ userId }: { userId: string }) {
   const [note, setNote] = useState("");
   useEffect(() => {
     setSupport(detect());
-    if (typeof Notification !== "undefined") setPermission(Notification.permission);
+    void alertsPermission().then(setPermission, () => undefined);
   }, []);
   const device = useQuery({
     queryKey: ["push-device"],
     enabled: support === "ready",
     retry: false,
-    queryFn: async () => Boolean(await currentSubscription()),
+    queryFn: alertsOn,
   });
   const prefs = useQuery({
     queryKey: ["push-prefs", userId],
@@ -56,23 +58,15 @@ export function NotificationSettings({ userId }: { userId: string }) {
   });
   const turnOn = useMutation({
     mutationFn: async () => {
-      const result = await Notification.requestPermission();
+      const result = await turnAlertsOn();
       setPermission(result);
-      if (result !== "granted") throw new Error("Notifications are blocked. Allow them for this site in your browser or phone settings, then try again.");
-      await registerDevice();
+      if (result !== "granted") throw new Error(inPhoneApp() ? "Notifications are blocked. Allow them for WONTCHANGE in your iPhone's Settings, then try again." : "Notifications are blocked. Allow them for this site in your browser or phone settings, then try again.");
     },
     onMutate: () => setNote(""),
     onSuccess: () => { setNote("Notifications are on for this device."); void qc.invalidateQueries({ queryKey: ["push-device"] }); },
   });
   const turnOff = useMutation({
-    mutationFn: async () => {
-      const sub = await currentSubscription();
-      if (!sub) return;
-      const endpoint = sub.endpoint;
-      await sub.unsubscribe();
-      const r = await supabase.rpc("wc65_push_unsubscribe", { p_endpoint: endpoint });
-      if (r.error) throw new Error(r.error.message);
-    },
+    mutationFn: turnAlertsOff,
     onMutate: () => setNote(""),
     onSuccess: () => { setNote("Notifications are off for this device."); void qc.invalidateQueries({ queryKey: ["push-device"] }); },
   });
@@ -85,11 +79,7 @@ export function NotificationSettings({ userId }: { userId: string }) {
     onSuccess: (next) => qc.setQueryData(["push-prefs", userId], next),
   });
   const test = useMutation({
-    mutationFn: async () => {
-      const reg = await navigator.serviceWorker.getRegistration("/");
-      if (!reg) throw new Error("Turn notifications on first.");
-      await reg.showNotification("WONTCHANGE", { body: "Notifications are working on this device.", icon: "/icon-192.png" });
-    },
+    mutationFn: testAlert,
   });
 
   const on = device.data === true;

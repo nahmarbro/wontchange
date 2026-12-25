@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { currentSubscription, detect, registerDevice } from "@/components/NotificationSettings";
+import { detect } from "@/components/NotificationSettings";
+import { alertsOn, alertsPermission, turnAlertsOn } from "@/lib/alerts";
 
 const KEY = "wc-alerts-card";
 const closed = () => { try { return localStorage.getItem(KEY) === "closed"; } catch { return true; } };
@@ -17,15 +18,13 @@ export function TurnOnAlerts() {
     const support = detect();
     if (support === "needs-install") setShow("install");
     // Already on, or already said no to the phone's own question: nothing to ask.
-    else if (support === "ready" && Notification.permission !== "denied") void currentSubscription().then((sub) => { if (on && !sub) setShow("ask"); }, () => undefined);
+    else if (support === "ready") void alertsPermission().then(async (said) => { if (said !== "denied" && !(await alertsOn()) && on) setShow("ask"); }).catch(() => undefined);
     return () => { on = false; };
   }, []);
   const close = () => { setShow(null); try { localStorage.setItem(KEY, "closed"); } catch { /* It will ask again next time. */ } };
   const turnOn = useMutation({
     mutationFn: async () => {
-      if ((await Notification.requestPermission()) !== "granted") return false;
-      await registerDevice();
-      return true;
+      return (await turnAlertsOn()) === "granted";
     },
     onSuccess: (yes) => { if (yes) toast.success("Alerts are on."); void qc.invalidateQueries({ queryKey: ["push-device"] }); close(); },
     onError: () => { toast.error("Couldn't turn alerts on. Try again."); },

@@ -1,0 +1,38 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [feature/iphone-app]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen && xcodebuild -version
+      - name: Pick a simulator
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
+      - name: Build and test
+        run: set -o pipefail; xcodebuild test -project Wontchange.xcodeproj -scheme Wontchange -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning:|Test Case|TEST|BUILD" 
+      - name: Build for a real iPhone, unsigned
+        run: set -o pipefail; xcodebuild build -project Wontchange.xcodeproj -scheme Wontchange -configuration Release -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
+      - name: Open it and take a picture
+        run: |
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Wontchange.app
+          xcrun simctl launch "$SIM" com.wontchange.app
+          sleep 25
+          xcrun simctl io "$SIM" screenshot --type=jpeg app.jpg
+          sips -Z 1100 app.jpg
+          echo "PICTURE_START"; base64 -b 200 -i app.jpg; echo "PICTURE_END"
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone-screenshot, path: ios/app.jpg }

@@ -51,6 +51,7 @@ on:
       - fix/vr-share-sound
       - feature/headset-echo
       - feature/adults-only
+      - feature/iphone-app
   workflow_dispatch:
 
 permissions:

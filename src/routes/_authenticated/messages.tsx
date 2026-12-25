@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -8,6 +10,7 @@ import { CallButtons } from "@/components/CallButtons";
 import { InboxNotes } from "@/components/InboxNotes";
 import { ConversationBackground, ConversationTools } from "@/components/ConversationTools";
 import { MessagesPanel } from "@/components/wontchange-v6-social";
+import { reportContent } from "@/lib/posts.functions";
 import { getGroupPictures } from "@/lib/group-pictures.functions";
 export const Route = createFileRoute("/_authenticated/messages")({
   validateSearch: z.object({
@@ -37,6 +40,7 @@ function Messages() {
   const { userId } = Route.useRouteContext();
   const { chat, view } = Route.useSearch();
   const navigate = useNavigate();
+  const report = useServerFn(reportContent);
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [activeChat, setActiveChat] = useState(chat ?? "");
   const pictures = useQuery({
@@ -58,6 +62,10 @@ function Messages() {
         threadBackground={(chatId) => <ConversationBackground chatId={chatId} />}
         threadTools={(chatId, kind) => <ConversationTools chatId={chatId} userId={userId} kind={kind} />}
         directActions={(chatId, other) => <CallButtons chatId={chatId} peer={{ id: other.id, username: other.label, avatar_url: other.avatarUrl }} />}
+        onReport={async (profileId, words, reason) => {
+          try { await report({ data: { profileId, reason: `MESSAGE "${words.slice(0, 300)}": ${reason}` } }); toast.success("Thanks. A moderator will look at it. You can block them from their profile."); }
+          catch { toast.error("Couldn't send the report. Try again."); }
+        }}
         onActiveChange={setActiveChat}
         groupAvatars={pictures.data?.pictures ?? {}}
         onGroupIds={(ids) => setGroupIds((current) => (current.join(",") === ids.join(",") ? current : ids))}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { inPhoneApp } from "@/lib/native";
 
 type BIPEvent = Event & { prompt: () => Promise<void> };
 
@@ -11,7 +12,7 @@ export function InstallPrompt() {
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone;
-    if (standalone || localStorage.getItem("wc-install-dismissed")) return;
+    if (standalone || inPhoneApp() || localStorage.getItem("wc-install-dismissed")) return;
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
     setHidden(false);
     const h = (e: Event) => { e.preventDefault(); setEvt(e as BIPEvent); };

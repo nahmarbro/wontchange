@@ -439,7 +439,7 @@ export const reportContent = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("Couldn't send the report.");
     // Serious reports hide the post right away until a moderator looks.
-    if (data.postId && /child|minor|kid|abuse|naked|nude|groom/i.test(data.reason)) {
+    if (data.postId && /child|minor|kid|under ?18|underage|abuse|naked|nude|groom/i.test(data.reason)) {
       await (await admin()).from("posts").update({ status: "pending" }).eq("id", data.postId);
     }
     return { ok: true };

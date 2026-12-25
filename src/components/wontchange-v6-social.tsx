@@ -4,7 +4,7 @@ import { StickerChips, StickerChoices } from "@/components/Stickers";
 import { QuoteButton } from "@/components/QuoteWall";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, ArrowUp, ImagePlus, Mic, Pin, Reply, Smile, SmilePlus, Square, SquarePen, Users } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUp, Flag, ImagePlus, Mic, Pin, Reply, Smile, SmilePlus, Square, SquarePen, Users } from "lucide-react";
 import { ago } from "@/lib/ago";
 import type { Client, PersonOption, Track } from "./wontchange-all-in-one";
 import { StaffIdentity } from "./wontchange-v5-staff";
@@ -1011,6 +1011,7 @@ const dayName = (at: string) => {
   before.setDate(now.getDate() - 1);
   return day.toDateString() === now.toDateString() ? "Today" : day.toDateString() === before.toDateString() ? "Yesterday" : day.toLocaleDateString([], { month: "short", day: "numeric", ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 };
+const REPORT_REASONS = ["Bullying or threats", "Nudity or sexual", "Someone looks under 18", "Spam or scam", "Something else"];
 export function MessagesPanel(
   p: Base & {
     currentUserId: string;
@@ -1026,6 +1027,8 @@ export function MessagesPanel(
     threadTools?: (chatId: string, kind: string) => React.ReactNode;
     /** Optional buttons at the end of a direct message's header (e.g. calling the other person). */
     directActions?: (chatId: string, other: { id: string; label: string; avatarUrl: string | null }) => React.ReactNode;
+    /** Sends a report about somebody else's message to the moderators. Without it, there's no report button. */
+    onReport?: (senderId: string, words: string, reason: string) => Promise<void>;
     /** Group picture URLs by chat id, supplied by the host (private, signed, already moderated). */
     groupAvatars?: Record<string, string>;
     /** Called with the ids of the viewer's group chats whenever the inbox loads. */
@@ -1036,6 +1039,7 @@ export function MessagesPanel(
 ) {
   const db = dbFor(p),
     Button = p.Button ?? NativeButton;
+  const [reportOf, setReportOf] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]),
     [active, setActive] = useState(p.initialChatId ?? ""),
     [messages, setMessages] = useState<ChatMessage[]>([]),
@@ -1794,8 +1798,18 @@ export function MessagesPanel(
                     {canPin && !pinned.some((x) => x.id === m.id) && (
                       <button type="button" className="wc65-act" aria-label="Pin message" disabled={a.busy} onClick={() => void pin(m, true)}><Pin aria-hidden size={15} /></button>
                     )}
+                    {p.onReport && m.sender_id !== p.currentUserId && (
+                      <button type="button" className="wc65-act" aria-label="Report message" aria-expanded={reportOf === m.id} onClick={() => setReportOf(reportOf === m.id ? "" : m.id)}><Flag aria-hidden size={15} /></button>
+                    )}
                     {room?.kind === "group" && !!m.body?.trim() && <QuoteButton chatId={active} messageId={m.id} />}
                   </div>
+                  {reportOf === m.id && p.onReport && (
+                    <div className="wc65-picker" role="group" aria-label="What's wrong with this message?">
+                      {REPORT_REASONS.map((reason) => (
+                        <button key={reason} type="button" style={{ fontSize: 13, minHeight: 32 }} onClick={() => { setReportOf(""); void p.onReport?.(m.sender_id, m.body?.trim() || (m.voice_path ? "(voice note)" : "(photo or video)"), reason); }}>{reason}</button>
+                      ))}
+                    </div>
+                  )}
                   {reacting === m.id && (
                     <div className="wc65-picker" role="group" aria-label="Choose a reaction">
                       {REACTION_EMOJI.map((e) => (
