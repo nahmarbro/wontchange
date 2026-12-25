@@ -397,7 +397,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (!camera.current || screen.current) return;
       void slot.current?.ctx.resume().catch(() => undefined);
       const shown = await navigator.mediaDevices.getDisplayMedia(shareOptions(movieMode) as DisplayMediaStreamOptions);
-      const video = shown.getVideoTracks()[0], surface = video?.getSettings().displaySurface, all = shown.getAudioTracks(), kept = (all[0]?.getSettings() as { restrictOwnAudio?: boolean } | undefined)?.restrictOwnAudio, sound = mayUseSound(movieMode, surface, kept) ? all : [];
+      const video = shown.getVideoTracks()[0], surface = video?.getSettings().displaySurface, all = shown.getAudioTracks(), kept = (all[0]?.getSettings() as { restrictOwnAudio?: boolean } | undefined)?.restrictOwnAudio, sound = mayUseSound(surface, kept) ? all : [];
       if (!sound.length) all.forEach((t) => t.stop());
       if (!video || !camera.current) { shown.getTracks().forEach((t) => t.stop()); return; }
       // With sound it's most likely a video or a game, so keep it smooth. Without, keep words sharp.
