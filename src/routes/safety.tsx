@@ -4,9 +4,9 @@ export const Route = createFileRoute("/safety")({
   head: () => ({
     meta: [
       { title: "Safety & community rules — WONTCHANGE" },
-      { name: "description", content: "How WONTCHANGE keeps everyone, especially kids, safe and respected." },
+      { name: "description", content: "How WONTCHANGE keeps everyone safe and respected." },
       { property: "og:title", content: "Safety & community rules — WONTCHANGE" },
-      { property: "og:description", content: "How WONTCHANGE keeps everyone, especially kids, safe and respected." },
+      { property: "og:description", content: "How WONTCHANGE keeps everyone safe and respected." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -17,9 +17,10 @@ export const Route = createFileRoute("/safety")({
 const RULES = [
   ["Protect kids. Always.", "Any content that sexualizes, exploits or endangers a child is blocked instantly, the account is paused, and our team reviews it for reporting to authorities."],
   ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
-  ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves. Swearing is okay, using it to go after someone isn't."],
-  ["Keep it kid-friendly.", "No nudity, sexual content, real gore or threats, and no selling drugs or weapons. Fashion, art, costumes, fake blood and props are fine."],
-  ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets from your parents, tell a trusted adult and report them."],
+  ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves. Jokes and swearing are okay. Going after someone, or not stopping when they ask, isn't."],
+  ["18 and older only.", "If you're under 18, you can't have an account. If you think somebody is, report them."],
+  ["Know the line.", "Guns you legally own, smoking, drugs in a picture, fashion, art and fake blood are fine. No nudity, sexual content, real gore or threats, and no selling drugs or weapons or pushing anyone to use them."],
+  ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets that scare you, tell someone you trust and report them."],
   ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
 ];
 
@@ -49,7 +50,7 @@ function Safety() {
       </section>
       <section className="mt-6 border border-border p-6 text-sm">
         <h2 className="font-bold">Need help now?</h2>
-        <p className="mt-2 text-muted-foreground">If you feel unsafe, talk to a parent, teacher or another adult you trust. In the US you can call or text 988 any time. To report child exploitation, use the NCMEC CyberTipline at report.cybertip.org or call 1-800-843-5678.</p>
+        <p className="mt-2 text-muted-foreground">If you feel unsafe, talk to someone you trust. In the US you can call or text 988 any time. To report child exploitation, use the NCMEC CyberTipline at report.cybertip.org or call 1-800-843-5678.</p>
       </section>
     </main>
   );

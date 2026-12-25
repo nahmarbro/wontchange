@@ -50,6 +50,7 @@ on:
       - fix/movie-computer-sound
       - fix/vr-share-sound
       - feature/headset-echo
+      - feature/adults-only
   workflow_dispatch:
 
 permissions:

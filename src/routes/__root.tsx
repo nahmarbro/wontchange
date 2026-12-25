@@ -16,6 +16,7 @@ import { APPEARANCE_EVENT, PhoneSafeArea, StaffAppearance } from "@/components/w
 import { useUser } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { BagProvider } from "../lib/bag";
+import { AgeCheck } from "@/components/AgeCheck";
 import { CallDock } from "@/components/CallDock";
 import { ChristmasDecor, ChristmasHello } from "@/components/Christmas";
 import { NewYearMidnight } from "@/components/NewYear";
@@ -97,12 +98,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "WONTCHANGE" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { title: "WONTCHANGE" },
-      { name: "description", content: "WONTCHANGE — a safe, kind place for friends and clothes." },
+      { name: "description", content: "WONTCHANGE — an 18+ place for friends and clothes." },
 
       { property: "og:title", content: "WONTCHANGE" },
       {
         property: "og:description",
-        content: "WONTCHANGE — a safe, kind place for friends and clothes.",
+        content: "WONTCHANGE — an 18+ place for friends and clothes.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -192,6 +193,7 @@ function RootComponent() {
         <AppAnnouncementBanner />
         <ChristmasHello />
         <NewYearMidnight />
+        <AgeCheck />
         <Toaster position="top-center" />
       </BagProvider>
     </QueryClientProvider>

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { circleRpc, keptInvite, type CirclePerson } from "@/lib/circle";
 import { hasLeaked, LEAKED } from "@/lib/leaked-password";
+import { ageOn } from "@/lib/adults";
 import { useLooks } from "@/lib/owner";
 import { PolkaDots } from "@/components/PolkaDots";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
@@ -45,6 +46,7 @@ function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
+  const [born, setBorn] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -58,6 +60,9 @@ function Auth() {
     try {
       const cleanEmail = email.trim();
       if (mode === "up") {
+        const age = ageOn(born);
+        if (age === null) { setMsg("Enter your real birth date."); return; }
+        if (age < 18) { setMsg("Wontchange is only for people 18 and older."); return; }
         if (await hasLeaked(password)) { setMsg(LEAKED); return; }
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
@@ -132,6 +137,11 @@ function Auth() {
         )}
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="EMAIL" aria-label="Email" autoComplete="email" inputMode="email" autoCapitalize="none" className={field} />
         <input required minLength={mode === "up" ? 7 : 6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PASSWORD" aria-label="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} className={field} />
+        {mode === "up" && (
+          <label className="block text-xs text-muted-foreground">Birth date (18 and older only)
+            <input required type="date" value={born} onChange={(e) => setBorn(e.target.value)} autoComplete="bday" className={`mt-1 ${field}`} />
+          </label>
+        )}
         <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3.5 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">
           {mode === "in" ? "SIGN IN" : "CREATE ACCOUNT"}
         </button>
@@ -171,7 +181,7 @@ function Auth() {
           {confirmMsg && <p role="status" className="mt-2 text-sm text-muted-foreground">{confirmMsg}</p>}
         </div>
       )}
-      <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">By joining you agree to be kind and follow our <Link to="/safety" className="underline">safety rules</Link>. Under 13? Ask a parent before joining.</p>
+      <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">By joining you say you're 18 or older and agree to our <Link to="/safety" className="underline">safety rules</Link> and <a href="/privacy" className="underline">privacy policy</a>.</p>
       </div>
       <PolkaDots colors={dots} />
     </main>

@@ -73,7 +73,7 @@ export function maxSeverity(a: Severity, b: Severity): Severity {
   return RANK[a] >= RANK[b] ? a : b;
 }
 
-/** Screens text with the local rules. Anything matched is blocked: this is a kid-friendly space. */
+/** Screens text with the local rules. Anything matched is blocked: these rules hold even though the app is 18+. */
 export function screenText(text: string): Verdict {
   if (!text.trim()) return SAFE;
   const norm = normalize(text);
@@ -126,6 +126,6 @@ export function blockedMessage(v: Verdict): string {
     return "We didn't post this. If you're going through something hard, please talk to someone you trust. In the US you can call or text 988 any time.";
   if (v.categories.includes("hate")) return "We didn't post this. Hateful, racist or sexist words aren't allowed here. Everyone deserves respect.";
   if (v.categories.includes("harassment")) return "We didn't post this. Bullying or putting people down isn't allowed. Try saying it kindly.";
-  if (v.categories.includes("sexual")) return "We didn't post this. Adult or sexual content isn't allowed — this space is kid-friendly.";
+  if (v.categories.includes("sexual")) return "We didn't post this. Nudity and sexual content aren't allowed here.";
   return "We didn't post this because it breaks our community rules.";
 }

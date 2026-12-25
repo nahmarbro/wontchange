@@ -26,9 +26,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "The Feed — WONTCHANGE" },
-      { name: "description", content: "A safe, kind place for friends and clothes. Share photos, videos, stories and music." },
+      { name: "description", content: "An 18+ place for friends and clothes. Share photos, videos, stories and music." },
       { property: "og:title", content: "The Feed — WONTCHANGE" },
-      { property: "og:description", content: "A safe, kind place for friends and clothes." },
+      { property: "og:description", content: "An 18+ place for friends and clothes." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

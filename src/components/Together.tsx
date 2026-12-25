@@ -23,7 +23,7 @@ export function Tidy({ kind, id, canRemove, mine = false }: { kind: "guestbook" 
   const { act } = useActs();
   const [ask, setAsk] = useState<"remove" | "report" | null>(null);
   if (ask === "remove") return <p className="flex flex-wrap gap-3 text-xs">Delete this for good?<button type="button" disabled={act.isPending} className={quiet} onClick={() => act.mutate({ act: "remove", kind, id })}>Delete</button><button type="button" className={quiet} onClick={() => setAsk(null)}>Keep it</button></p>;
-  if (ask === "report") return <p className="flex flex-wrap gap-3 text-xs">What's wrong?{["Mean or bullying", "Not okay for kids", "Something else"].map((r) => <button key={r} type="button" disabled={act.isPending} className={quiet} onClick={() => { act.mutate({ act: "report", kind, id, reason: r }); setAsk(null); }}>{r}</button>)}<button type="button" className={quiet} onClick={() => setAsk(null)}>Cancel</button></p>;
+  if (ask === "report") return <p className="flex flex-wrap gap-3 text-xs">What's wrong?{["Mean or bullying", "Nudity or sexual", "Someone looks under 18", "Something else"].map((r) => <button key={r} type="button" disabled={act.isPending} className={quiet} onClick={() => { act.mutate({ act: "report", kind, id, reason: r }); setAsk(null); }}>{r}</button>)}<button type="button" className={quiet} onClick={() => setAsk(null)}>Cancel</button></p>;
   return <p className="flex gap-4">{canRemove && <button type="button" className={quiet} onClick={() => setAsk("remove")}>Delete</button>}{!mine && <button type="button" className={quiet} onClick={() => setAsk("report")}>Report</button>}</p>;
 }
 

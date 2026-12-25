@@ -80,7 +80,7 @@ function Message({ m, joinedOn, canWrite, onReply, onChanged, onGone }: { m: Ser
             {!m.mine && <button type="button" onClick={() => setReporting(true)} className={`${small} text-foreground`}>Report</button>}
           </>}
         </div>
-        {open && reporting && <p className="flex flex-wrap items-center gap-1 text-sm">What's wrong?{["Mean or bullying", "Not okay for kids", "Spam", "Something else"].map((r) => <button key={r} type="button" disabled={report.isPending} onClick={() => report.mutate(r)} className={`${small} border border-border`}>{r}</button>)}</p>}
+        {open && reporting && <p className="flex flex-wrap items-center gap-1 text-sm">What's wrong?{["Mean or bullying", "Nudity or sexual", "Someone looks under 18", "Spam", "Something else"].map((r) => <button key={r} type="button" disabled={report.isPending} onClick={() => report.mutate(r)} className={`${small} border border-border`}>{r}</button>)}</p>}
       </div>
     </li>
   );

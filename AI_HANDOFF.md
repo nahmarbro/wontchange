@@ -353,3 +353,11 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `src/lib/looks-and-drops.sql`: looks (wc97_), the daily drop (wc98_) and server battles (wc99_, worked out from messages, no table).
 - Picture frames find the owner from the picture's address (`ownerOfPicture`), so people without a picture don't get one.
 - Guess the song and aux battle only use the app's own music library. Spotify doesn't allow games with its songs.
+
+## Claude update: 18+ only (2026-12-25, branch feature/adults-only, NOT merged)
+- The owner decided Wontchange is 18+ only, ahead of the App Store version. `adults.sql` (`wc100_`, run after co-owner.sql) is NOT applied to production. Apply it before merging, or the check never shows (`AgeCheck` stays hidden when it can't ask).
+- Every member, old and new, enters a birth date once. Only the yes or no is kept. Under 18 sets `profiles.suspended`; if staff unpause the account, it's asked again. The owner can't be paused by a typo.
+- It's self-declared, and the screen is a cover: a signed in account that never answers can still reach the database directly. Pages open to people who aren't signed in are unchanged.
+- Being approved for public lives is still separate.
+- Drug and gun photos were already allowed. Blurring hard drugs is for the iPhone version and isn't built.
+- `/privacy` is a first draft for the owner to read.

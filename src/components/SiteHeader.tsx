@@ -230,7 +230,8 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="mt-20 border-t border-border py-8 text-center text-[11px] tracking-normal text-muted-foreground">
-      WONTCHANGE — A SAFE, KIND PLACE FOR FRIENDS
+      WONTCHANGE — A PLACE FOR FRIENDS, 18+
+      <a href="/privacy" className="ml-3 underline">Privacy</a>
     </footer>
   );
 }

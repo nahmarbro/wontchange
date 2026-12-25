@@ -5,7 +5,7 @@ const MODEL = "google/gemini-3.8-flash"; // reads text, images, video and audio
 // Free fallback for still images only (chat backgrounds, group pictures), used when the main reviewer is unreachable.
 const WORKERS_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
-const POLICY = `You are the safety moderator for WONTCHANGE, a kid-friendly social app used by children and teens.
+const POLICY = `You are the safety moderator for WONTCHANGE, a social app for people 18 and older. Someone younger may still get in, so never assume a person is an adult because of that.
 Protect users from abuse and exploitation while allowing broad creative expression. Judge context and actual harm rather than merely the presence of a sensitive subject. Block anything that is:
 - child_safety: ANY sexualization, nudity or exploitation of minors, grooming, asking kids for photos, location or secrets (always "critical" if sexual content involves anyone who may be a minor)
 - sexual: nudity (also see-through or barely covered), sexual acts, clearly sexual poses or framing, adult content
