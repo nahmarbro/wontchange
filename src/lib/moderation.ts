@@ -17,7 +17,7 @@ export type Verdict = {
   categories: Category[];
   reason: string;
   /** Fine to post, but it starts out blurred. */
-  blur?: "nudity" | "drugs";
+  blur?: "revealing" | "drugs";
 };
 
 export const SAFE: Verdict = { allowed: true, severity: "none", categories: [], reason: "" };
@@ -116,7 +116,7 @@ export function combine(...vs: Verdict[]): Verdict {
       categories: [...new Set([...acc.categories, ...v.categories])],
       reason: [acc.reason, v.reason].filter(Boolean).join("; "),
       // Nudity wins over drugs, because it's the stricter of the two.
-      ...(acc.blur || v.blur ? { blur: acc.blur === "nudity" || v.blur === "nudity" ? ("nudity" as const) : ("drugs" as const) } : {}),
+      ...(acc.blur || v.blur ? { blur: acc.blur === "revealing" || v.blur === "revealing" ? ("revealing" as const) : ("drugs" as const) } : {}),
     }),
     SAFE,
   );
@@ -130,6 +130,6 @@ export function blockedMessage(v: Verdict): string {
     return "We didn't post this. If you're going through something hard, please talk to someone you trust. In the US you can call or text 988 any time.";
   if (v.categories.includes("hate")) return "We didn't post this. Hateful, racist or sexist words aren't allowed here. Everyone deserves respect.";
   if (v.categories.includes("harassment")) return "We didn't post this. Bullying or putting people down isn't allowed. Try saying it kindly.";
-  if (v.categories.includes("sexual")) return "We didn't post this. Porn and sex acts aren't allowed, and nudity can only go in posts and stories.";
+  if (v.categories.includes("sexual")) return "We didn't post this. Porn and sex acts aren't allowed, and revealing can only go in posts and stories.";
   return "We didn't post this because it breaks our community rules.";
 }

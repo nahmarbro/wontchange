@@ -18,6 +18,8 @@ const PARTS: [string, string[]][] = [
   ["What we keep", [
     "Your account: email, username, password (scrambled, so we can't read it), and a phone number if you add one.",
     "Whether you said you're 18 or older. We don't keep your birth date.",
+    "In some states, whether you passed an ID check. We never get your ID or selfie, and we ask Stripe to erase them after.",
+    "We use your internet connection to tell which state you're in for that check. We don't save it.",
     "What you put on Wontchange: your profile, posts, pictures, videos, music, comments, messages, servers and lives you host or join.",
     "Who you follow, block and report, and your settings.",
     "If you turn on notifications, an address for your phone or browser so we can send them (iPhone alerts go through Apple).",
@@ -30,6 +32,7 @@ const PARTS: [string, string[]][] = [
     "Your profile, public posts, pins and boards can be seen by everyone.",
     "Staff can see posts, pictures and messages that were reported or held for a safety check. The owner can join any live, and everyone in it sees when that happens.",
     "Companies that run parts of the app for us: Supabase (accounts and storage), Cloudflare (hosting, lives and picture checks) and an AI service that checks posts for safety.",
+    "Stripe, if you do an ID check or pay for something.",
     "YouTube, Spotify and SoundCloud, when you play something from them. Their own privacy rules apply.",
     "The police or child safety groups, when the law requires it or someone is in danger.",
   ]],

@@ -12,28 +12,28 @@ import { configureWorkersSafetyAI, moderate } from "@/lib/moderation.server";
 
 const mine = (shown: object | null) => h.rpc.mockImplementation(async (name: string) => ({ data: name === "wc102_mine" ? shown : null, error: null }));
 const show = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
-const photo = (extra = {}) => <BlurCover post={{ blur: "nudity", media_type: "image", author: { id: "them" }, ...extra }}><img alt="the photo" src="x" /></BlurCover>;
+const photo = (extra = {}) => <BlurCover post={{ blur: "revealing", media_type: "image", author: { id: "them" }, ...extra }}><img alt="the photo" src="x" /></BlurCover>;
 const bare = () => { const img = screen.queryByAltText("the photo"); return !!img && !img.closest("[inert]"); };
 beforeEach(() => { h.user = { id: "me" }; });
 afterEach(() => { cleanup(); h.rpc.mockReset(); delete (window as any).webkit; configureWorkersSafetyAI(undefined); });
 
 describe("the cover", () => {
-  it("only ever opens for adults, and nudity in the app only from the website's setting", () => {
-    const adult = { adult: true, nudity: false, drugs: false };
-    expect(coverFor("nudity", { adult: false, nudity: true, drugs: true }, false)).toBe("shut");
-    expect(coverFor("nudity", adult, false)).toBe("tap");
-    expect(coverFor("nudity", adult, true)).toBe("shut");
+  it("only ever opens for adults, and revealing in the app only from the website's setting", () => {
+    const adult = { adult: true, revealing: false, drugs: false };
+    expect(coverFor("revealing", { adult: false, revealing: true, drugs: true }, false)).toBe("shut");
+    expect(coverFor("revealing", adult, false)).toBe("tap");
+    expect(coverFor("revealing", adult, true)).toBe("shut");
     expect(coverFor("drugs", adult, true)).toBe("tap");
-    expect(coverFor("nudity", { ...adult, nudity: true }, true)).toBe("open");
+    expect(coverFor("revealing", { ...adult, revealing: true }, true)).toBe("open");
   });
   it("blurs until it's tapped", async () => {
-    mine({ adult: true, nudity: false, drugs: false }); show(photo());
+    mine({ adult: true, revealing: false, drugs: false }); show(photo());
     expect(bare()).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Show" }));
     expect(bare()).toBe(true);
   });
   it("shows it straight away once the setting is on, and always shows your own", async () => {
-    mine({ adult: true, nudity: true, drugs: false }); show(photo());
+    mine({ adult: true, revealing: true, drugs: false }); show(photo());
     await waitFor(() => expect(bare()).toBe(true));
     cleanup(); mine(null); show(photo({ author: { id: "me" } }));
     expect(bare()).toBe(true);
@@ -47,16 +47,16 @@ describe("the cover", () => {
   it("leaves everything else alone", () => { show(photo({ blur: null })); expect(bare()).toBe(true); expect(h.rpc).not.toHaveBeenCalled(); });
 });
 
-it("saves the setting, and locks nudity inside the app", async () => {
-  mine({ adult: true, nudity: false, drugs: true }); show(<BlurSettings userId="me" />);
-  const nudity = screen.getByRole("switch", { name: "Show nudity" });
-  await waitFor(() => expect(nudity).toBeEnabled());
-  fireEvent.click(nudity);
-  await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("wc102_show", { p_nudity: true, p_drugs: true }));
+it("saves the setting, and locks revealing inside the app", async () => {
+  mine({ adult: true, revealing: false, drugs: true }); show(<BlurSettings userId="me" />);
+  const revealing = screen.getByRole("switch", { name: "Show revealing" });
+  await waitFor(() => expect(revealing).toBeEnabled());
+  fireEvent.click(revealing);
+  await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("wc102_show", { p_revealing: true, p_drugs: true }));
   cleanup(); (window as any).webkit = { messageHandlers: { wontchange: { postMessage: vi.fn() } } };
   show(<BlurSettings userId="me" />);
   await waitFor(() => expect(screen.getByRole("switch", { name: "Show hard drugs" })).toBeEnabled());
-  expect(screen.getByRole("switch", { name: "Show nudity" })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Show revealing" })).toBeDisabled();
 });
 
 describe("what the checker decides", () => {
@@ -64,18 +64,18 @@ describe("what the checker decides", () => {
     configureWorkersSafetyAI({ run: vi.fn().mockResolvedValue({ response: JSON.stringify(answer) }) });
     return moderate("x", [{ kind: "image", url: "data:image/png;base64,AA==" }], { requireMediaReview: true, workersImageReview: true, canBlur });
   };
-  it("lets blurred nudity into posts and nowhere else", async () => {
-    for (const answer of [{ allowed: true, severity: "none", categories: [], blur: "nudity" }, { allowed: true, severity: "low", categories: ["sexual"], blur: "nudity" }]) {
-      expect(await says(answer)).toMatchObject({ allowed: true, blur: "nudity" });
+  it("lets blurred revealing into posts and nowhere else", async () => {
+    for (const answer of [{ allowed: true, severity: "none", categories: [], blur: "revealing" }, { allowed: true, severity: "low", categories: ["sexual"], blur: "revealing" }]) {
+      expect(await says(answer)).toMatchObject({ allowed: true, blur: "revealing" });
       expect(await says(answer, false)).toMatchObject({ allowed: false, needsReview: false });
     }
     expect(await says({ allowed: true, severity: "none", categories: [], blur: "drugs" }, false)).toMatchObject({ allowed: true });
   });
   it("never lets a blur excuse porn, anybody who may be a minor, or selling", async () => {
     for (const answer of [
-      { allowed: false, severity: "low", categories: ["sexual"], blur: "nudity" }, { allowed: true, severity: "high", categories: ["sexual"], blur: "nudity" },
-      { allowed: true, severity: "low", categories: ["sexual", "child_safety"], blur: "nudity" }, { allowed: true, severity: "low", categories: ["child_safety"], blur: "nudity" },
-      { allowed: true, severity: "low", categories: ["sexual", "prostitution"], blur: "nudity" }, { allowed: false, severity: "low", categories: ["drug_sales"], blur: "drugs" },
+      { allowed: false, severity: "low", categories: ["sexual"], blur: "revealing" }, { allowed: true, severity: "high", categories: ["sexual"], blur: "revealing" },
+      { allowed: true, severity: "low", categories: ["sexual", "child_safety"], blur: "revealing" }, { allowed: true, severity: "low", categories: ["child_safety"], blur: "revealing" },
+      { allowed: true, severity: "low", categories: ["sexual", "prostitution"], blur: "revealing" }, { allowed: false, severity: "low", categories: ["drug_sales"], blur: "drugs" },
     ]) { const v = await says(answer); expect(v.allowed).toBe(false); expect(v.blur).toBeUndefined(); }
   });
 });

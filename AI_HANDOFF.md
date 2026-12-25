@@ -380,3 +380,11 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Anything that draws a post's picture has to go inside `BlurCover`.
 - Staff can blur or unblur a post from its menu. Posts from before this aren't marked.
 - The US Take It Down Act needs private photos shared without permission gone within 48 hours. The steps are on `/safety`, linked from the footer, and reports for it hide the post at once. Somebody has to read wewontchange@yahoo.com daily.
+
+## Claude update: ID checks in some states (2026-12-25, branch feature/state-id, NOT merged)
+- The owner asked for ID checks in Mississippi, Tennessee and Georgia, whose social media laws ask for age checks on accounts. The list is `ID_STATES` in `src/lib/id-check.ts`. A lawyer hasn't looked at it.
+- `id-check.sql` (`wc103_`, run after adults.sql) is NOT applied.
+- Stripe Identity does the check (a paid service, per check). It stays off until `STRIPE_IDENTITY_KEY` is in the Worker's settings: a restricted key (`rk_`) with Verification Sessions write, Identity Verification Results read and Recent Detailed Verification Results read. Never use the shop's secret key here.
+- Only "passed" is saved. The state comes from Cloudflare (`request.cf`) on each request and isn't saved. A VPN gets around it. Finished checks are erased at Stripe.
+- The Safety Center shows whether it's on and which state the app sees you in. Check that line first: if it can't tell a state, nobody is ever asked.
+- An ID under 18 pauses the account, like the birth date screen. Three new checks a day each.

@@ -2,7 +2,7 @@
 -- Additive: two tables, three functions. No post is changed.
 create table if not exists public.wc102_blurred (
   post_id uuid primary key references public.posts(id) on delete cascade,
-  why text not null check (why in ('nudity', 'drugs')),
+  why text not null check (why in ('revealing', 'drugs')),
   created_at timestamptz not null default now()
 );
 alter table public.wc102_blurred enable row level security;
@@ -15,7 +15,7 @@ create policy wc102_blurred_read on public.wc102_blurred for select to anon, aut
 
 create table if not exists public.wc102_shown (
   user_id uuid primary key references public.profiles(id) on delete cascade,
-  nudity boolean not null default false,
+  revealing boolean not null default false,
   drugs boolean not null default false
 );
 alter table public.wc102_shown enable row level security;
@@ -25,17 +25,17 @@ grant all on public.wc102_shown to service_role;
 -- What this person sees without the blur. "adult" is whether they may look at all. Nobody signed in gets null.
 create or replace function public.wc102_mine() returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
-  select case when auth.uid() is not null then (select jsonb_build_object('adult', ok, 'nudity', ok and coalesce(s.nudity, false), 'drugs', ok and coalesce(s.drugs, false))
+  select case when auth.uid() is not null then (select jsonb_build_object('adult', ok, 'revealing', ok and coalesce(s.revealing, false), 'drugs', ok and coalesce(s.drugs, false))
     from (select coalesce(public.wc100_state() = 'ok', false) ok) a left join public.wc102_shown s on s.user_id = auth.uid()) end;
 $$;
 
-create or replace function public.wc102_show(p_nudity boolean, p_drugs boolean) returns void
+create or replace function public.wc102_show(p_revealing boolean, p_drugs boolean) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform public.wc61_assert_active();
   if coalesce(public.wc100_state(), '') <> 'ok' then raise exception 'This is only for people 18 and older'; end if;
-  insert into public.wc102_shown (user_id, nudity, drugs) values (auth.uid(), coalesce(p_nudity, false), coalesce(p_drugs, false))
-    on conflict (user_id) do update set nudity = excluded.nudity, drugs = excluded.drugs;
+  insert into public.wc102_shown (user_id, revealing, drugs) values (auth.uid(), coalesce(p_revealing, false), coalesce(p_drugs, false))
+    on conflict (user_id) do update set revealing = excluded.revealing, drugs = excluded.drugs;
 end $$;
 
 -- Staff can blur a post the checker missed, or clear one it got wrong (p_why null).

@@ -10,7 +10,7 @@ export type FeedPost = {
   media_url: string | null;
   media_type: "image" | "video" | null;
   /** Starts out blurred, and why. */
-  blur?: "nudity" | "drugs" | null;
+  blur?: "revealing" | "drugs" | null;
   music_url: string | null;
   music_title: string;
   library_music?: { url: string; title: string };
@@ -103,13 +103,13 @@ async function getMusicLinks(rows: Row[]) {
 }
 
 async function getBlurs(rows: Row[]) {
-  const ids = rows.filter((row) => row.media_path).map((row) => row.id), blurs = new Map<string, "nudity" | "drugs">();
+  const ids = rows.filter((row) => row.media_path).map((row) => row.id), blurs = new Map<string, "revealing" | "drugs">();
   if (!ids.length) return blurs;
   const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
   const { data, error } = await db.from("wc102_blurred").select("post_id, why").in("post_id", ids);
   // Not knowing means covering all of them until the next look, never showing one that should be blurred.
-  if (error) { console.error("[WONTCHANGE] Unable to read blurs", error.message); for (const id of ids) blurs.set(id, "nudity"); }
-  for (const row of data ?? []) if (row.why === "nudity" || row.why === "drugs") blurs.set(row.post_id, row.why);
+  if (error) { console.error("[WONTCHANGE] Unable to read blurs", error.message); for (const id of ids) blurs.set(id, "revealing"); }
+  for (const row of data ?? []) if (row.why === "revealing" || row.why === "drugs") blurs.set(row.post_id, row.why);
   return blurs;
 }
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { IdCheck } from "@/components/IdCheck";
 import { ageOn, ageRpc } from "@/lib/adults";
 import { useUser } from "@/lib/session";
 
@@ -18,6 +19,7 @@ export function AgeCheck() {
   const key = ["age-state", user?.id];
   const state = useQuery({ queryKey: key, queryFn: () => ageRpc("wc100_state"), enabled: !!user, staleTime: Infinity, retry: 1 });
   const answer = useMutation({ mutationFn: () => ageRpc("wc100_answer", { p_born: born }), onSuccess: (next) => qc.setQueryData(key, next) });
+  if (user && state.data === "ok" && !OPEN.includes(path)) return <IdCheck userId={user.id} />;
   if (!user || (state.data !== "ask" && state.data !== "under") || OPEN.includes(path)) return null;
 
   const age = ageOn(born);

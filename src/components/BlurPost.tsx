@@ -22,7 +22,7 @@ export function BlurPost({ postId, blur }: { postId: string; blur: BlurWhy | nul
   if (!staff) return null;
   const pill = "min-h-9 rounded-full border border-border px-4 text-xs font-bold disabled:opacity-50";
   return blur ? <button type="button" disabled={mark.isPending} onClick={() => mark.mutate(null)} className={pill}>Take off the blur</button> : <>
-    <button type="button" disabled={mark.isPending} onClick={() => mark.mutate("nudity")} className={pill}>Blur: nudity</button>
+    <button type="button" disabled={mark.isPending} onClick={() => mark.mutate("revealing")} className={pill}>Blur: revealing</button>
     <button type="button" disabled={mark.isPending} onClick={() => mark.mutate("drugs")} className={pill}>Blur: drugs</button>
   </>;
 }

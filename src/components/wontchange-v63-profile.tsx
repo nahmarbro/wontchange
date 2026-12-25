@@ -15,7 +15,7 @@ export function usePersonalAppearance(client: any, userId: string | null) {
   }, [client, userId]);
   return row;
 }
-export type PinnedPost = { id: string; caption: string; mediaType: 'image' | 'video'; urls: string[]; blur?: 'nudity' | 'drugs' | null };
+export type PinnedPost = { id: string; caption: string; mediaType: 'image' | 'video'; urls: string[]; blur?: 'revealing' | 'drugs' | null };
 export async function loadProfilePins(client: any, userId: string, offset: number): Promise<{ posts: PinnedPost[]; more: boolean }> {
   const pins = await client.from('profile_pins').select('post_id').eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + 49);
   if (pins.error) throw new Error(pins.error.message);
@@ -27,7 +27,7 @@ export async function loadProfilePins(client: any, userId: string, offset: numbe
   if (extra.error) throw new Error(extra.error.message);
   const covers = await client.from('wc102_blurred').select('post_id,why').in('post_id', ids);
   // Not knowing means covering it.
-  const blurOf = (id: string): 'nudity' | 'drugs' | null => (covers.error ? 'nudity' : (covers.data ?? []).find((x: any) => String(x.post_id) === id)?.why ?? null);
+  const blurOf = (id: string): 'revealing' | 'drugs' | null => (covers.error ? 'revealing' : (covers.data ?? []).find((x: any) => String(x.post_id) === id)?.why ?? null);
   const posts: PinnedPost[] = await Promise.all((rows.data ?? []).map(async (post: any) => {
     const paths = [post.media_path, ...(extra.data ?? []).filter((x: any) => String(x.post_id) === String(post.id)).map((x: any) => x.storage_path)].filter(Boolean);
     const urls = await Promise.all(paths.map(async (path: string) => {

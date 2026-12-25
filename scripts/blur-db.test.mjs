@@ -31,20 +31,20 @@ test("blur: adults choose, only staff mark, and everybody's screen can tell", as
     const sql = await readFile(new URL("../src/lib/blur.sql", import.meta.url), "utf8");
     await db.exec(sql); await db.exec(sql);
 
-    assert.deepEqual(await as(grown, "select public.wc102_mine() r"), { adult: true, nudity: false, drugs: false });
+    assert.deepEqual(await as(grown, "select public.wc102_mine() r"), { adult: true, revealing: false, drugs: false });
     await as(grown, "select public.wc102_show(true, false) r");
-    assert.deepEqual(await as(grown, "select public.wc102_mine() r"), { adult: true, nudity: true, drugs: false });
-    assert.deepEqual(await as(unasked, "select public.wc102_mine() r"), { adult: false, nudity: false, drugs: false });
+    assert.deepEqual(await as(grown, "select public.wc102_mine() r"), { adult: true, revealing: true, drugs: false });
+    assert.deepEqual(await as(unasked, "select public.wc102_mine() r"), { adult: false, revealing: false, drugs: false });
     await assert.rejects(as(unasked, "select public.wc102_show(true, true) r"), /18 and older/);
 
-    await assert.rejects(as(grown, `select public.wc102_mark('${post}', 'nudity') r`), /Staff only/);
-    await assert.rejects(as(grown, `insert into public.wc102_blurred values ('${post}', 'nudity')`), { code: "42501" });
-    await as(mod, `select public.wc102_mark('${post}', 'nudity') r`);
-    assert.equal(await as("", "select why r from public.wc102_blurred", "anon"), "nudity");
+    await assert.rejects(as(grown, `select public.wc102_mark('${post}', 'revealing') r`), /Staff only/);
+    await assert.rejects(as(grown, `insert into public.wc102_blurred values ('${post}', 'revealing')`), { code: "42501" });
+    await as(mod, `select public.wc102_mark('${post}', 'revealing') r`);
+    assert.equal(await as("", "select why r from public.wc102_blurred", "anon"), "revealing");
     await assert.rejects(as(grown, "delete from public.wc102_blurred"), { code: "42501" });
     await as(mod, `select public.wc102_mark('${post}', null) r`);
     assert.equal(await as("", "select why r from public.wc102_blurred", "anon"), undefined);
-    await assert.rejects(as(grown, "select nudity r from public.wc102_shown"), { code: "42501" });
+    await assert.rejects(as(grown, "select revealing r from public.wc102_shown"), { code: "42501" });
     await assert.rejects(as("", "select public.wc102_mine() r", "anon"), { code: "42501" });
     assert.deepEqual((await db.query("select what from public.said")).rows.map((r) => r.what), ["blur_post", "unblur_post"]);
   } finally { await db.close(); }

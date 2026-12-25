@@ -53,6 +53,7 @@ on:
       - feature/adults-only
       - feature/iphone-app
       - feature/blur-setting
+      - feature/state-id
   workflow_dispatch:
 
 permissions:
