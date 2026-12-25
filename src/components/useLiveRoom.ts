@@ -52,8 +52,8 @@ export const cameraOff = (stream: MediaStream | null) => { const track = stream?
 const rear = new WeakSet<MediaStreamTrack>();
 export const backCamera = (stream: MediaStream | null) => { const track = stream?.getVideoTracks()[0]; return !!track && rear.has(track); };
 
-// In movie mode the sharer's mic must not pick up the movie from their speakers, whatever they chose in settings.
-export const mic = (movie = false) => ({ ...micOptions(livePrefs()), ...(movie ? { echoCancellation: true, noiseSuppression: true, voiceIsolation: true } : {}) });
+// While sharing, the mic must not send everybody's voices back from the speakers, whatever they chose in settings. In movie mode it must not pick up the movie either.
+export const mic = (movie = false, sharing = false) => ({ ...micOptions(livePrefs()), ...(sharing ? { echoCancellation: true } : {}), ...(movie ? { echoCancellation: true, noiseSuppression: true, voiceIsolation: true } : {}) });
 // The camera picked in settings stands in for the selfie camera.
 const picture = (facing: "user" | "environment") => ({ ...(facing === "user" && livePrefs().camera ? { deviceId: { ideal: livePrefs().camera } } : { facingMode: facing }), width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 } });
 
@@ -280,7 +280,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (!now || document.visibilityState !== "visible") return;
       const lost = (t?: MediaStreamTrack) => !!t && !blanks.has(t) && t !== screen.current?.video && (realTrack(t).readyState === "ended" || realTrack(t).muted);
       if (lost(now.getAudioTracks()[0])) {
-        const track = (await navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current) })).getAudioTracks()[0];
+        const track = (await navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current, !!screen.current) })).getAudioTracks()[0];
         if (track) await swap(track);
       }
       if (lost(camera.current?.getVideoTracks()[0])) {
@@ -315,13 +315,14 @@ export function useLiveRoom(liveId: string, userId: string) {
   // Settings changed during the live take effect right away. The first run is just the starting values.
   const changedBackground = prefs.background !== "off";
   const { mic: micId, camera: cameraId, echo, noise, autoGain, micVolume, pushToTalk, talkKey } = prefs;
+  const noEcho = echo || sharing;
   const first = useRef(true), usedCamera = useRef(cameraId);
   useEffect(() => {
     if (first.current || !camera.current) return;
     let on = true;
-    navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current) }).then((s) => { const track = s.getAudioTracks()[0]; if (track && on && camera.current) return swap(track); s.getTracks().forEach((t) => t.stop()); }).catch(() => setTrouble("Couldn't switch microphones. Pick another one in Settings."));
+    navigator.mediaDevices.getUserMedia({ audio: mic(movieRef.current, !!screen.current) }).then((s) => { const track = s.getAudioTracks()[0]; if (track && on && camera.current) return swap(track); s.getTracks().forEach((t) => t.stop()); }).catch(() => setTrouble("Couldn't switch microphones. Pick another one in Settings."));
     return () => { on = false; };
-  }, [micId, echo, noise, autoGain, movie, swap]);
+  }, [micId, noEcho, noise, autoGain, movie, swap]);
   useEffect(() => {
     if (first.current || !camera.current || screen.current || cameraOff(camera.current)) return;
     let on = true;
@@ -382,7 +383,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (!camera.current || screen.current) return;
       void slot.current?.ctx.resume().catch(() => undefined);
       const shown = await navigator.mediaDevices.getDisplayMedia(shareOptions(movieMode) as DisplayMediaStreamOptions);
-      const video = shown.getVideoTracks()[0], surface = video?.getSettings().displaySurface, all = shown.getAudioTracks(), sound = mayUseSound(movieMode, surface) ? all : [];
+      const video = shown.getVideoTracks()[0], surface = video?.getSettings().displaySurface, all = shown.getAudioTracks(), kept = (all[0]?.getSettings() as { restrictOwnAudio?: boolean } | undefined)?.restrictOwnAudio, sound = mayUseSound(movieMode, surface, kept) ? all : [];
       if (!sound.length) all.forEach((t) => t.stop());
       if (!video || !camera.current) { shown.getTracks().forEach((t) => t.stop()); return; }
       // With sound it's most likely a video or a game, so keep it smooth. Without, keep words sharp.
