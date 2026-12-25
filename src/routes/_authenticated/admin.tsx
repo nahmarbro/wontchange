@@ -11,6 +11,7 @@ import { applicationsQuery, VerifyApplications } from "@/components/VerifyApplic
 import { LiveStaff } from "@/components/Live";
 import { StaffDashboardPanel } from "@/components/wontchange-v5-staff";
 import { supabase } from "@/integrations/supabase/client";
+import { IdCheckStatus } from "@/components/IdCheck";
 import { Caption, MusicBar, PostMedia } from "@/components/PostCard";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -134,6 +135,7 @@ function Admin() {
         Review held posts, safety flags and reports. Anything involving harm to a child must also be
         reported to the NCMEC CyberTipline (report.cybertip.org).
       </p>
+      <IdCheckStatus />
       <div className="mt-6 flex flex-wrap gap-2">
         {TABS.filter((t) => t !== "ANNOUNCEMENTS" || announcementAccess.data === true).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={tab === t ? btnPrimary : btn}>

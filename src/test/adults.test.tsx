@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), path: "/" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc, auth: { signOut: vi.fn() } } }));
 vi.mock("@/lib/session", () => ({ useUser: () => ({ user: { id: "me" }, ready: true }) }));
 vi.mock("@tanstack/react-router", () => ({ useRouterState: () => h.path }));
+vi.mock("@/components/IdCheck", () => ({ IdCheck: () => null }));
 const show = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })}><AgeCheck /></QueryClientProvider>);
 const answers = (state: unknown, next: unknown = "ok") => h.rpc.mockImplementation(async (name: string) => ({ data: name === "wc100_state" ? state : next, error: null }));
 afterEach(() => { cleanup(); h.rpc.mockReset(); h.path = "/"; });
