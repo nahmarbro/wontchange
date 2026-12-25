@@ -44,6 +44,7 @@ on:
       - feature/new-year
       - feature/live-radio-and-games
       - feature/games-looks-drops
+      - fix/name-glow-box
   workflow_dispatch:
 
 permissions:

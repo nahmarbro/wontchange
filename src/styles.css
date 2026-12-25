@@ -419,7 +419,8 @@
 .wc-name-bold, .wc-name-glow { font-family: var(--font-display); font-weight: 800; }
 .wc-name-gothic { font-family: "Pirata One", var(--font-display); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; }
 .wc-name-pixel { font-family: "VT323", ui-monospace, monospace; font-weight: 400; font-size: 1.2em; }
-.wc-name-glow { text-shadow: 0 0 0.5em var(--look, currentColor); }
+/* A filter, not text-shadow: names are cut off with "truncate", which would also cut a text-shadow into a box. Owner names are see-through, so theirs falls back to --o1. */
+.wc-name-glow { filter: drop-shadow(0 0 0.25em var(--look, var(--o1, currentColor))); }
 [class*="wc-name-"]:not(.wc-owner-name) { color: var(--look, inherit); }
 .wc-frame-halo { box-shadow: 0 0 0 2px var(--look, #fff), 0 0 14px 2px var(--look, #fff); }
 .wc-frame-square { border-radius: 22% !important; box-shadow: 0 0 0 2px var(--look, #fff); }
