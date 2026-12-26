@@ -1,3 +1,4 @@
+import { useUnblocked } from "@/lib/blocks";
 import { BlurCover } from "@/components/BlurCover";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -55,10 +56,11 @@ function Explore() {
   const [tag, setTag] = useState("");
   const [words, setWords] = useState("");
   const posts = useInfiniteQuery(exploreFeedQuery(tag, words));
+  const { keep } = useUnblocked();
   const items = useMemo(() => {
     const seen = new Set<string>();
-    return (posts.data?.pages.flat() ?? []).filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
-  }, [posts.data]);
+    return keep(posts.data?.pages.flat() ?? [], (post) => post.author?.id).filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
+  }, [posts.data, keep]);
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = posts;
   useEffect(() => {
@@ -111,7 +113,7 @@ function Explore() {
             </button>
           )}
           {term && term === requestedName && people.isSuccess && (
-            people.data.length ? people.data.map((member) => (
+            keep(people.data, (member) => member.id).length ? keep(people.data, (member) => member.id).map((member) => (
               <Link key={member.id} to="/u/$username" params={{ username: member.username }} className="mt-2 flex items-center gap-3 rounded-full border border-white/30 bg-white/10 px-4 py-2.5 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
                 <ProfileAvatar src={member.avatar_url} name={member.display_name || member.username} />
                 <span>{member.display_name || member.username} <span className="text-white/70">@{member.username}</span></span>

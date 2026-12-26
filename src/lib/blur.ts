@@ -18,9 +18,10 @@ export const shownQuery = (userId: string) => queryOptions({
 
 /**
  * "open" shows it, "tap" blurs it until it's tapped, and "shut" is for people who haven't said they're 18.
+ * "site" is the iPhone app: Apple only allows revealing photos once somebody turned them on from the website.
  */
-export function coverFor(why: BlurWhy, shown: Shown): "open" | "tap" | "shut" {
+export function coverFor(why: BlurWhy, shown: Shown, app = false): "open" | "tap" | "shut" | "site" {
   if (!shown.adult) return "shut";
   if (shown[why]) return "open";
-  return "tap";
+  return app && why === "revealing" ? "site" : "tap";
 }

@@ -1,3 +1,4 @@
+import { useUnblocked } from "@/lib/blocks";
 import { createFileRoute, Link, redirect, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -65,13 +66,14 @@ function Feed() {
   const { user } = useUser();
   const { data: profile } = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const feed = useSuspenseInfiniteQuery(pagedFeedQuery());
-  const spotlight = useQuery(spotlightQuery()).data;
-  const pinned = (useQuery(pinnedPostQuery()).data ?? []).filter((p) => p.id !== spotlight?.id);
-  const posts = feed.data.pages.flat().filter((p) => p.id !== spotlight?.id && !pinned.some((x) => x.id === p.id));
+  const { blocked, keep } = useUnblocked();
+  const picked = useQuery(spotlightQuery()).data, spotlight = picked && blocked.has(picked.author.id) ? null : picked;
+  const pinned = keep(useQuery(pinnedPostQuery()).data ?? [], (p) => p.author.id).filter((p) => p.id !== spotlight?.id);
+  const posts = keep(feed.data.pages.flat(), (p) => p.author.id).filter((p) => p.id !== spotlight?.id && !pinned.some((x) => x.id === p.id));
   const { data: publicStories } = useSuspenseQuery(storiesQuery());
   const friendStories = useQuery(friendStoriesQuery(user?.id ?? ""));
   const circle = useQuery(circleQuery(user?.id ?? "")).data;
-  const stories = circleFirst([...(friendStories.data ?? []), ...publicStories], circleSet(circle, "id"), (s) => s.author.id);
+  const stories = circleFirst(keep([...(friendStories.data ?? []), ...publicStories], (s) => s.author.id), circleSet(circle, "id"), (s) => s.author.id);
   const { data: trending } = useSuspenseQuery(trendingQuery());
   const [composing, setComposing] = useState(false);
   const navigate = useNavigate();

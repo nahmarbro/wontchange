@@ -329,18 +329,14 @@ export function DirectMessagesPanel({
 export function AccountSettingsPanel({
   supabase,
   currentUserId,
-  onAccountDeleted,
 }: {
   supabase: MinimalSupabaseClient;
   currentUserId: string | null;
-  onAccountDeleted?: () => void;
 }) {
   const [allowDms, setAllowDms] = useState<"everyone" | "following" | "nobody">("everyone");
   const [privatePins, setPrivatePins] = useState(false);
   const [emailNotifs, setEmailNotifs] = useState(true);
   const [status, setStatus] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState("");
-  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -370,26 +366,6 @@ export function AccountSettingsPanel({
       updated_at: new Date().toISOString(),
     });
     setStatus(error ? error.message : "Settings saved.");
-  }
-
-  async function requestDeletion() {
-    if (confirmDelete.trim().toUpperCase() !== "DELETE") {
-      setStatus('Type "DELETE" to confirm account deletion.');
-      return;
-    }
-    setDeleting(true);
-    const { error } = await supabase
-      .from("account_deletion_requests")
-      .insert({ user_id: currentUserId, reason: "User requested account deletion from settings" });
-    if (error) {
-      setStatus(error.message);
-      setDeleting(false);
-      return;
-    }
-    await supabase.auth?.signOut();
-    setStatus("Deletion requested and signed out.");
-    setDeleting(false);
-    onAccountDeleted?.();
   }
 
   return (
@@ -435,30 +411,6 @@ export function AccountSettingsPanel({
             wewontchange@yahoo.com
           </a>
         </p>
-      </div>
-      <div style={{ borderTop: "1px solid #222", marginTop: 16, paddingTop: 14 }}>
-        <div style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "#f87171", marginBottom: 6 }}>
-          DELETE ACCOUNT
-        </div>
-        <p style={{ fontSize: 12, color: "#999", margin: "0 0 8px" }}>
-          Type <strong>DELETE</strong> below to request permanent account deletion.
-        </p>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input
-            value={confirmDelete}
-            onChange={(e) => setConfirmDelete(e.target.value)}
-            placeholder="Type DELETE"
-            style={{ flex: 1, background: "#080808", border: "1px solid #3a1a1a", color: "#fff", padding: "7px 10px", fontSize: 12 }}
-          />
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={requestDeletion}
-            style={{ background: "#dc2626", color: "#fff", border: "none", padding: "7px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
-          >
-            {deleting ? "PROCESSING..." : "DELETE ACCOUNT"}
-          </button>
-        </div>
       </div>
       {status && <p style={{ fontSize: 12, color: "#ddd", marginTop: 12 }}>{status}</p>}
     </div>

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { circleRpc, keptInvite, type CirclePerson } from "@/lib/circle";
 import { hasLeaked, LEAKED } from "@/lib/leaked-password";
 import { ageOn } from "@/lib/adults";
+import { AI_OK, AI_WHAT, AI_WHO } from "@/lib/ai-consent";
 import { useLooks } from "@/lib/owner";
 import { PolkaDots } from "@/components/PolkaDots";
 import { ForgotPasswordPanel } from "@/components/wontchange-all-in-one";
@@ -47,6 +48,7 @@ function Auth() {
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [born, setBorn] = useState("");
+  const [aiOk, setAiOk] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -68,7 +70,7 @@ function Auth() {
           email: cleanEmail,
           password,
           options: {
-            data: { username: username.toLowerCase(), ...(invite ? { invite } : {}) },
+            data: { username: username.toLowerCase(), [AI_OK]: new Date().toISOString(), ...(invite ? { invite } : {}) },
             emailRedirectTo: `${window.location.origin}/auth`,
           },
         });
@@ -140,6 +142,12 @@ function Auth() {
         {mode === "up" && (
           <label className="block text-xs text-muted-foreground">Birth date (18 and older only)
             <input required type="date" value={born} onChange={(e) => setBorn(e.target.value)} autoComplete="bday" className={`mt-1 ${field}`} />
+          </label>
+        )}
+        {mode === "up" && (
+          <label className="flex items-start gap-3 text-xs leading-relaxed text-muted-foreground">
+            <input required type="checkbox" checked={aiOk} onChange={(e) => setAiOk(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+            <span>It's okay to send {AI_WHAT}, to AI services run by {AI_WHO} for safety checks.</span>
           </label>
         )}
         <button disabled={busy || !interactive} className="w-full rounded-full bg-primary py-3.5 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50">

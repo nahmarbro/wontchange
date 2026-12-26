@@ -1,3 +1,4 @@
+import { AI_WHAT, AI_WHO } from "@/lib/ai-consent";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/privacy")({
@@ -31,13 +32,18 @@ const PARTS: [string, string[]][] = [
   ["Who can see it", [
     "Your profile, public posts, pins and boards can be seen by everyone.",
     "Staff can see posts, pictures and messages that were reported or held for a safety check. The owner can join any live, and everyone in it sees when that happens.",
-    "Companies that run parts of the app for us: Supabase (accounts and storage), Cloudflare (hosting, lives and picture checks) and an AI service that checks posts for safety.",
+    "Companies that run parts of the app for us: Supabase (accounts and storage) and Cloudflare (hosting, lives and calls).",
     "Stripe, if you do an ID check or pay for something.",
     "YouTube, Spotify and SoundCloud, when you play something from them. Their own privacy rules apply.",
     "The police or child safety groups, when the law requires it or someone is in danger.",
   ]],
+  ["AI safety checks", [
+    `We send some things to outside AI services run by ${AI_WHO}, only to check them for things that break our rules.`,
+    `That covers ${AI_WHAT}. Calls, voice messages and the words in private messages aren't sent.`,
+    "We ask you before we do this. To take it back, delete your account or email us.",
+  ]],
   ["Camera and microphone", ["They're only used when you turn them on for a call, a live or a recording. Your phone or browser asks you first."]],
-  ["Deleting your account", ["Go to Settings, then Account, messaging & support, then Delete account. If you can't sign in, email us and we'll do it."]],
+  ["Deleting your account", ["Go to Settings, then Account, messaging & support, then Delete account. It happens right away and deletes your profile, posts, photos, videos, songs, comments and messages.", "We only keep a note that an account was deleted.", "If you can't sign in, email us and we'll do it."]],
   ["Age", ["Wontchange is only for people 18 and older. If you know someone younger is using it, email us and we'll look into it."]],
 ];
 

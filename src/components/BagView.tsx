@@ -54,7 +54,7 @@ export function BagView({ lines, status, signedIn, busy, onQty, onCheckout }: {
           {status?.open && <div className="flex justify-between"><dt>Shipping</dt><dd className="tabular-nums">{status.shippingCents ? formatPrice(status.shippingCents) : "Free"}</dd></div>}
           {status?.open && <div className="flex justify-between border-t border-border pt-3 text-lg font-bold"><dt>Total</dt><dd className="tabular-nums">{formatPrice(items + status.shippingCents)}</dd></div>}
         </dl>
-        {status?.open === false && <p className="text-sm text-muted-foreground">Checkout in the app opens soon. For now, buy each one on wontchange.com and pick the same size there.</p>}
+        {status?.open === false && <p className="text-sm text-muted-foreground">Buy each one on wontchange.com and pick the same size there.</p>}
         {status?.open && (
           <>
             {status.test && <p role="note" className="rounded-2xl border border-border p-3 text-sm font-bold">Test mode. No real payments, and nothing ships.</p>}

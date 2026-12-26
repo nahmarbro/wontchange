@@ -57,6 +57,7 @@ on:
       - feature/loading-intro
       - fix/no-holiday-hello
       - feature/short-songs
+      - fix/app-review
   workflow_dispatch:
 
 permissions:

@@ -23,6 +23,8 @@ import { NewYearMidnight } from "@/components/NewYear";
 import { InviteClaim } from "@/components/Circle";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
+import { AiConsent } from "@/components/AiConsent";
+import { BlockWatch } from "@/lib/blocks";
 import { AppIntro, IntroReady } from "@/components/AppIntro";
 import { AppAnnouncementBanner } from "@/components/AppAnnouncementBanner";
 import { FRONT_DOOR } from "@/lib/front-door";
@@ -179,6 +181,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <BagProvider>
         <IntroReady />
+        <BlockWatch />
         <PhoneSafeArea />
         <Looks userId={user?.id ?? null} />
         <StaffAppearance supabase={supabase} currentUserId={user?.id ?? null} />
@@ -195,6 +198,7 @@ function RootComponent() {
         <CallDock />
         <AppAnnouncementBanner />
         <NewYearMidnight />
+        <AiConsent />
         <AgeCheck />
         <Toaster position="top-center" />
       </BagProvider>
