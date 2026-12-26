@@ -4,6 +4,15 @@
 "use strict";
 const box=document.getElementById("wc-intro"),after=[];
 const intro=window.wcIntro={done:true,ready(){},after(fn){if(intro.done)fn();else after.push(fn)}};
+const LONGEST=12000;                       // never keep anybody out longer than this, whatever goes wrong
+// The iPhone app has its own copy of this and plays it the moment it opens. Tell it when there's a page to show; it answers once it's done.
+const phone=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.wontchange;
+if(phone&&!window.wcLeaving&&+(/WontchangeApp\/(\d+)/.exec(navigator.userAgent)||[])[1]>=3){
+  const finish=()=>{if(intro.done)return;intro.done=true;after.splice(0).forEach(fn=>fn())};
+  intro.done=false;setTimeout(finish,LONGEST);
+  intro.ready=()=>{intro.ready=()=>{};phone.postMessage({act:"opened"}).then(finish,finish)};
+  return;
+}
 // Once per visit, on the two pages the app opens on. Shared links, email links and refreshes go straight in.
 if(!box||window.wcLeaving||!/^\/(auth\/?)?$/.test(location.pathname)||/(access_token|code|error)=/.test(location.hash+location.search))return;
 try{if(sessionStorage.getItem("wc-intro"))return;sessionStorage.setItem("wc-intro","1")}catch(e){return}
@@ -99,7 +108,7 @@ function touch(e){
 }
 
 /* ---------- starting and ending ---------- */
-const FULL=HOME+.9,LONGEST=12000;          // never keep anybody out longer than this, whatever goes wrong
+const FULL=HOME+.9;
 let raf=0,last=0,T=0,ready=false,skip=false,closing=false;
 function fit(){
   const nw=innerWidth,fresh=nw!==w;w=nw;h=innerHeight;

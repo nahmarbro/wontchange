@@ -16,7 +16,12 @@ targets:
   Wontchange:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources:
+      - App
+      - Shared
+      # The intro plays from inside the app. These are the site's own files, so there's only one copy to change.
+      - { path: ../src/lib/intro.css, buildPhase: resources }
+      - { path: ../src/lib/intro-show.js, buildPhase: resources }
     dependencies:
       - target: WontchangeScreen
       - package: WebRTC
@@ -37,7 +42,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.social-networking
         ITSAppUsesNonExemptEncryption: false
-        UILaunchScreen: { UIColorName: Night }
+        UILaunchScreen: { UIColorName: Paper }
+        UIStatusBarStyle: UIStatusBarStyleDarkContent
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
         NSCameraUsageDescription: Wontchange uses your camera for lives, video calls and the photos and videos you post.

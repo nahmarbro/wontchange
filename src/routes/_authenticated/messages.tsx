@@ -51,7 +51,7 @@ function Messages() {
     retry: false,
   });
   return (
-    <main className="mx-auto max-w-5xl px-2 py-5 sm:px-6">
+    <main className={`mx-auto max-w-5xl sm:px-6 sm:py-5 ${activeChat ? "" : "px-2 py-5"}`}>
       {!chat && !view && !activeChat && <InboxNotes userId={userId} onChat={(id) => void navigate({ to: "/messages", search: { chat: id } })} />}
       <MessagesPanel
         key={chat ?? view ?? "inbox"}
@@ -60,7 +60,7 @@ function Messages() {
         Button={Button}
         embedded
         threadBackground={(chatId) => <ConversationBackground chatId={chatId} />}
-        threadTools={(chatId, kind) => <ConversationTools chatId={chatId} userId={userId} kind={kind} />}
+        threadTools={(chatId, kind, extra) => <ConversationTools chatId={chatId} userId={userId} kind={kind} extra={extra} />}
         directActions={(chatId, other) => <CallButtons chatId={chatId} peer={{ id: other.id, username: other.label, avatar_url: other.avatarUrl }} />}
         onReport={async (profileId, words, reason) => {
           try { await report({ data: { profileId, reason: `MESSAGE "${words.slice(0, 300)}": ${reason}` } }); toast.success("Thanks. A moderator will look at it. You can block them from their profile."); }

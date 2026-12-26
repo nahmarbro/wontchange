@@ -2,7 +2,7 @@ name: iPhone app
 
 on:
   push:
-    branches: [feature/iphone-app]
+    branches: [feature/iphone-app, feature/clean-chats]
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
@@ -14,7 +14,7 @@ jobs:
     # Two kinds of Mac, because GitHub sometimes has none of the newer ones free.
     strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults: { run: { working-directory: ios } }
     steps:
       - uses: actions/checkout@v4
@@ -28,15 +28,16 @@ jobs:
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
       - name: Build and test
         run: set -o pipefail; xcodebuild test -project Wontchange.xcodeproj -scheme Wontchange -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning:|Test Case|TEST|BUILD" 
-      - name: Build for a real iPhone, unsigned
-        run: set -o pipefail; xcodebuild build -project Wontchange.xcodeproj -scheme Wontchange -configuration Release -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
       - name: Open it and take a picture
         run: |
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Wontchange.app
-          xcrun simctl launch "$SIM" com.wontchange.app
-          sleep 25
+          # The first seconds, taken by OpeningTests. simctl's own screenshots are too slow to catch them.
+          for F in /tmp/opening/*.jpg; do echo "SHOT_START $F"; base64 -b 200 -i "$F"; echo "SHOT_END"; done
+          xcrun simctl launch "$SIM" com.wontchange.app; sleep 25
           xcrun simctl io "$SIM" screenshot --type=jpeg app.jpg
           sips -Z 1100 app.jpg
           echo "PICTURE_START"; base64 -b 200 -i app.jpg; echo "PICTURE_END"
+      - name: Build for a real iPhone, unsigned
+        run: set -o pipefail; xcodebuild build -project Wontchange.xcodeproj -scheme Wontchange -configuration Release -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
       - uses: actions/upload-artifact@v4
         with: { name: "iphone-screenshot-${{ matrix.mac }}", path: ios/app.jpg }

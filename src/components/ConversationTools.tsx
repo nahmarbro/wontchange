@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Settings } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -44,7 +44,7 @@ export function ConversationBackground({ chatId }: { chatId: string }) {
 }
 
 /** Compact, collapsible background and group settings for an open conversation. Notes live on the main inbox only. */
-export function ConversationTools({ chatId, userId, kind }: { chatId: string; userId: string; kind?: string }) {
+export function ConversationTools({ chatId, userId, kind, extra }: { chatId: string; userId: string; kind?: string; /** Shown at the top, once it is open. */ extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<"background" | "group" | "polls" | "events" | "quotes" | "doodle">("background");
   const [status, setStatus] = useState("");
@@ -79,27 +79,28 @@ export function ConversationTools({ chatId, userId, kind }: { chatId: string; us
       aria-pressed={panel === id}
       aria-controls={`conversation-${id}`}
       onClick={() => setPanel(id)}
-      className={`flex-1 rounded-full px-2 py-1.5 sm:px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${panel === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
+      className={`flex-1 rounded-full px-2 py-1.5 sm:px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${panel === id ? "bg-foreground text-background" : "text-muted-foreground"}`}
     >
       {label}
     </button>
   );
   return (
-    <section aria-label="Conversation tools" className="border-b border-border bg-background/85 px-3 py-2 backdrop-blur">
+    <section aria-label="Conversation tools" className="wc88-tools">
       <button
         type="button"
-        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2"
+        className="wc6-icon"
+        aria-label="Chat settings"
         aria-expanded={open}
         aria-controls="conversation-settings"
         onClick={() => setOpen(!open)}
       >
-        <Settings className="size-3.5" aria-hidden="true" />
-        Chat settings
+        <MoreHorizontal size={21} aria-hidden="true" />
       </button>
       {kind === "group" && <NextEventBanner chatId={chatId} />}
       {open && (
-        <div id="conversation-settings" className="mt-2 grid gap-3 rounded-xl border border-border bg-card/90 p-3">
-          <div className="flex overflow-x-auto rounded-full bg-muted p-1" role="group" aria-label="Settings sections">
+        <div id="conversation-settings" className="wc88-open grid content-start gap-3">
+          {extra && <div className="wc88-rows">{extra}</div>}
+          <div className="flex shrink-0 overflow-x-auto rounded-full bg-background p-1" role="group" aria-label="Settings sections">
             {segment("background", "Background")}
             {kind === "group" && segment("group", "Group")}
             {kind === "group" && segment("polls", "Polls")}
@@ -510,7 +511,7 @@ export function NextEventBanner({ chatId }: { chatId: string }) {
   if (!next) return null;
   const going = events.data?.rsvps.filter((r) => r.event_id === next.id && r.status === "going").length ?? 0;
   return (
-    <p aria-label="Next event" className="mt-2 truncate rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs">
+    <p aria-label="Next event" className="wc88-next truncate text-xs">
       <span aria-hidden="true">📅 </span>
       <strong>{next.title}</strong> · {formatEventTime(next.starts_at)}{next.place ? ` · ${next.place}` : ""} · {going} going
     </p>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { afterIntro, INTRO, introReady } from "@/lib/intro";
 import show from "@/lib/intro-show.js?raw";
+import opening from "../../ios/App/OpeningView.swift?raw";
 
 type Win = Window & { wcIntro?: unknown; wcLeaving?: number };
 const box = () => document.getElementById("wc-intro")!;
@@ -52,4 +53,28 @@ it("holds other opening screens until it's done", () => {
   expect(hello).toHaveBeenCalledTimes(2);
   expect(gone).not.toHaveBeenCalled();
 });
+it("leaves the intro to the iPhone app, which plays its own copy", async () => {
+  let over = () => {};
+  const postMessage = vi.fn(() => new Promise<null>((done) => { over = () => done(null); }));
+  (window as any).webkit = { messageHandlers: { wontchange: { postMessage } } };
+  const agent = vi.spyOn(navigator, "userAgent", "get");
+  try {
+    agent.mockReturnValue("iPhone WontchangeApp/2"); open("/");
+    expect(box().hidden).toBe(false);
+    sessionStorage.clear();
+    agent.mockReturnValue("iPhone WontchangeApp/3"); open("/");
+    expect(box().hidden).toBe(true);
+    const hello = vi.fn();
+    afterIntro(hello); introReady(); introReady();
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postMessage).toHaveBeenCalledWith({ act: "opened" });
+    expect(hello).not.toHaveBeenCalled();
+    over(); await vi.advanceTimersByTimeAsync(0);
+    expect(hello).toHaveBeenCalledTimes(1);
+  } finally { agent.mockRestore(); delete (window as any).webkit; }
+});
 it("can sit inside a page", () => { expect(show).not.toMatch(/<\/script/i); });
+it("says the same thing in the app as on the site", () => {
+  const line = /<p>(.+?)<\/p>/.exec(INTRO)![1];
+  expect(opening).toContain(`<p>${line}</p>`);
+});
