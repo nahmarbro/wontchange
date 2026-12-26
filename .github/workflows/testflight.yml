@@ -7,6 +7,8 @@ on:
     branches: [feature/testflight]
     paths: ["ios/**", ".github/workflows/testflight.yml"]
   workflow_dispatch:
+    inputs:
+      mac: { description: Kind of Mac, type: choice, options: [macos-15-intel, macos-26], default: macos-15-intel }
 
 permissions:
   contents: read
@@ -15,7 +17,8 @@ concurrency: { group: testflight, cancel-in-progress: false }
 
 jobs:
   upload:
-    runs-on: macos-26
+    # GitHub often has none of the newer Macs free. This kind has Xcode 26 too. Pick the other one when running it by hand if this one is stuck.
+    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
     timeout-minutes: 40
     defaults: { run: { working-directory: ios } }
     env:
