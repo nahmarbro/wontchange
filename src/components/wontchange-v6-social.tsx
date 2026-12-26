@@ -174,7 +174,7 @@ const CSS = `
 .wc6.wc6-chat .wc6-inbox-item:hover,.wc6.wc6-chat .wc6-inbox-item:focus-visible{background:var(--wc88-soft)}
 .wc6.wc6-chat .wc6-inbox-item .wc6-grow{gap:2px}.wc6.wc6-chat .wc6-inbox-item strong{font-size:16px}.wc6.wc6-chat .wc6-inbox-item .wc6-preview{font-size:14px}
 .wc6.wc6-chat .wc6-chat-head{border-bottom:0;background:color-mix(in srgb,var(--wc6-bg) 82%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);z-index:3}
-.wc6.wc6-chat .wc6-chat-head>.wc6-grow{flex:1 1 0}.wc6.wc6-chat .wc6-chat-head h2{line-height:1.15}.wc6.wc6-chat .wc6-chat-head>.wc6-avatar{width:38px;height:38px}
+.wc6.wc6-chat .wc6-chat-head>.wc6-grow{flex:1 1 0}.wc6.wc6-chat .wc6-chat-head h2{line-height:1.45}.wc6.wc6-chat .wc6-chat-head>.wc6-avatar{width:38px;height:38px}
 .wc6 .wc88-tools{display:contents}
 .wc6 .wc88-open{flex:1 0 100%;min-width:0;max-height:min(62dvh,520px);overflow-y:auto;overscroll-behavior:contain;border-radius:22px;background:var(--wc88-soft);padding:12px;animation:wc84-in 220ms cubic-bezier(.2,.8,.3,1)}
 .wc6 .wc88-next{flex:1 0 100%;min-width:0;margin:0;border:0;border-radius:999px;background:var(--wc88-soft);padding:8px 14px}
@@ -216,7 +216,7 @@ const CSS = `
 .wc6.wc6-chat .wc6-composer .wc88-rec{background:#ff4f9a;color:#000}
 .wc6 .wc6-thread-bg~.wc6-messages .wc84-day{color:#fff;text-shadow:0 1px 3px #000}
 .wc6 .wc6-thread-bg~.wc6-messages .wc65-act{color:#fff}.wc6 .wc6-thread-bg~.wc6-messages .wc6-bubble:not(.mine) .wc6-bubble-body{color:var(--wc6-fg)}
-@media(max-width:640px){.wc6.wc6-chat .wc6-chat-head{flex-wrap:wrap;padding:8px}.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media(max-width:640px){.wc6.wc6-chat .wc6-chat-head{flex-wrap:wrap;padding:8px}.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - var(--wc-chat-top,170px) - env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.wc6 .wc88-open,.wc6.wc6-chat .wc6-composer .wc84-send{animation:none}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {

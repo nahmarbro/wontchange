@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +43,18 @@ function Messages() {
   const report = useServerFn(reportContent);
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [activeChat, setActiveChat] = useState(chat ?? "");
+  // An open chat fills the rest of a phone's screen. The menu above it wraps onto more rows for some people, so measure it.
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const node = main.current;
+    if (!node) return;
+    const fit = () => node.style.setProperty("--wc-chat-top", `${Math.round(node.getBoundingClientRect().top + window.scrollY)}px`);
+    fit();
+    window.addEventListener("resize", fit);
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    watch?.observe(document.body);
+    return () => { window.removeEventListener("resize", fit); watch?.disconnect(); };
+  }, []);
   const pictures = useQuery({
     queryKey: ["group-pictures", groupIds.join(",")],
     queryFn: () => getGroupPictures({ data: { chatIds: groupIds } }),
@@ -51,7 +63,7 @@ function Messages() {
     retry: false,
   });
   return (
-    <main className={`mx-auto max-w-5xl sm:px-6 sm:py-5 ${activeChat ? "" : "px-2 py-5"}`}>
+    <main ref={main} className={`mx-auto max-w-5xl sm:px-6 sm:py-5 ${activeChat ? "" : "px-2 py-5"}`}>
       {!chat && !view && !activeChat && <InboxNotes userId={userId} onChat={(id) => void navigate({ to: "/messages", search: { chat: id } })} />}
       <MessagesPanel
         key={chat ?? view ?? "inbox"}

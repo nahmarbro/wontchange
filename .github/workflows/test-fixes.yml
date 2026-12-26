@@ -23,6 +23,7 @@ on:
       - feature/prompt-stickers-duos
       - feature/live
       - feature/clean-chats
+      - fix/chat-message-box
       - feature/slick-profiles
       - feature/fit-challenges-look
       - feature/co-owner-settings
