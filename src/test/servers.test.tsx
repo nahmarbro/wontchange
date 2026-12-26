@@ -23,8 +23,9 @@ vi.mock("@tanstack/react-router", () => ({ Link: ({ children, params }: { childr
 
 import { MemberRow, ServerRoom } from "@/components/ServerRoom";
 import { ServersPage } from "@/components/Servers";
-import { carriesOn, channelName, joinPages, songIn, type Server, type ServerMember, type ServerMessage } from "@/lib/servers";
-import { readServer, saveServer, sayInServer } from "@/lib/servers.functions";
+import { bySoonest, byVotes, carriesOn, channelName, joinPages, pollShares, songIn, type Server, type ServerMember, type ServerMessage } from "@/lib/servers";
+import { PollCard } from "@/components/ServerParts";
+import { readServer, readServerCovers, readServerHome, saveServer, sayInServer, setServerCover } from "@/lib/servers.functions";
 
 const ME = "10000000-0000-4000-8000-000000000001", CH = "c0000000-0000-4000-8000-000000000001", ID = "50000000-0000-4000-8000-000000000001";
 const PHOTO = `${ME}/20000000-0000-4000-8000-000000000001.jpg`;
@@ -98,6 +99,7 @@ it("lets people read before joining, and write after", async () => {
   db({ wc91_read: [msg("hello", "bo")] });
   h.rpc.mockResolvedValue({ data: server({ joined: false, rank: 0 }), error: null });
   show(<ServerRoom slug="skate" userId={ME} />);
+  fireEvent.click(await screen.findByRole("button", { name: "talk" }));
   expect(await screen.findByText("hello")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Join" }));
@@ -106,6 +108,7 @@ it("lets people read before joining, and write after", async () => {
   db({ wc91_read: [], wc91_say: "new" });
   h.rpc.mockResolvedValue({ data: server(), error: null });
   show(<ServerRoom slug="skate" userId={ME} />);
+  fireEvent.click(await screen.findByRole("button", { name: "talk" }));
   fireEvent.change(await screen.findByLabelText("Message #talk"), { target: { value: "yo" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(h.db).toHaveBeenCalledWith("wc91_say", expect.objectContaining({ p_body: "yo" })));
@@ -123,4 +126,63 @@ it("only offers what you're allowed to do, and asks twice before a ban", () => {
   expect(screen.getByText(/You'll run this server instead of them/)).toBeTruthy();
   fireEvent.click(screen.getByText("Ban"));
   expect(act).toHaveBeenCalledWith("cy", "ban");
+});
+
+it("sorts lists by votes and plans by date, and works out a poll", () => {
+  expect(byVotes([msg("a"), msg("b", "bo", undefined, { hearts: 2 })]).map((m) => m.id)).toEqual(["b", "a"]);
+  expect(bySoonest([msg("late", "bo", undefined, { when: "2027-01-02T00:00:00Z" }), msg("soon", "bo", undefined, { when: "2027-01-01T00:00:00Z" })]).map((m) => m.id)).toEqual(["soon", "late"]);
+  const o = (votes: number, mine = false) => ({ id: `${votes}`, label: "x", votes, mine });
+  expect(pollShares([o(3, true), o(1)])).toEqual({ total: 4, voted: true, shares: [75, 25] });
+  expect(pollShares([o(0), o(0)])).toEqual({ total: 0, voted: false, shares: [0, 0] });
+});
+it("never puts up a cover that wasn't checked, and only asks when you run the server", async () => {
+  const used = { wc72_path_used: false, wc91_photo_used: false };
+  db(used);
+  h.moderate.mockResolvedValueOnce({ ...fine, needsReview: true });
+  await expect(setServerCover({ data: { server: ID, photo: PHOTO } })).rejects.toThrow("safety-check");
+  expect(h.remove).toHaveBeenCalledWith([PHOTO]);
+  expect(h.db).not.toHaveBeenCalledWith("wc104_cover", expect.anything());
+  h.moderate.mockClear(); h.remove.mockClear();
+  h.db.mockImplementation(async (name: string) => (name === "wc104_may_run" ? { data: null, error: { code: "P0001", message: "Only whoever runs this server can change it" } } : { data: name in used ? false : null, error: null }));
+  await expect(setServerCover({ data: { server: ID, photo: PHOTO } })).rejects.toThrow("runs this server");
+  expect(h.moderate).not.toHaveBeenCalled();
+  const old = PHOTO.replace("2000", "3000"); h.remove.mockClear();
+  db({ ...used, wc104_cover: old });
+  await setServerCover({ data: { server: ID, photo: PHOTO } });
+  expect(h.db).toHaveBeenLastCalledWith("wc104_cover", { p_user: ME, p_server: ID, p_path: PHOTO });
+  expect(h.remove).toHaveBeenCalledWith([old]);
+  expect(h.remove).toHaveBeenCalledTimes(1);
+});
+it("checks a poll's answers too, and signs the pictures on the front", async () => {
+  db({ wc104_say: "new", wc104_covers: { [ID]: PHOTO }, wc104_home: { [CH]: [msg("a", "bo", undefined, { photo: PHOTO })] } });
+  await sayInServer({ data: { channel: CH, body: "Best?", photo: null, reply: null, options: ["one", "two"] } });
+  expect(h.moderate).toHaveBeenLastCalledWith("Best?\none\ntwo");
+  expect(h.db).toHaveBeenLastCalledWith("wc104_say", expect.objectContaining({ p_options: ["one", "two"], p_when: null }));
+  expect((await readServerHome({ data: { server: ID } }))[CH]![0]!.photo).toBe(`https://x.test/${PHOTO}`);
+  expect(await readServerCovers()).toEqual({ [ID]: `https://x.test/${PHOTO}` });
+});
+it("hides how a poll is going until you vote", async () => {
+  const poll = (mine: boolean) => msg("Best deck?", "bo", undefined, { options: [{ id: "a", label: "8.0", votes: 3, mine }, { id: "b", label: "8.25", votes: 1, mine: false }] });
+  h.rpc.mockResolvedValue({ data: null, error: null });
+  show(<PollCard m={poll(false)} color="#ffd400" canVote onChanged={() => {}} />);
+  expect(screen.queryByText("75%")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "8.25" }));
+  await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("wc104_vote", { p_option: "b" }));
+  cleanup();
+  show(<PollCard m={poll(true)} color="#ffd400" canVote onChanged={() => {}} />);
+  expect(screen.getByText("75%")).toBeTruthy();
+});
+it("lets a member add a part, but not news, and offers nothing when that's off", async () => {
+  db({}); h.rpc.mockResolvedValue({ data: server({ can_add: true }), error: null });
+  show(<ServerRoom slug="skate" userId={ME} />);
+  fireEvent.click((await screen.findAllByRole("button", { name: "Add a part" }))[0]!);
+  expect(screen.queryByRole("button", { name: /^News/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Playlist/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add it" }));
+  await waitFor(() => expect(h.db).toHaveBeenCalledWith("wc91_channel", { p_user: ME, p_server: ID, p_name: "playlist", p_kind: "songs" }));
+  cleanup();
+  h.rpc.mockResolvedValue({ data: server({ can_add: false }), error: null });
+  show(<ServerRoom slug="skate" userId={ME} />);
+  await screen.findByRole("button", { name: "talk" });
+  expect(screen.queryByRole("button", { name: "Add a part" })).toBeNull();
 });

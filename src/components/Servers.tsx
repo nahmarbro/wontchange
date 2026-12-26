@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SERVER_COLORS, type ServerCard, type ServerList } from "@/lib/servers";
-import { saveServer } from "@/lib/servers.functions";
+import { readServerCovers, saveServer } from "@/lib/servers.functions";
 import { ServerBattles } from "@/components/ServerBattles";
 
 export const problem = (e: unknown) => { toast.error(e instanceof Error ? e.message : "Something went wrong. Try again."); };
@@ -14,8 +14,10 @@ export async function serverRpc<T>(name: string, args: Record<string, unknown> =
   return data as T;
 }
 export const serversQuery = (userId: string) => ({ queryKey: ["servers", userId], queryFn: () => serverRpc<ServerList>("wc91_list"), staleTime: 30_000, retry: false }) as const;
+// Cover links last an hour, so they are refreshed before that.
+export const coversQuery = (userId: string) => ({ queryKey: ["server-covers", userId], queryFn: () => readServerCovers(), staleTime: 30 * 60_000, refetchInterval: 40 * 60_000, retry: 1 }) as const;
 const people = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
-const field = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-base focus-visible:border-foreground focus-visible:outline-hidden";
+export const field = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-base focus-visible:border-foreground focus-visible:outline-hidden";
 export const solid = "min-h-11 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition-transform active:scale-95 disabled:opacity-50";
 export const line = "min-h-11 rounded-full border border-border px-5 text-sm font-bold transition-[border-color,transform] hover:border-foreground active:scale-95 disabled:opacity-50";
 
@@ -39,14 +41,15 @@ export function ServerForm({ staff, start, onDone }: { staff: boolean; start?: {
   );
 }
 
-function Card({ s }: { s: ServerCard }) {
+function Card({ s, cover }: { s: ServerCard; cover: string | undefined }) {
+  const [broken, setBroken] = useState<string | null>(null), art = cover && cover !== broken ? cover : null;
   return (
-    <Link to="/servers/$slug" params={{ slug: s.slug }} className="flex min-h-48 flex-col justify-between rounded-3xl p-5 text-black transition-transform active:scale-[0.98]" style={{ background: s.color }}>
-      <span>
-        <span className="flex items-start justify-between gap-3"><span className="break-words font-display text-2xl font-extrabold leading-none">{s.name}</span>{s.fresh && <span className="shrink-0 rounded-full bg-black px-2.5 py-1 text-xs font-bold text-white">New</span>}</span>
-        <span className="mt-3 block text-base font-medium leading-snug">{s.about}</span>
-      </span>
-      <span className="mt-5 text-sm font-bold">{people(s.members)}{s.today > 0 && `, ${s.today} ${s.today === 1 ? "message" : "messages"} today`}</span>
+    <Link to="/servers/$slug" params={{ slug: s.slug }} className={`relative isolate flex flex-col justify-end overflow-hidden rounded-3xl p-5 transition-transform active:scale-[0.98] ${art ? "min-h-64 text-white" : "min-h-52 text-black"}`} style={{ background: s.color }}>
+      {art && <><img src={art} alt="" loading="lazy" onError={() => setBroken(art)} className="absolute inset-0 -z-10 size-full object-cover" /><span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent" /></>}
+      {s.fresh && <span className={`absolute right-4 top-4 rounded-full px-2.5 py-1 text-xs font-bold ${art ? "text-black" : "bg-black text-white"}`} style={art ? { background: s.color } : undefined}>New</span>}
+      <span className="break-words font-display text-3xl font-extrabold leading-none">{s.name}</span>
+      <span className="mt-2 line-clamp-3 text-base font-medium leading-snug">{s.about}</span>
+      <span className="mt-4 text-sm font-bold">{people(s.members)}{s.today > 0 && `, ${s.today} ${s.today === 1 ? "message" : "messages"} today`}</span>
     </Link>
   );
 }
@@ -56,7 +59,7 @@ const grid = "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 export function ServersPage({ userId }: { userId: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const list = useQuery(serversQuery(userId));
+  const list = useQuery(serversQuery(userId)), covers = useQuery(coversQuery(userId)).data;
   const [making, setMaking] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["servers"] });
   const decide = useMutation({ mutationFn: (v: { id: string; yes: boolean }) => serverRpc("wc91_decide", { p_server: v.id, p_yes: v.yes }), onSuccess: refresh, onError: problem });
@@ -77,8 +80,8 @@ export function ServersPage({ userId }: { userId: string }) {
         ))}</ul>
       </section>}
       <ServerBattles userId={userId} />
-      {mine.length > 0 && <><h2 className={heading}>Yours</h2><div className={grid}>{mine.map((s) => <Card key={s.id} s={s} />)}</div></>}
-      {rest.length > 0 && <><h2 className={heading}>{mine.length ? "More to join" : "Find your people"}</h2><div className={grid}>{rest.map((s) => <Card key={s.id} s={s} />)}</div></>}
+      {mine.length > 0 && <><h2 className={heading}>Yours</h2><div className={grid}>{mine.map((s) => <Card key={s.id} s={s} cover={covers?.[s.id]} />)}</div></>}
+      {rest.length > 0 && <><h2 className={heading}>{mine.length ? "More to join" : "Find your people"}</h2><div className={grid}>{rest.map((s) => <Card key={s.id} s={s} cover={covers?.[s.id]} />)}</div></>}
       <section className="mt-10 rounded-3xl border-2 border-dashed border-border p-6">
         <h2 className="font-display text-xl font-extrabold">{d.staff ? "Make a server" : "Don't see your thing?"}</h2>
         {making

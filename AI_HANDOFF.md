@@ -430,3 +430,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 
 ## Claude update: the message box stays on screen (2026-12-26)
 - An open chat on a phone is as tall as what's left under the menu (`--wc-chat-top`, measured in `messages.tsx`). A fixed number was wrong for signed-in people, whose menu takes three rows.
+
+## Claude update: server covers and parts (2026-12-26, branch feature/server-parts)
+- `src/lib/server-parts.sql` (`wc104_`, run after servers.sql, backstage.sql and looks-and-drops.sql) has to be applied BEFORE this code is merged. The app from before it keeps working on it. It redefines `wc91_open`, `wc91_read`, `wc91_may_say`, `wc91_say`, `wc91_channel` and `wc91_photo_used`, so change those here from now on, not in servers.sql.
+- A server opens on its front page (`ServerHome`): a tile for each part. Kinds are talk, photos, songs, polls, list, plans and news. Each is still a row in `wc91_channels`, and everything in one is still a message, so blocks, reports, mutes, bans and server battles cover them all. Hearts double as list votes and "I'm going".
+- Members can have 2 parts up at once. Whoever runs a server can switch that off, reorder parts and take any down. Taking one down hides it and keeps what was said.
+- Covers go through `setServerCover`, which safety-checks them first. They're in the group-pictures bucket, in the folder of whoever uploaded them, so a cover goes away if that account is deleted and the server's color shows instead.
+- Tests: `scripts/server-parts-db.test.mjs` and `src/test/servers.test.tsx`.
