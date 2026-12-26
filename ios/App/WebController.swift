@@ -9,7 +9,7 @@ final class WebController: UIViewController {
         setup.allowsInlineMediaPlayback = true
         setup.mediaTypesRequiringUserActionForPlayback = []
         setup.allowsPictureInPictureMediaPlayback = true
-        setup.applicationNameForUserAgent = "Mobile/15E148 WontchangeApp/2"
+        setup.applicationNameForUserAgent = "Mobile/15E148 WontchangeApp/3"
         setup.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "wontchange")
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = self
@@ -22,12 +22,13 @@ final class WebController: UIViewController {
         view.scrollView.contentInsetAdjustmentBehavior = .never
         return view
     }()
+    private let opening = OpeningView()
     private let spinner = UIActivityIndicatorView(style: .large)
     private lazy var offline = OfflineView { [weak self] in self?.load(self?.wanted ?? Site.home) }
     private var wanted = Site.home
     private var saved: [ObjectIdentifier: URL] = [:]
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { opening.isOver ? .lightContent : .darkContent }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -45,6 +46,11 @@ final class WebController: UIViewController {
         view.addSubview(spinner)
         NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor), spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)])
         offline.isHidden = true
+        opening.frame = view.bounds
+        opening.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        opening.ended = { [weak self] in self?.setNeedsStatusBarAppearanceUpdate() }
+        view.addSubview(opening)
+        opening.play()
         load(wanted)
     }
 
@@ -68,6 +74,7 @@ final class WebController: UIViewController {
         // Going somewhere else before a page finished, or a link that turned into a download, isn't a problem.
         if code == NSURLErrorCancelled || (error as NSError).domain == "WebKitErrorDomain" { return }
         offline.isHidden = false
+        opening.ready()
     }
 
     private func leave(to url: URL) {
@@ -96,7 +103,11 @@ extension WebController: WKNavigationDelegate {
         offline.isHidden = true
         if let url = webView.url { wanted = url }
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { spinner.stopAnimating() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        spinner.stopAnimating()
+        // The page says when it's drawn ("opened"). This is for pages that don't.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.opening.ready() }
+    }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     /// The phone closes the page when it runs out of memory. Coming back to a blank screen is worse than a reload.
@@ -164,6 +175,11 @@ extension WebController: WKScriptMessageHandlerWithReply {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == Site.home.host,
               let act = (message.body as? [String: Any])?["act"] as? String else { return (nil, "Not allowed") }
         switch act {
+        case "opened":
+            // The answer tells the page the intro is over.
+            opening.ready()
+            await opening.finished()
+            return (NSNull(), nil)
         case "alerts": return (await PhoneAlerts.shared.state(), nil)
         case "askAlerts": return (await PhoneAlerts.shared.ask(), nil)
         case "testAlert":

@@ -1,7 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MessagesPanel } from "@/components/wontchange-v6-social";
+import { MessagesPanel, onlyEmoji } from "@/components/wontchange-v6-social";
 import type { Client } from "@/components/wontchange-all-in-one";
 
 const ME = "me-1";
@@ -187,4 +187,20 @@ describe("pinned messages", () => {
     await act(async () => {});
     expect(f.rpc).not.toHaveBeenCalledWith("wc65_react", expect.anything());
   });
+});
+
+describe("the end of the message box", () => {
+  it("is a mic until there's something to send", async () => {
+    await open(fake());
+    expect(screen.getByLabelText("Record voice note")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Send message")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hey" } });
+    expect(screen.getByLabelText("Send message")).toBeEnabled();
+    expect(screen.queryByLabelText("Record voice note")).toBeNull();
+  });
+});
+
+it("only draws a message big when it's one to three emoji", () => {
+  for (const yes of ["❤️", "🔥🔥", "😂 😂 😂", "👍🏽", "👩‍👩‍👧", "🇺🇸"]) expect(onlyEmoji(yes), yes).toBe(true);
+  for (const no of ["", "ok 🔥", "🔥🔥🔥🔥", "123", ":)", "#"]) expect(onlyEmoji(no), no).toBe(false);
 });

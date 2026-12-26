@@ -2,7 +2,7 @@ name: iPhone app
 
 on:
   push:
-    branches: [feature/iphone-app]
+    branches: [feature/iphone-app, feature/clean-chats]
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
@@ -33,8 +33,13 @@ jobs:
       - name: Open it and take a picture
         run: |
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Wontchange.app
-          xcrun simctl launch "$SIM" com.wontchange.app
-          sleep 25
+          # The first open is slow because everything is new. The second is what people see. Film it from before the tap.
+          xcrun simctl launch "$SIM" com.wontchange.app; sleep 25; xcrun simctl terminate "$SIM" com.wontchange.app; sleep 3
+          xcrun simctl io "$SIM" recordVideo --codec=h264 --force open.mov & FILM=$!
+          sleep 4; xcrun simctl launch "$SIM" com.wontchange.app; sleep 14; kill -INT $FILM; wait $FILM || true
+          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null 2>&1
+          ffmpeg -loglevel error -y -i open.mov -vf "fps=4,scale=150:-1,tile=12x5" -frames:v 1 -q:v 5 film.jpg
+          echo "FILM_START"; base64 -b 200 -i film.jpg; echo "FILM_END"
           xcrun simctl io "$SIM" screenshot --type=jpeg app.jpg
           sips -Z 1100 app.jpg
           echo "PICTURE_START"; base64 -b 200 -i app.jpg; echo "PICTURE_END"

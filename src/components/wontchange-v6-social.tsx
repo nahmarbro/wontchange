@@ -163,6 +163,61 @@ const CSS = `
 @keyframes wc84-pop{from{opacity:0;transform:scale(.7)}}
 @keyframes wc84-heart{0%{opacity:0;transform:translate(-50%,50%) scale(.3)}30%,65%{opacity:1;transform:translate(-50%,50%) scale(1)}100%{opacity:0;transform:translate(-50%,-10%) scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.wc6 .wc6-inbox-item,.wc6 .wc6-bubble,.wc6 .wc65-picker{animation:none!important}.wc6 .wc84-heart{display:none}}
+/* v88: chats with less in the way. One soft color for bubbles and fields, no lines, and the extras stay hidden until you ask. */
+.wc6.wc6-chat{--wc88-soft:var(--secondary,#26282f)}
+.wc6.wc6-chat .wc6-inbox>.wc6-row .wc6-icon{border:0;box-shadow:none;background:var(--wc88-soft)}
+.wc6.wc6-chat .wc6-inbox>input{border:0;background:var(--wc88-soft)}
+.wc6.wc6-chat .wc6-tabs{background:transparent;border:0;padding:0;gap:6px;margin:4px 0 2px}
+.wc6.wc6-chat .wc6-tabs button{flex:0 0 auto;min-height:36px;padding:0 16px}
+.wc6.wc6-chat .wc6-tabs button[aria-selected=true]{background:var(--wc6-fg);color:var(--wc6-bg)}
+.wc6.wc6-chat .wc6-inbox-item,.wc6.wc6-chat .wc6-inbox-item[data-unread=true]{background:transparent;min-height:74px;padding:8px 6px}
+.wc6.wc6-chat .wc6-inbox-item:hover,.wc6.wc6-chat .wc6-inbox-item:focus-visible{background:var(--wc88-soft)}
+.wc6.wc6-chat .wc6-inbox-item .wc6-grow{gap:2px}.wc6.wc6-chat .wc6-inbox-item strong{font-size:16px}.wc6.wc6-chat .wc6-inbox-item .wc6-preview{font-size:14px}
+.wc6.wc6-chat .wc6-chat-head{border-bottom:0;background:color-mix(in srgb,var(--wc6-bg) 82%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);z-index:3}
+.wc6.wc6-chat .wc6-chat-head>.wc6-grow{flex:1 1 0}.wc6.wc6-chat .wc6-chat-head h2{line-height:1.15}.wc6.wc6-chat .wc6-chat-head>.wc6-avatar{width:38px;height:38px}
+.wc6 .wc88-tools{display:contents}
+.wc6 .wc88-open{flex:1 0 100%;min-width:0;max-height:min(62dvh,520px);overflow-y:auto;overscroll-behavior:contain;border-radius:22px;background:var(--wc88-soft);padding:12px;animation:wc84-in 220ms cubic-bezier(.2,.8,.3,1)}
+.wc6 .wc88-next{flex:1 0 100%;min-width:0;margin:0;border:0;border-radius:999px;background:var(--wc88-soft);padding:8px 14px}
+.wc6 .wc88-open button{font-size:13px}.wc6 .wc88-open [role=group]{scrollbar-width:none}.wc6 .wc88-open [role=group] button{min-height:36px;padding:0 13px;white-space:nowrap}.wc6 .wc88-open [role=group] button[aria-pressed=true]{background:var(--wc6-fg);color:var(--wc6-bg)}
+.wc6.wc6-chat span.wc6-avatar{background:var(--wc88-soft);font-weight:700}
+.wc6 .wc88-rows{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wc6 .wc88-row{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;height:44px;border:0;border-radius:14px;background:var(--wc6-bg);color:var(--wc6-fg);font-size:13px;font-weight:600;box-shadow:none}
+.wc6 .wc65-pins{border:0;background:transparent;padding:0 12px 6px}.wc6 .wc65-pin{border-radius:14px;padding:7px 6px 7px 12px;background:color-mix(in srgb,var(--wc88-soft) 90%,transparent)}
+.wc6.wc6-chat .wc6-messages{gap:0;padding:8px 12px 12px;overscroll-behavior:contain}
+.wc6 .wc84-day{background:transparent;margin:18px 0 10px;padding:0;color:var(--wc6-muted);font-weight:500}
+.wc6.wc6-chat .wc6-bubble{gap:0;max-width:78%;margin-top:14px}.wc6.wc6-chat .wc84-day+.wc6-bubble{margin-top:0}
+.wc6.wc6-chat .wc6-bubble.grouped{margin-top:3px}
+.wc6.wc6-chat .wc6-bubble-body{width:fit-content;background:var(--wc88-soft);padding:9px 14px;line-height:1.38;border-radius:20px}
+.wc6.wc6-chat .mine .wc6-bubble-body{background:var(--wc6-accent);border-radius:20px}
+.wc6.wc6-chat .wc6-bubble:not(.wc88-end) .wc6-bubble-body,.wc6.wc6-chat .wc6-bubble.grouped:not(.wc88-end) .wc6-bubble-body{border-bottom-left-radius:7px}
+.wc6.wc6-chat .wc6-bubble.grouped .wc6-bubble-body{border-top-left-radius:7px}
+.wc6.wc6-chat .wc6-bubble.mine:not(.wc88-end) .wc6-bubble-body,.wc6.wc6-chat .wc6-bubble.mine.grouped:not(.wc88-end) .wc6-bubble-body{border-radius:20px 20px 7px 20px}
+.wc6.wc6-chat .wc6-bubble.mine.grouped .wc6-bubble-body{border-radius:20px 7px 20px 20px}
+.wc6.wc6-chat .wc6-bubble.mine.grouped:not(.wc88-end) .wc6-bubble-body{border-radius:20px 7px 7px 20px}
+.wc6.wc6-chat .wc88-who{padding-left:36px}.wc6 .wc88-name{padding:0 0 4px 14px;font-weight:600}
+.wc6.wc6-chat .wc88-who .wc6-bubble-body>.wc6-avatar{position:absolute;left:-36px;bottom:0;width:28px;height:28px;font-size:12px;line-height:1;background:var(--wc88-soft);color:var(--wc6-fg)}
+.wc6.wc6-chat .wc6-bubble .wc88-big,.wc6.wc6-chat .wc6-bubble.mine .wc88-big{background:transparent;padding:2px 0;font-size:44px;line-height:1.15}
+.wc6.wc6-chat .wc6-bubble .wc88-photo{padding:0;background:transparent}.wc6 .wc88-photo .wc64-media img,.wc6 .wc88-photo .wc64-media video{margin-top:0;border-radius:inherit}.wc6 .wc88-photo .wc64-media{border-radius:inherit;overflow:hidden}.wc6.wc6-chat .grouped .wc88-photo{margin-top:4px}
+.wc6 .wc64-media img,.wc6 .wc64-media video{border-radius:14px}
+.wc6 .wc65-reactions{position:relative;z-index:1;margin:-7px 8px 2px;gap:3px}
+.wc6 .wc65-chip{padding:0 7px;min-height:26px;line-height:22px;font-size:13px;border:2px solid var(--wc6-bg);background:var(--wc88-soft);color:var(--wc6-fg)}
+.wc6 .wc65-chip[aria-pressed="true"]{border-color:var(--wc6-bg)}
+.wc6 .wc65-quote{border-left-width:2px;padding:1px 8px;opacity:.7}
+.wc6 .wc65-actions{gap:2px;padding:0 4px}.wc6 .wc6-bubble[data-acts=false]:not(:focus-within) .wc65-actions{margin-top:0}
+.wc6 .wc6-bubble[data-last=true][data-acts=false]:not(:focus-within) .wc65-actions{min-height:22px;max-height:22px;opacity:1;gap:0}
+.wc6 .wc6-bubble[data-last=true][data-acts=false]:not(:focus-within) .wc65-act{width:0;min-width:0;padding:0;opacity:0;overflow:hidden}
+.wc6 .wc65-picker{border:0;background:var(--wc88-soft);border-radius:23px;padding:3px 8px;margin:4px 0;color:var(--wc6-fg)}.wc6 .wc65-picker[aria-label^="What"]{border-radius:18px;padding:6px}.wc6 .wc65-picker[aria-label^="What"] button{padding:0 10px}
+.wc6 .wc6-thread>.wc6-error{margin:0;padding:0 18px 10px}
+.wc6 .wc6-emoji{gap:2px}.wc6 .wc65-replying{border:0;margin:0 14px;padding:4px 4px 4px 12px;border-left:2px solid var(--wc6-fg);background:transparent}
+.wc6.wc6-chat .wc6-composer{border:0;background:var(--wc88-soft);margin:4px 10px 10px;padding:4px;gap:0}
+.wc6.wc6-chat .wc6-composer .wc6-icon{width:40px;height:40px}.wc6.wc6-chat .wc6-composer input[aria-label=Message]:focus-visible{outline:0}
+.wc6.wc6-chat .wc6-composer:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--wc6-fg) 35%,transparent)}
+.wc6.wc6-chat .wc6-composer .wc84-send{animation:wc84-pop 200ms cubic-bezier(.2,.9,.3,1.3)}
+.wc6.wc6-chat .wc6-composer .wc88-rec{background:#ff4f9a;color:#000}
+.wc6 .wc6-thread-bg~.wc6-messages .wc84-day{color:#fff;text-shadow:0 1px 3px #000}
+.wc6 .wc6-thread-bg~.wc6-messages .wc65-act{color:#fff}.wc6 .wc6-thread-bg~.wc6-messages .wc6-bubble:not(.mine) .wc6-bubble-body{color:var(--wc6-fg)}
+@media(max-width:640px){.wc6.wc6-chat .wc6-chat-head{flex-wrap:wrap;padding:8px}.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.wc6 .wc88-open,.wc6.wc6-chat .wc6-composer .wc84-send{animation:none}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
   const [cutoutSrc, setCutoutSrc] = useState<string | null>(null);
@@ -1012,6 +1067,8 @@ const dayName = (at: string) => {
   before.setDate(now.getDate() - 1);
   return day.toDateString() === now.toDateString() ? "Today" : day.toDateString() === before.toDateString() ? "Yesterday" : day.toLocaleDateString([], { month: "short", day: "numeric", ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 };
+/** One to three emoji and nothing else. They're drawn big, without a bubble. */
+export const onlyEmoji = (body: string) => { const t = body.replace(/\s/g, ""); return /^(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]{2})/u.test(t) && /^(?:[\u{1F1E6}-\u{1F1FF}]{2}|\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*)*){1,3}$/u.test(t); };
 const REPORT_REASONS = ["Bullying or threats", "Nudity or sexual", "Someone looks under 18", "Spam or scam", "Something else"];
 export function MessagesPanel(
   p: Base & {
@@ -1024,8 +1081,8 @@ export function MessagesPanel(
     onClose?: () => void;
     /** Optional per-conversation layer drawn behind the thread (e.g. the viewer's private background). */
     threadBackground?: (chatId: string) => React.ReactNode;
-    /** Optional compact tools shown under the conversation header (e.g. Notes, background settings). */
-    threadTools?: (chatId: string, kind: string) => React.ReactNode;
+    /** Optional button at the end of the conversation header that opens its settings. `extra` is the pin and move buttons, to show in there. */
+    threadTools?: (chatId: string, kind: string, extra: React.ReactNode) => React.ReactNode;
     /** Optional buttons at the end of a direct message's header (e.g. calling the other person). */
     directActions?: (chatId: string, other: { id: string; label: string; avatarUrl: string | null }) => React.ReactNode;
     /** Sends a report about somebody else's message to the moderators. Without it, there's no report button. */
@@ -1336,6 +1393,55 @@ export function MessagesPanel(
       (x.title || x.member_ids.map((id) => person(id).label).join(" "))
         .toLowerCase()
         .includes(search.toLowerCase()),
+  );
+  const writing = Boolean(draft.trim() || voice || attachment);
+  /** Pin this chat, or move it to the other tab. */
+  const sorting = room && (
+    <>
+      <Button
+        className={p.threadTools ? "wc88-row" : "wc6-icon"}
+        aria-label={room.pinned ? "Unpin conversation" : "Pin conversation"}
+        onClick={() =>
+          void a.run(async () => {
+            const r = await db.from("wc6_chat_preferences").upsert(
+              {
+                chat_id: room.id,
+                user_id: p.currentUserId,
+                folder: room.folder,
+                pinned: !room.pinned,
+              },
+              { onConflict: "user_id,chat_id" },
+            );
+            check(r.error);
+            await loadRooms();
+          })
+        }
+      >
+        <Pin aria-hidden size={18} fill={room.pinned ? "currentColor" : "none"} />{p.threadTools && <span>{room.pinned ? "Unpin chat" : "Pin chat"}</span>}
+      </Button>
+      <Button
+        title={`Move to ${room.folder === "primary" ? "General" : "Primary"}`}
+        aria-label="Move conversation"
+        className={p.threadTools ? "wc88-row" : "wc6-icon"}
+        onClick={() =>
+          void a.run(async () => {
+            const r = await db.from("wc6_chat_preferences").upsert(
+              {
+                chat_id: room.id,
+                user_id: p.currentUserId,
+                folder: room.folder === "primary" ? "general" : "primary",
+                pinned: room.pinned,
+              },
+              { onConflict: "user_id,chat_id" },
+            );
+            check(r.error);
+            await loadRooms();
+          })
+        }
+      >
+        <ArrowLeftRight aria-hidden size={18} />{p.threadTools && <span>Move to {room.folder === "primary" ? "General" : "Primary"}</span>}
+      </Button>
+    </>
   );
   return (
     <div
@@ -1648,56 +1754,13 @@ export function MessagesPanel(
                 const id = room.member_ids.find((x) => x !== p.currentUserId), who = person(id ?? null);
                 return id ? p.directActions?.(room.id, { id, label: who.label, avatarUrl: who.avatarUrl ?? null }) : null;
               })()}
-              <Button
-                className="wc6-icon"
-                aria-label={room.pinned ? "Unpin conversation" : "Pin conversation"}
-                onClick={() =>
-                  void a.run(async () => {
-                    const r = await db.from("wc6_chat_preferences").upsert(
-                      {
-                        chat_id: room.id,
-                        user_id: p.currentUserId,
-                        folder: room.folder,
-                        pinned: !room.pinned,
-                      },
-                      { onConflict: "user_id,chat_id" },
-                    );
-                    check(r.error);
-                    await loadRooms();
-                  })
-                }
-              >
-                <Pin aria-hidden size={18} fill={room.pinned ? "currentColor" : "none"} />
-              </Button>
-              <Button
-                title={`Move to ${room.folder === "primary" ? "General" : "Primary"}`}
-                aria-label="Move conversation"
-                className="wc6-icon"
-                onClick={() =>
-                  void a.run(async () => {
-                    const r = await db.from("wc6_chat_preferences").upsert(
-                      {
-                        chat_id: room.id,
-                        user_id: p.currentUserId,
-                        folder: room.folder === "primary" ? "general" : "primary",
-                        pinned: room.pinned,
-                      },
-                      { onConflict: "user_id,chat_id" },
-                    );
-                    check(r.error);
-                    await loadRooms();
-                  })
-                }
-              >
-                <ArrowLeftRight aria-hidden size={18} />
-              </Button>
+              {p.threadTools ? <React.Fragment key={`tools-${room.id}`}>{p.threadTools(room.id, room.kind, sorting)}</React.Fragment> : sorting}
               {p.onClose && (
                 <Button className="wc6-icon" aria-label="Close messages" onClick={p.onClose}>
                   ×
                 </Button>
               )}
             </header>
-            <React.Fragment key={`tools-${room.id}`}>{p.threadTools?.(room.id, room.kind)}</React.Fragment>
             {pinned.length > 0 && (
               <section className="wc65-pins" aria-label="Pinned messages">
                 {pinned.map((m) => (
@@ -1715,7 +1778,14 @@ export function MessagesPanel(
                 ))}
               </section>
             )}
-            <div className="wc6-messages">
+            <div
+              className="wc6-messages"
+              onLoadCapture={(e) => {
+                // A photo at the end finishes loading after the chat has scrolled down. Keep it in view.
+                const box = e.currentTarget;
+                if ((e.target as HTMLElement).closest(".wc64-media") && box.scrollHeight - box.scrollTop - box.clientHeight < 420) box.scrollTop = box.scrollHeight;
+              }}
+            >
               {older && (
                 <Button
                   className="wc6-action"
@@ -1728,24 +1798,24 @@ export function MessagesPanel(
                   Older messages
                 </Button>
               )}
-              {messages.map((m, i) => (
+              {messages.map((m, i) => {
+                const mine = m.sender_id === p.currentUserId, before = messages[i - 1], next = messages[i + 1];
+                const first = before?.sender_id !== m.sender_id || dayOf(before?.created_at) !== dayOf(m.created_at);
+                const end = next?.sender_id !== m.sender_id || dayOf(next?.created_at) !== dayOf(m.created_at);
+                const bare = !m.voice_path && !replies[m.id], big = bare && !m.attachment_path && onlyEmoji(m.body ?? "");
+                const who = !mine && room.kind === "group";
+                return (
                 <React.Fragment key={m.id}>
                 {dayOf(m.created_at) !== dayOf(messages[i - 1]?.created_at) && <p className="wc84-day">{dayName(m.created_at)}</p>}
                 <div
-                  data-acts={acts === m.id || (i === messages.length - 1 && !acts)}
+                  data-acts={acts === m.id}
+                  data-last={i === messages.length - 1}
                   onClick={(e) => tapped(m, e)}
-                  className={`wc6-bubble ${m.sender_id === p.currentUserId ? "mine" : ""} ${messages[i - 1]?.sender_id === m.sender_id && dayOf(messages[i - 1]?.created_at) === dayOf(m.created_at) ? "grouped" : ""}`}
+                  className={`wc6-bubble ${mine ? "mine" : ""} ${first ? "" : "grouped"} ${end ? "wc88-end" : ""} ${who ? "wc88-who" : ""}`}
                 >
-                  {m.sender_id !== p.currentUserId && messages[i - 1]?.sender_id !== m.sender_id && (
-                    <div className="wc6-row wc6-muted">
-                      <Avatar
-                        label={person(m.sender_id).label}
-                        src={person(m.sender_id).avatarUrl ?? null}
-                      />
-                      @{person(m.sender_id).label}
-                    </div>
-                  )}
-                  <div className="wc6-bubble-body" style={bubbleStyle(lookFor(m.sender_id))}>
+                  {who && first && <span className="wc6-muted wc88-name">@{person(m.sender_id).label}</span>}
+                  <div className={`wc6-bubble-body ${big ? "wc88-big" : bare && m.attachment_path && !m.body?.trim() ? "wc88-photo" : ""}`} style={big ? undefined : bubbleStyle(lookFor(m.sender_id))}>
+                    {who && end && <Avatar label={person(m.sender_id).label} src={person(m.sender_id).avatarUrl ?? null} />}
                     {hearted === m.id && <span aria-hidden className="wc84-heart">❤️</span>}
                     {replies[m.id] && (() => {
                       const quoted = messages.find((x) => x.id === replies[m.id]);
@@ -1780,7 +1850,7 @@ export function MessagesPanel(
                             disabled={a.busy}
                             onClick={() => void react(m, x.e)}
                           >
-                            {x.e} {x.n}
+                            {x.e}{x.n > 1 && ` ${x.n}`}
                           </button>
                         ))}
                       </div>
@@ -1821,7 +1891,8 @@ export function MessagesPanel(
                   )}
                 </div>
                 </React.Fragment>
-              ))}
+                );
+              })}
               <div ref={bottom} />
             </div>
             {emoji && (
@@ -1927,8 +1998,10 @@ export function MessagesPanel(
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
               />
+              {/* One button at the end: a mic until there is something to send. */}
+              {recording || !writing ? (
               <Button
-                className="wc6-icon"
+                className={`wc6-icon ${recording ? "wc88-rec" : ""}`}
                 type="button"
                 aria-label={recording ? "Stop recording" : "Record voice note"}
                 disabled={a.busy || Boolean(attachment)}
@@ -1936,6 +2009,7 @@ export function MessagesPanel(
               >
                 {recording ? <Square aria-hidden size={16} fill="currentColor" /> : <Mic aria-hidden size={20} />}
               </Button>
+              ) : (
               <Button
                 className="wc6-icon wc84-send"
                 aria-label="Send message"
@@ -1944,6 +2018,7 @@ export function MessagesPanel(
               >
                 <ArrowUp aria-hidden size={19} strokeWidth={2.6} />
               </Button>
+              )}
             </form>
             <ErrorLine text={a.error} />
           </>

@@ -418,3 +418,12 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - It isn't signed in. `phoneShareTicket` gives it a signed ticket through the keychain group they share, and `/api/phone-share` (`src/lib/phone-share.server.ts`, caught in `server.ts`) does the rest. No database changes: the screen stands in for the video track in `wc70_people.sent`, with its own `session` and the camera under `was`.
 - Picture only. The phone's own sound would need a custom audio source.
 - It can't be tried on a simulator. Only a real iPhone can broadcast.
+
+## Claude update: cleaner chats, and the app opens on the intro (2026-12-26)
+- Chats (`MessagesPanel`, styles under "v88"): one soft color for bubbles and fields, no divider lines, messages from one person sit together, and names and pictures only show in groups. Everybody's own bubble shape and color still wins. A message of one to three emoji is drawn big without a bubble (`onlyEmoji`).
+- Tapping a message still shows its time, react, reply, pin and report. Only the newest message shows its time without a tap.
+- The header has one "..." button. Pin chat, Move, and everything in `ConversationTools` are in there. `threadTools` gets the pin and move buttons as its third argument.
+- The end of the message box is a mic until there's something to send.
+- The iPhone app plays the intro itself (`ios/App/OpeningView.swift`) from the site's own `intro.css` and `intro-show.js`, on a white launch screen. The site skips its own when the app is `WontchangeApp/3` or newer, posts `opened` when a page is drawn, and gets its answer when the intro is over (`afterIntro` waits for it). Older apps still get the site's intro.
+- The tagline is written twice: `src/lib/intro.ts` and `OpeningView.swift`.
+- Merge the site before sending the app to TestFlight, or the new app plays the intro twice.
