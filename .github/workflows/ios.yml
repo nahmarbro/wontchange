@@ -31,14 +31,9 @@ jobs:
       - name: Open it and take a picture
         run: |
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Wontchange.app
-          # The first open is slow because everything is new. The second is what people see. Film it from before the tap.
-          xcrun simctl launch "$SIM" com.wontchange.app; sleep 25; xcrun simctl terminate "$SIM" com.wontchange.app; sleep 3
-          now() { python3 -c 'import time; print(int(time.time()*1000))'; }
-          # Taking pictures starts first, so none of the opening is missed.
-          mkdir -p film; T0=$(now)
-          (for N in $(seq 10 45); do xcrun simctl io "$SIM" screenshot --type=jpeg "film/$N.jpg" >/dev/null 2>&1; echo "$N $(( $(now) - T0 ))"; done) & FILM=$!
-          sleep 2; echo "TAP $(( $(now) - T0 ))"; xcrun simctl launch "$SIM" com.wontchange.app; wait $FILM
-          for F in film/*.jpg; do sips -Z 420 -s formatOptions 45 "$F" >/dev/null; echo "SHOT_START $F"; base64 -b 200 -i "$F"; echo "SHOT_END"; done
+          # The first seconds, taken by OpeningTests. simctl's own screenshots are too slow to catch them.
+          for F in /tmp/opening/*.jpg; do echo "SHOT_START $F"; base64 -b 200 -i "$F"; echo "SHOT_END"; done
+          xcrun simctl launch "$SIM" com.wontchange.app; sleep 25
           xcrun simctl io "$SIM" screenshot --type=jpeg app.jpg
           sips -Z 1100 app.jpg
           echo "PICTURE_START"; base64 -b 200 -i app.jpg; echo "PICTURE_END"
