@@ -11,7 +11,7 @@ settings:
     DEVELOPMENT_TEAM: RKV7ABKX49
 packages:
   # Google's own WebRTC, built for iPhones. Pinned, because the memory it needs changes between versions.
-  WebRTC: { url: "https://github.com/stasel/WebRTC", exactVersion: 141.0.0 }
+  WebRTC: { url: "https://github.com/stasel/WebRTC", exactVersion: 150.0.0 }
 targets:
   Wontchange:
     type: application
