@@ -26,6 +26,7 @@ final class WebController: UIViewController {
     private let spinner = UIActivityIndicatorView(style: .large)
     private lazy var offline = OfflineView { [weak self] in self?.load(self?.wanted ?? Site.home) }
     private var wanted = Site.home
+    private var begun = false
     private var saved: [ObjectIdentifier: URL] = [:]
 
     override var preferredStatusBarStyle: UIStatusBarStyle { opening.isOver ? .lightContent : .darkContent }
@@ -50,15 +51,23 @@ final class WebController: UIViewController {
         opening.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         opening.ended = { [weak self] in self?.setNeedsStatusBarAppearanceUpdate() }
         view.addSubview(opening)
+        // The intro goes first, so loading the site doesn't make it stutter. It's never held up for more than a second.
+        opening.began = { [weak self] in self?.begin() }
         opening.play()
-        load(wanted)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.begin() }
     }
 
     /// Opens a page from an alert or a shortcut.
     func open(_ path: String) {
         guard let url = Site.page(path) else { return }
         wanted = url
-        if isViewLoaded { load(url) }
+        if begun { load(url) }
+    }
+
+    private func begin() {
+        if begun { return }
+        begun = true
+        load(wanted)
     }
 
     private func load(_ url: URL) {

@@ -4,6 +4,8 @@ import WebKit
 /// The intro, played from inside the app the moment it opens, while the site loads underneath.
 /// It's the site's own intro: intro.css and intro-show.js come from src/lib (see project.yml), so a change there changes both.
 final class OpeningView: UIView {
+    /// The first dots are on screen.
+    var began: () -> Void = {}
     /// Fades by itself, then calls this.
     var ended: () -> Void = {}
     private(set) var isOver = false
@@ -62,6 +64,7 @@ final class OpeningView: UIView {
             shown = true
             backgroundColor = .clear // so the site shows through while it fades
             if siteReady { ready() }
+            began()
         } else if word == "done" { end() }
     }
 
