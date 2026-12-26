@@ -1,3 +1,4 @@
+import { blocksChanged } from "@/lib/blocks";
 import { NotATabError } from "@/lib/screen-share";
 import { circleFirst, circleQuery, circleSet } from "@/lib/circle";
 import { useEffect, useRef, useState } from "react";
@@ -236,7 +237,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
     takeOff: (user) => work.mutate(() => takeOffLive({ data: { liveId, userId: user } })),
     remove: (user, block) => work.mutate(async () => {
       await takeOffLive({ data: { liveId, userId: user, remove: true } });
-      if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); }
+      if (block) { const r = await supabase.from("wc3_blocks").insert({ blocker_id: userId, blocked_id: user }); if (r.error && r.error.code !== "23505") throw new Error("They're out of the live, but blocking didn't work. Block them from their profile."); blocksChanged(); }
     }),
     setQuiet: room.setQuiet,
     playSound: (id) => { void room.playSound(id).catch(() => problem(new Error("That sound didn't play. Try again."))); },

@@ -13,17 +13,17 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient;
 }
 /** The person who added the song, or the people who run the app. */
-async function mayChange(db: SupabaseClient, trackId: string, userId: string) {
+async function mayChange(db: SupabaseClient, trackId: string, userId: string, what = "change its cover") {
   const [track, profile] = await Promise.all([
     db.from("wc3_tracks").select("title, uploader_id").eq("id", trackId).maybeSingle(),
     db.from("profiles").select("suspended").eq("id", userId).maybeSingle(),
   ]);
-  if (track.error || profile.error) throw new Error("Couldn't save the cover. Try again.");
+  if (track.error || profile.error) throw new Error("That didn't work. Try again.");
   if (!profile.data || profile.data.suspended) throw new Error("Your account can't do that right now.");
   if (!track.data) throw new Error("That song isn't in the library anymore.");
   if (track.data.uploader_id !== userId) {
     const boss = await db.rpc("wc70_is_owner", { p_user: userId });
-    if (boss.error || boss.data !== true) throw new Error("Only the person who added this song can change its cover.");
+    if (boss.error || boss.data !== true) throw new Error(`Only the person who added this song can ${what}.`);
   }
   return track.data.title as string;
 }
@@ -46,6 +46,21 @@ export const setTrackCover = createServerFn({ method: "POST" })
     const saved = await db.from("wc85_track_covers").upsert({ track_id: data.trackId, path, added_by: context.userId, updated_at: new Date().toISOString() }, { onConflict: "track_id" });
     if (saved.error) { await files.remove([path]).catch(() => undefined); throw new Error("Couldn't save the cover. Try again."); }
     if (before) await files.remove([before]).catch(() => undefined);
+    return { ok: true as const };
+  });
+
+/** Takes a song out of the library for good: the person who added it, or the people who run the app. */
+export const removeTrack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => song.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    await mayChange(db, data.trackId, context.userId, "take it down");
+    const cover = await oldPath(db, data.trackId);
+    const gone = await db.from("wc3_tracks").delete().eq("id", data.trackId).select("storage_path").maybeSingle();
+    if (gone.error || !gone.data) throw new Error("Couldn't take that song down. Try again.");
+    await db.storage.from("wc3-music").remove([gone.data.storage_path as string]).catch(() => undefined);
+    if (cover) await db.storage.from(COVER_BUCKET).remove([cover]).catch(() => undefined);
     return { ok: true as const };
   });
 

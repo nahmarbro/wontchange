@@ -24,6 +24,10 @@ describe("the cover", () => {
     expect(coverFor("revealing", adult)).toBe("tap");
     expect(coverFor("drugs", adult)).toBe("tap");
     expect(coverFor("revealing", { ...adult, revealing: true })).toBe("open");
+    // Inside the iPhone app, only the website can turn revealing ones on.
+    expect(coverFor("revealing", adult, true)).toBe("site");
+    expect(coverFor("drugs", adult, true)).toBe("tap");
+    expect(coverFor("revealing", { ...adult, revealing: true }, true)).toBe("open");
   });
   it("blurs until it's tapped", async () => {
     mine({ adult: true, revealing: false, drugs: false }); show(photo());
@@ -54,7 +58,7 @@ it("saves the setting, and locks the revealing one inside the app", async () => 
   await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("wc102_show", { p_revealing: true, p_drugs: true }));
   cleanup(); (window as any).webkit = { messageHandlers: { wontchange: { postMessage: vi.fn() } } };
   show(<BlurSettings userId="me" />);
-  await waitFor(() => expect(screen.getByRole("switch", { name: "Show hard drugs" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Show drug-related photos" })).toBeEnabled());
   expect(screen.getByRole("switch", { name: "Show revealing photos" })).toBeDisabled();
 });
 

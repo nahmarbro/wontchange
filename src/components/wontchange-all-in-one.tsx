@@ -5,6 +5,7 @@
 // only the explicitly requested phone safe-area and personal-theme controls.
 // Support: wewontchange@yahoo.com
 // ============================================================================
+import { blocksChanged } from "@/lib/blocks";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StaffIdentity } from "./wontchange-v5-staff";
 import { hasLeaked, LEAKED } from "../lib/leaked-password";
@@ -1822,7 +1823,6 @@ function AccountSettingsPanel_impl({
   const [allowDms, setAllowDms] = useState("everyone");
   const [privatePins, setPrivatePins] = useState(false);
   const [emailNotifs, setEmailNotifs] = useState(true);
-  const [confirmDelete, setConfirmDelete] = useState("");
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
@@ -1848,14 +1848,6 @@ function AccountSettingsPanel_impl({
       email_notifications: emailNotifs,
     });
     setMsg("Settings saved.");
-  }
-
-  async function requestDelete() {
-    if (confirmDelete.trim().toUpperCase() !== "DELETE") return setMsg('Type "DELETE" to confirm.');
-    await supabase
-      .from("account_deletion_requests")
-      .insert({ user_id: currentUserId, reason: "User requested" });
-    setMsg("Account deletion requested.");
   }
 
   return (
@@ -1905,31 +1897,6 @@ function AccountSettingsPanel_impl({
       >
         Contact Support (wewontchange@yahoo.com)
       </a>
-      <div
-        style={{
-          borderTop: "1px solid rgba(255,255,255,0.14)",
-          paddingTop: 8,
-          display: "grid",
-          gap: 6,
-        }}
-      >
-        <div style={{ fontSize: 11, color: "#f87171" }}>
-          DELETE ACCOUNT (type DELETE to confirm)
-        </div>
-        <input
-          value={confirmDelete}
-          onChange={(e) => setConfirmDelete(e.target.value)}
-          placeholder="Type DELETE"
-          style={inputStyle}
-        />
-        <button
-          type="button"
-          onClick={requestDelete}
-          style={{ ...btnStyle, borderColor: "#f87171", color: "#f87171" }}
-        >
-          Delete My Account
-        </button>
-      </div>
       {msg && <div style={{ fontSize: 11 }}>{msg}</div>}
     </div>
   );
@@ -2344,6 +2311,7 @@ function BlockButton_impl({
             .insert({ blocker_id: currentUserId, blocked_id: targetUserId });
       if (result.error) throw result.error;
       setBlocked(!blocked);
+      blocksChanged();
       onChange?.(!blocked);
     } catch (err) {
       setError(kitError(err, "Block could not be saved."));

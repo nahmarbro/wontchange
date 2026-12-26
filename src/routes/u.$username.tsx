@@ -1,3 +1,5 @@
+import { ReportForm } from "@/components/ReportForm";
+import { useUnblocked } from "@/lib/blocks";
 import { ModCrown } from "@/components/StaffPicks";
 import { BroughtBadges, CircleButton } from "@/components/Circle";
 import { createFileRoute, notFound, Link, type ErrorComponentProps } from "@tanstack/react-router";
@@ -97,8 +99,10 @@ function ProfilePage() {
   const pick = useLookPick(p?.id), first = pick?.tab === "guestbook" && !user ? "posts" : pick?.tab ?? "posts";
   useEffect(() => { setTab(first); setEra(null); }, [u, first]);
   const look = useAnyLook()(p?.id);
-  const { data: posts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
-  const { data: stories = [] } = useQuery(storiesQuery(u));
+  const { blocked, keep } = useUnblocked();
+  const { data: allPosts = [], isPending: postsPending } = useQuery(feedQuery({ username: u }));
+  const { data: allStories = [] } = useQuery(storiesQuery(u));
+  const posts = keep(allPosts, (post) => post.author.id), stories = keep(allStories, (post) => post.author.id);
   const { data: extras } = useQuery(profileExtrasQuery(u));
   const backgroundUrl = era ? era.background_url : extras?.background_url;
   const style = useProfileStyle(p?.id ?? "").data;
@@ -113,9 +117,11 @@ function ProfilePage() {
   const moderate = useServerFn(wc3Moderate);
   const moderateAction: ModerateCallback = (payload) => moderate({ data: payload });
   const report = useServerFn(reportContent);
+  const [reporting, setReporting] = useState(false);
   const send = useMutation({
     mutationFn: (reason: string) => report({ data: { profileId: p?.id ?? "", reason } }),
-    onSuccess: () => toast.success("Thanks. A moderator will review this profile."),
+    onSuccess: () => { setReporting(false); toast.success("Thanks. A moderator will review this profile."); },
+    onError: () => { toast.error("Couldn't send the report. Try again."); },
   });
   if (!p) return null;
   const accountGuards =
@@ -230,10 +236,8 @@ function ProfilePage() {
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      const r = prompt("Why are you reporting this profile?");
-                      if (r?.trim()) send.mutate(r.trim());
-                    }}
+                    aria-expanded={reporting}
+                    onClick={() => setReporting((v) => !v)}
                     className="min-h-9 rounded-full border border-border px-4 text-xs font-bold"
                   >
                     Report profile
@@ -248,6 +252,7 @@ function ProfilePage() {
                     }}
                   />
                 </div>
+                {reporting && <ReportForm busy={send.isPending} onSend={(reason) => send.mutate(reason)} onCancel={() => setReporting(false)} />}
               </> : null}
             />
             {ownProfile && !era && <DuoRequests userId={p.id} />}
@@ -277,7 +282,7 @@ function ProfilePage() {
             <ProfilePosts posts={posts} view={view} list={(era?.layout ?? style?.layout) === "list"} backdrop={!!backgroundUrl} theme={theme} />
             {postsPending && <p className="mt-4 text-sm text-muted-foreground">Loading posts…</p>}
             {!postsPending && posts.length === 0 && (
-              <p className="mt-6 text-sm text-muted-foreground">No posts yet.</p>
+              <p className="mt-6 text-sm text-muted-foreground">{blocked.has(p.id) ? "You can't see each other's posts because one of you blocked the other." : "No posts yet."}</p>
             )}
           </>
         )}

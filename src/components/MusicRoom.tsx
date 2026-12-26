@@ -6,7 +6,10 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import { COVER_BUCKET, squareCover } from "@/lib/track-covers";
-import { removeTrackCover, setTrackCover } from "@/lib/track-covers.functions";
+import { ReportForm } from "@/components/ReportForm";
+import { useUnblockedFor } from "@/lib/blocks";
+import { reportContent } from "@/lib/posts.functions";
+import { removeTrack, removeTrackCover, setTrackCover } from "@/lib/track-covers.functions";
 import { CLIP_SECONDS, clipEnded, clipLength } from "@/lib/song-clip";
 import { useLookOf } from "@/lib/owner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -144,7 +147,17 @@ export function MusicRoom({ userId }: { userId: string | null }) {
     getNextPageParam: (last, pages) => (last.length === PAGE ? pages.length * PAGE : undefined),
   });
   // The list has the newest cover, so the song that's playing takes it from there.
-  const songs = list.data?.pages.flat() ?? [], now = songs.find((s) => s.id === picked?.id) ?? picked, top = now ?? songs[0] ?? null;
+  const { keep } = useUnblockedFor(userId);
+  const songs = keep(list.data?.pages.flat() ?? [], (s) => s.uploader_id), now = songs.find((s) => s.id === picked?.id) ?? picked, top = now ?? songs[0] ?? null;
+  const [asking, setAsking] = useState<string | null>(null);
+  const report = useMutation({
+    mutationFn: ({ song, why }: { song: Song; why: string }) => reportContent({ data: { profileId: song.uploader_id!, reason: `${why} (their song "${song.title.slice(0, 80)}" in the music library, ${song.id})` } }),
+    onSuccess: () => { setAsking(null); toast.success("Thanks. A moderator will check that song."); }, onError: problem,
+  });
+  const takeDown = useMutation({
+    mutationFn: (song: Song) => removeTrack({ data: { trackId: song.id } }),
+    onSuccess: (_, song) => { if (picked?.id === song.id) { wanted.current = null; audio.current?.pause(); setNow(null); } toast.success("That song is gone."); void qc.invalidateQueries({ queryKey: ["music-room"] }); }, onError: problem,
+  });
   const save = useMutation({
     mutationFn: async (song: Song) => {
       const on = saved.includes(song.id), table = supabase.from("wc6_music_saves" as never);
@@ -231,6 +244,10 @@ export function MusicRoom({ userId }: { userId: string | null }) {
                 <p className="min-w-0 flex-1 text-sm"><span className="block truncate font-bold">{s.title}</span><span className="block truncate text-xs text-muted-foreground">{s.artist || "Unknown artist"}</span></p>
                 {userId && <button type="button" aria-label={`${saved.includes(s.id) ? "Unsave" : "Save"} ${s.title}`} aria-pressed={saved.includes(s.id)} disabled={save.isPending} onClick={() => save.mutate(s)} className="grid size-10 shrink-0 place-items-center rounded-full transition-transform active:scale-90"><Bookmark aria-hidden className={`size-[18px] ${saved.includes(s.id) ? "fill-current" : ""}`} /></button>}
               </div>
+              {userId && (runsApp || s.uploader_id === userId
+                ? <button type="button" aria-label={`Take down ${s.title}`} disabled={takeDown.isPending} onClick={() => { if (confirm(`Take down "${s.title}" for good? It comes off every post that uses it.`)) takeDown.mutate(s); }} className="min-h-9 text-xs text-muted-foreground underline">Take down</button>
+                : s.uploader_id && <button type="button" aria-label={`Report ${s.title}`} aria-expanded={asking === s.id} onClick={() => setAsking(asking === s.id ? null : s.id)} className="min-h-9 text-xs text-muted-foreground underline">Report</button>)}
+              {asking === s.id && <ReportForm busy={report.isPending} onCancel={() => setAsking(null)} onSend={(why) => report.mutate({ song: s, why })} />}
             </li>
           );
         })}

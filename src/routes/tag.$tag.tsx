@@ -1,3 +1,4 @@
+import { useUnblocked } from "@/lib/blocks";
 import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { feedQuery } from "@/lib/posts";
@@ -22,7 +23,8 @@ export const Route = createFileRoute("/tag/$tag")({
 
 function TagPage() {
   const { tag } = Route.useParams();
-  const { data } = useSuspenseQuery(feedQuery({ tag: tag.toLowerCase() }));
+  const { keep } = useUnblocked();
+  const data = keep(useSuspenseQuery(feedQuery({ tag: tag.toLowerCase() })).data, (p) => p.author.id);
   return (
     <main className="mx-auto max-w-6xl px-5 py-10 sm:px-12">
       <h1 className="break-all font-display text-5xl font-extrabold tracking-tight">#{tag.toUpperCase()}</h1>

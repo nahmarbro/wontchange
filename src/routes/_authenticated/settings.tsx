@@ -12,6 +12,7 @@ import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { BlurSettings } from "@/components/BlurCover";
 import { AccountSettingsPanel } from "@/components/wontchange-addons-kit";
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { SongClip } from "@/components/SongClip";
 import { cutSong } from "@/lib/song-clip";
 import { MusicSelection } from "@/components/social-kit";
@@ -350,9 +351,10 @@ function Settings() {
             {section === "account" && (
               <>
       <div className="mt-6">
-        <AccountSettingsPanel supabase={supabase} currentUserId={userId} onAccountDeleted={() => { window.location.href = "/"; }} />
+        <AccountSettingsPanel supabase={supabase} currentUserId={userId} />
       </div>
       {phoneRecoveryAvailable && <PhoneVerification client={supabase} Button={Button} />}
+      <div className="mt-10 max-w-md border-t border-border pt-6"><DeleteAccount /></div>
               </>
             )}
           </div>

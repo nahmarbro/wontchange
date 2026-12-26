@@ -33,7 +33,7 @@ export function FitBattle({ userId }: { userId: string }) {
       {t && (
         <>
           <p className="mt-2 text-sm text-muted-foreground">
-            {t.isParticipant ? "You're in this one, so you can't vote. Watch the votes come in." : t.myVote ? "Thanks for voting. The battle resets at midnight UTC." : "Which fit wins? Tap a photo to see all of it."}
+            {t.isParticipant ? "You're in this one, so you can't vote. Watch the votes come in." : t.myVote ? "Thanks for voting. The battle resets at midnight UTC." : "Which outfit is put together better? Vote on the clothes, not the person. Tap a photo to see all of it."}
           </p>
           <div className="relative mt-4 grid grid-cols-2 overflow-hidden rounded-3xl ring-1 ring-foreground/15">
             {(["a", "b"] as const).map((side) => {

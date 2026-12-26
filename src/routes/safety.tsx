@@ -19,7 +19,8 @@ const RULES = [
   ["No hate.", "Racism, sexism, homophobia, transphobia, religious hate, slurs and discrimination of any kind are not allowed."],
   ["No bullying.", "Don't insult, threaten, embarrass or pile on anyone. Never tell someone to hurt themselves. Jokes and swearing are okay. Going after someone, or not stopping when they ask, isn't."],
   ["18 and older only.", "If you're under 18, you can't have an account. If you think somebody is, report them."],
-  ["Know the line.", "Guns you legally own, smoking, drugs in a picture, fashion, art and fake blood are fine. Sexy photos are fine, and very revealing ones get blurred. No nudity, porn or sex acts, nobody who looks under 18, no real gore or threats, and no selling drugs or weapons or pushing anyone to use them."],
+  ["Know the line.", "Fashion, art and dark styles are welcome. Don't sell, promote or encourage drugs, tobacco, heavy drinking or weapons, and don't show anyone how to get or use them. Close-ups of hard drugs and very revealing photos get covered. No nudity, porn or sex acts, nobody who looks under 18, and no real gore or threats."],
+  ["Use what's yours.", "Only share music, photos and videos you made or have permission to use. If somebody shared your work without asking, report it or email us and we'll take it down."],
   ["Stay private.", "Never share your address, school, phone number or passwords. Never meet someone from the internet alone. If someone asks you to keep secrets that scare you, tell someone you trust and report them."],
   ["Be kind.", "Treat everyone with kindness, fairness and respect — that's what WONTCHANGE is about."],
 ];
@@ -28,7 +29,7 @@ function Safety() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-14 sm:px-12">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">SAFE HERE.</h1>
-      <p className="mt-4 text-sm text-muted-foreground">Every post, story, photo, video, song and profile is checked before anyone else sees it.</p>
+      <p className="mt-4 text-sm text-muted-foreground">Posts, stories, photos, videos and profiles are checked before anyone else sees them.</p>
       <ol className="mt-10 space-y-6">
         {RULES.map(([t, d], i) => (
           <li key={t} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
@@ -41,13 +42,18 @@ function Safety() {
         <h2 className="font-display text-lg font-bold tracking-wider">HOW WE KEEP YOU SAFE</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
           <li>Words are screened for slurs, bullying and grooming — even when letters are swapped to hide them.</li>
-          <li>Photos, videos and music are reviewed by an automatic safety checker before they go live.</li>
+          <li>Photos, videos and songs on posts and profiles are reviewed by AI from Google and Cloudflare before they go live. Songs in the shared music library are checked when somebody reports them.</li>
           <li>Songs in posts, stories, notes, profiles and the music page play for 30 seconds at most. Only share music you have the rights to.</li>
           <li>Anything the checker isn't sure about waits for a human moderator.</li>
           <li>Repeated or serious problems pause the account automatically.</li>
           <li>The owner of WONTCHANGE can join any live to help or keep it safe, including friends lives. Everyone in it always sees when that happens.</li>
-          <li>Tap the flag on any post to report it. Reports about children hide the post right away.</li>
+          <li>You can report posts, profiles, songs, messages and lives. Reports about children hide the post right away.</li>
+          <li>You can block anyone from their profile or their posts. Their posts disappear for you, and yours disappear for them.</li>
         </ul>
+      </section>
+      <section id="contact" className="mt-6 border border-border p-6 text-sm">
+        <h2 className="font-bold">Contact us</h2>
+        <p className="mt-2 text-muted-foreground">Questions, reports, or somebody used your work without asking? Email <a className="underline" href="mailto:wewontchange@yahoo.com">wewontchange@yahoo.com</a>. For music or photos, include a link to it and tell us it's yours.</p>
       </section>
       <section id="private-photos" className="mt-6 border border-border p-6 text-sm">
         <h2 className="font-bold">A private photo of you was shared without your permission?</h2>

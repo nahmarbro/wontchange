@@ -17,10 +17,10 @@ function Cover({ why, video, by, small, children }: { why: BlurWhy; video: boole
   const { user } = useUser();
   const shown = useQuery(shownQuery(user?.id ?? "")).data ?? HIDDEN;
   const [open, setOpen] = useState(false);
-  const cover = coverFor(why, shown);
+  const cover = coverFor(why, shown, inPhoneApp());
   if (cover === "open" || (open && cover === "tap") || (user && user.id === by)) return <>{children}</>;
-  const name = why === "revealing" ? "Revealing" : "Drugs";
-  const help = !user ? "Sign in to see this. 18 and older only." : cover === "tap" ? null : "Only for people 18 and older.";
+  const name = why === "revealing" ? "Revealing" : "Sensitive";
+  const help = !user ? "Sign in to see this. 18 and older only." : cover === "tap" ? null : cover === "site" ? "Hidden in the app. You can change that in Settings on the Wontchange website." : "Only for people 18 and older.";
   return (
     <span className={`relative block overflow-hidden bg-neutral-900 ${small ? "size-full" : ""}`}>
       {/* A video would still play its sound, and someone signed out shouldn't be sent the picture at all. */}
@@ -39,7 +39,7 @@ function Cover({ why, video, by, small, children }: { why: BlurWhy; video: boole
 
 const ROWS: [BlurWhy, string, string][] = [
   ["revealing", "Show revealing photos", "Very revealing photos and videos won't be blurred."],
-  ["drugs", "Show hard drugs", "Close-ups of hard drugs won't be blurred."],
+  ["drugs", "Show drug-related photos", "Photos that show hard drugs won't be blurred."],
 ];
 /** Settings > Sensitive photos. */
 export function BlurSettings({ userId }: { userId: string }) {

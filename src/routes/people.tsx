@@ -1,3 +1,4 @@
+import { useUnblocked } from "@/lib/blocks";
 import { createFileRoute, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -69,7 +70,8 @@ function People() {
   const ids = useMemo(() => new Set(follows.data), [follows.data]);
   // Nothing to press until we know who you follow.
   const follow = me && follows.data ? { ids, toggle: (id: string) => set.mutate({ id, on: !ids.has(id) }) } : null;
-  const members = useMemo(() => data.filter((m) => !m.suspended), [data]);
+  const { keep } = useUnblocked();
+  const members = useMemo(() => keep(data.filter((m) => !m.suspended), (m) => m.id), [data, keep]);
   const pile = useMemo(() => todaysOrder(members.filter((m) => m.id !== me), new Date().toISOString().slice(0, 10)), [members, me]);
   const live = lives.data ?? {};
   const term = q.trim().replace(/^@/, "").toLowerCase();

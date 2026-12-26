@@ -1,3 +1,4 @@
+import { useUnblocked } from "@/lib/blocks";
 import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -71,7 +72,8 @@ function WeekDots({ endsAt }: { endsAt: Date }) {
 
 export function ChallengeCard({ challenge, userId = null }: { challenge: Challenge; userId?: string | null }) {
   const posts = useQuery(feedQuery({ tag: challenge.tag }));
-  const entries = posts.data ?? [];
+  const { keep } = useUnblocked();
+  const entries = keep(posts.data ?? [], (p) => p.author.id);
   const [joining, setJoining] = useState(false);
   return (
     <section aria-label={`${challenge.kind} challenge`} className="mt-8">
