@@ -14,7 +14,7 @@ jobs:
     # Two kinds of Mac, because GitHub sometimes has none of the newer ones free.
     strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults: { run: { working-directory: ios } }
     steps:
       - uses: actions/checkout@v4
@@ -28,20 +28,21 @@ jobs:
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
       - name: Build and test
         run: set -o pipefail; xcodebuild test -project Wontchange.xcodeproj -scheme Wontchange -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning:|Test Case|TEST|BUILD" 
-      - name: Build for a real iPhone, unsigned
-        run: set -o pipefail; xcodebuild build -project Wontchange.xcodeproj -scheme Wontchange -configuration Release -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
       - name: Open it and take a picture
         run: |
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Wontchange.app
           # The first open is slow because everything is new. The second is what people see. Film it from before the tap.
           xcrun simctl launch "$SIM" com.wontchange.app; sleep 25; xcrun simctl terminate "$SIM" com.wontchange.app; sleep 3
-          xcrun simctl io "$SIM" recordVideo --codec=h264 --force open.mov & FILM=$!
-          sleep 4; xcrun simctl launch "$SIM" com.wontchange.app; sleep 14; kill -INT $FILM; wait $FILM || true
-          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null 2>&1
-          ffmpeg -loglevel error -y -i open.mov -vf "fps=4,scale=150:-1,tile=12x5" -frames:v 1 -q:v 5 film.jpg
-          echo "FILM_START"; base64 -b 200 -i film.jpg; echo "FILM_END"
+          now() { python3 -c 'import time; print(int(time.time()*1000))'; }
+          # Taking pictures starts first, so none of the opening is missed.
+          mkdir -p film; T0=$(now)
+          (for N in $(seq 10 45); do xcrun simctl io "$SIM" screenshot --type=jpeg "film/$N.jpg" >/dev/null 2>&1; echo "$N $(( $(now) - T0 ))"; done) & FILM=$!
+          sleep 2; echo "TAP $(( $(now) - T0 ))"; xcrun simctl launch "$SIM" com.wontchange.app; wait $FILM
+          for F in film/*.jpg; do sips -Z 420 -s formatOptions 45 "$F" >/dev/null; echo "SHOT_START $F"; base64 -b 200 -i "$F"; echo "SHOT_END"; done
           xcrun simctl io "$SIM" screenshot --type=jpeg app.jpg
           sips -Z 1100 app.jpg
           echo "PICTURE_START"; base64 -b 200 -i app.jpg; echo "PICTURE_END"
+      - name: Build for a real iPhone, unsigned
+        run: set -o pipefail; xcodebuild build -project Wontchange.xcodeproj -scheme Wontchange -configuration Release -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
       - uses: actions/upload-artifact@v4
         with: { name: "iphone-screenshot-${{ matrix.mac }}", path: ios/app.jpg }
