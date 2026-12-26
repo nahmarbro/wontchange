@@ -4,6 +4,10 @@ import { BasicBadge } from "./BasicBadge";
 import { CustomVerificationBadge } from "./wontchange-v63-badges";
 import { frameClass, lookColor, ownerOfPicture, useLookPick, type LookPick } from "@/lib/looks";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+
+/** Profiles save a picture as "their-id/file". Lists that come straight from the database still have that, so it becomes a real link here. */
+const pictureLink = (src: string | null) => (src && /^[0-9a-f]{8}-[0-9a-f-]{27}\//.test(src) ? supabase.storage.from("avatars").getPublicUrl(src).data.publicUrl : src);
 
 export function VerifiedBadge({ className, userId, initialUrl }: { className?: string; userId?: string; initialUrl?: string }) {
   const fallback = <BasicBadge className={className} />;
@@ -11,7 +15,7 @@ export function VerifiedBadge({ className, userId, initialUrl }: { className?: s
 }
 
 export function ProfileAvatar({
-  src,
+  src: picture,
   name,
   className,
   blendWithBackdrop = false,
@@ -24,6 +28,7 @@ export function ProfileAvatar({
   className?: string;
   blendWithBackdrop?: boolean;
 }) {
+  const src = pictureLink(picture);
   const [transparentSrc, setTransparentSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   useEffect(() => {

@@ -437,3 +437,4 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Members can have 2 parts up at once. Whoever runs a server can switch that off, reorder parts and take any down. Taking one down hides it and keeps what was said.
 - Covers go through `setServerCover`, which safety-checks them first. They're in the group-pictures bucket, in the folder of whoever uploaded them, so a cover goes away if that account is deleted and the server's color shows instead.
 - Tests: `scripts/server-parts-db.test.mjs` and `src/test/servers.test.tsx`.
+- Fixed after (branch fix/server-faces): lists straight from the database (servers, Circle, invites, Backstage) carry a picture's saved path, not a link. `ProfileAvatar` turns that into a link itself now, so don't draw a saved `avatar_url` with a plain `<img>`.

@@ -14,7 +14,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc, storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://cdn.test/avatars/${p}` } }) }) } } }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: h.db, storage: { from: () => ({ remove: h.remove, createSignedUrls: async (paths: string[]) => ({ data: paths.map((path) => ({ path, signedUrl: `https://x.test/${path}` })) }) }) } } }));
 vi.mock("@/lib/moderation.server", () => ({ moderate: h.moderate }));
 vi.mock("@/lib/chat-background-review.server", () => ({ readBackgroundForReview: h.read }));
@@ -185,4 +185,18 @@ it("lets a member add a part, but not news, and offers nothing when that's off",
   show(<ServerRoom slug="skate" userId={ME} />);
   await screen.findByRole("button", { name: "talk" });
   expect(screen.queryByRole("button", { name: "Add a part" })).toBeNull();
+});
+it("shows profile pictures in the chat, on the front and in the members list", async () => {
+  const face = (id: string) => ({ ...who(id), avatar_url: `${ME}/${id}.jpeg` }), link = (id: string) => `https://cdn.test/avatars/${ME}/${id}.jpeg`;
+  const said = { ...msg("hello"), by: face("bo") };
+  db({ wc91_read: [said], wc104_home: { [CH]: [said] } });
+  h.rpc.mockResolvedValue({ data: server({ people: [{ ...face("cy"), role: "member", rank: 1, muted: false }] }), error: null });
+  show(<ServerRoom slug="skate" userId={ME} />);
+  expect((await screen.findByAltText("bo's profile picture")).getAttribute("src")).toBe(link("bo"));
+  fireEvent.click(screen.getByRole("button", { name: "talk" }));
+  await screen.findByRole("list", { name: "#talk" });
+  expect((await screen.findByAltText("bo's profile picture")).getAttribute("src")).toBe(link("bo"));
+  fireEvent.click(screen.getByRole("button", { name: /members/ }));
+  const members = screen.getByRole("region", { name: "Members" });
+  expect(members.querySelector("img")?.getAttribute("src")).toBe(link("cy"));
 });
