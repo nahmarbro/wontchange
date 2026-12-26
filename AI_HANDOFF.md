@@ -427,3 +427,6 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - The iPhone app plays the intro itself (`ios/App/OpeningView.swift`) from the site's own `intro.css` and `intro-show.js`, on a white launch screen. The site skips its own when the app is `WontchangeApp/3` or newer, posts `opened` when a page is drawn, and gets its answer when the intro is over (`afterIntro` waits for it). Older apps still get the site's intro.
 - The tagline is written twice: `src/lib/intro.ts` and `OpeningView.swift`.
 - Merge the site before sending the app to TestFlight, or the new app plays the intro twice.
+
+## Claude update: the message box stays on screen (2026-12-26)
+- An open chat on a phone is as tall as what's left under the menu (`--wc-chat-top`, measured in `messages.tsx`). A fixed number was wrong for signed-in people, whose menu takes three rows.

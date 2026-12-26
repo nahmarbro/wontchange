@@ -216,7 +216,7 @@ const CSS = `
 .wc6.wc6-chat .wc6-composer .wc88-rec{background:#ff4f9a;color:#000}
 .wc6 .wc6-thread-bg~.wc6-messages .wc84-day{color:#fff;text-shadow:0 1px 3px #000}
 .wc6 .wc6-thread-bg~.wc6-messages .wc65-act{color:#fff}.wc6 .wc6-thread-bg~.wc6-messages .wc6-bubble:not(.mine) .wc6-bubble-body{color:var(--wc6-fg)}
-@media(max-width:640px){.wc6.wc6-chat .wc6-chat-head{flex-wrap:wrap;padding:8px}.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media(max-width:640px){.wc6.wc6-chat .wc6-chat-head{flex-wrap:wrap;padding:8px}.wc6.wc6-chat[data-thread=true].wc61-embedded{height:calc(100dvh - var(--wc-chat-top,170px) - env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.wc6 .wc88-open,.wc6.wc6-chat .wc6-composer .wc84-send{animation:none}}
 `;
 function Avatar({ label, src }: { label: string; src?: string | null }) {
