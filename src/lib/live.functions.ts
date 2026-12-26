@@ -11,7 +11,7 @@ const sdp = z.string().min(20).max(200_000);
 const kind = z.enum(["audio", "video", "screen"]);
 const mid = z.string().regex(/^[\w-]{1,32}$/);
 type Kind = z.infer<typeof kind>;
-type Track = { mid: string; name: string; kind: Kind };
+type Track = { mid: string; name: string; kind: Kind; /** A phone's screen comes from a connection of its own (phone-share.server.ts). */ session?: string };
 
 async function cutEveryone(liveId: string) {
   const all = await rpc<{ session: string; mids: string[] }[]>("wc70_cutoff", { p_live: liveId });
@@ -86,7 +86,7 @@ export const receiveLiveTracks = createServerFn({ method: "POST" })
     const mine = await mySession(context.userId, data.liveId, false);
     const source = await rpc<{ session: string; tracks: Track[] } | null>("wc70_source", { p_user: context.userId, p_live: data.liveId, p_person: data.personId });
     if (!source) throw new Error("They're not on camera.");
-    const reply = await cloudflare("POST", inSession(mine.session, "tracks/new"), { tracks: source.tracks.map((t) => ({ location: "remote", sessionId: source.session, trackName: t.name })) });
+    const reply = await cloudflare("POST", inSession(mine.session, "tracks/new"), { tracks: source.tracks.map((t) => ({ location: "remote", sessionId: t.session ?? source.session, trackName: t.name })) });
     const got = (reply.tracks ?? []).flatMap((t) => { const from = source.tracks.find((s) => s.name === t.trackName); return t.mid && from ? [{ mid: t.mid, kind: from.kind }] : []; });
     await rpc("wc70_got", { p_user: context.userId, p_live: data.liveId, p_session: mine.session, p_mids: got.map((g) => g.mid) });
     return { sdp: reply.sessionDescription?.sdp ?? null, tracks: got };
@@ -108,6 +108,17 @@ export const stopReceiving = createServerFn({ method: "POST" })
     const mine = await mySession(context.userId, data.liveId, false);
     await cut(mine.session, data.mids);
     return { ok: true as const };
+  });
+
+/** Lets the iPhone app's screen recorder into this live, as you, for the next ten minutes. */
+export const phoneShareTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => liveInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const mine = await mySession(context.userId, data.liveId, true);
+    if (mine.voice) throw new Error("This live is voice only.");
+    const { ticketFor } = await import("./phone-share.server");
+    return { ticket: await ticketFor(context.userId, data.liveId) };
   });
 
 /** Step off camera yourself, take someone off, or remove them from the live for good. */

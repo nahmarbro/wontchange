@@ -1,0 +1,64 @@
+name: TestFlight
+
+# Builds the iPhone app and sends it to App Store Connect. It needs three repository secrets:
+# ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY (everything inside the .p8 file). Without them it only checks that the app builds.
+on:
+  push:
+    branches: [feature/testflight, feature/phone-screen-share]
+    paths: ["ios/**", ".github/workflows/testflight.yml"]
+  workflow_dispatch:
+    inputs:
+      mac: { description: Kind of Mac, type: choice, options: [macos-15-intel, macos-26], default: macos-15-intel }
+
+permissions:
+  contents: read
+
+concurrency: { group: testflight, cancel-in-progress: false }
+
+jobs:
+  upload:
+    # GitHub often has none of the newer Macs free. This kind has Xcode 26 too. Pick the other one when running it by hand if this one is stuck.
+    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
+    timeout-minutes: 40
+    defaults: { run: { working-directory: ios } }
+    env:
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode 26, which Apple requires
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - run: brew install xcodegen && xcodegen && xcodebuild -version
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Wontchange.xcodeproj -scheme Wontchange -configuration Release -destination "generic/platform=iOS" \
+            -archivePath build/Wontchange.xcarchive CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning:|ARCHIVE"
+      - name: Keep what the app is allowed to do
+        # Signing while building would need a registered iPhone. Apple signs it for real in the next step, and reads this to know about phone alerts.
+        run: |
+          APP=build/Wontchange.xcarchive/Products/Applications/Wontchange.app
+          cp App/Wontchange.entitlements build/release.entitlements
+          plutil -replace aps-environment -string production build/release.entitlements
+          # From the inside out, or the outer signature doesn't match.
+          for F in "$APP"/Frameworks/*.framework; do codesign --force --sign - "$F"; done
+          codesign --force --sign - --entitlements Screen/WontchangeScreen.entitlements "$APP/PlugIns/WontchangeScreen.appex"
+          codesign --force --sign - --entitlements build/release.entitlements "$APP"
+          codesign --verify --deep --strict "$APP"
+          ls "$APP/Frameworks" "$APP/PlugIns"; find "$APP/PlugIns" -name "*.framework"
+          codesign -d --entitlements - "$APP/PlugIns/WontchangeScreen.appex"
+          codesign -d --entitlements - "$APP"
+          plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleVersion|CFBundleShortVersionString|MinimumOSVersion|DTXcode"
+      - name: Sign and send to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY" ]; then echo "::warning::The app builds, but the App Store Connect key isn't saved yet, so nothing was sent."; exit 0; fi
+          KEY="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY" > "$KEY")
+          openssl pkey -in "$KEY" -noout || { echo "::error::ASC_KEY isn't a whole .p8 file. It has to include the BEGIN and END lines."; exit 1; }
+          xcodebuild -exportArchive -archivePath build/Wontchange.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "::notice::Build $BUILD was sent. It shows up in TestFlight once Apple finishes processing it."

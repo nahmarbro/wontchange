@@ -9,7 +9,8 @@ import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
 import { VoiceMixer } from "@/lib/live-mixer";
 import type { Playable } from "@/lib/live-sounds";
 import { micOptions } from "@/components/DeviceSettings";
-import { finishReceiving, openLiveSession, receiveLiveTracks, sendLiveTracks, stopReceiving } from "@/lib/live.functions";
+import { canPhoneShare, phoneSharing, startPhoneShare, stopPhoneShare } from "@/lib/native";
+import { finishReceiving, openLiveSession, phoneShareTicket, receiveLiveTracks, sendLiveTracks, stopReceiving } from "@/lib/live.functions";
 import type { LiveBeat, LiveState } from "@/lib/live";
 
 const BEAT = 3000;
@@ -135,6 +136,8 @@ export function useLiveRoom(liveId: string, userId: string) {
   const media = useRef<LiveMedia | null>(null);
   const camera = useRef<MediaStream | null>(null);
   const screen = useRef<Screen | null>(null);
+  /** The iPhone app is sending the whole phone's screen. That goes out by itself, so nothing here is swapped. */
+  const phone = useRef(false);
   const sending = useRef(false);
   const hearts = useRef(0);
   const quietRef = useRef(false);
@@ -253,8 +256,8 @@ export function useLiveRoom(liveId: string, userId: string) {
       try {
         // A phone in the background pauses the camera, and sometimes the microphone. Tell people instead of freezing.
         const reply = (await within(liveRpc("wc70_beat", {
-          p_live: liveId, p_hearts: sent, p_quiet: quietRef.current || !!mic?.muted, p_screen: !!screen.current,
-          p_cam_off: camera.current ? !screen.current && (cameraOff(camera.current) || (!!view && realTrack(view).muted)) : null,
+          p_live: liveId, p_hearts: sent, p_quiet: quietRef.current || !!mic?.muted, p_screen: !!screen.current || phone.current,
+          p_cam_off: camera.current ? !screen.current && !phone.current && (cameraOff(camera.current) || (!!view && realTrack(view).muted)) : null,
           p_copy: copy, p_claim: !claimed,
         }), 8000)) as LiveBeat;
         if (!alive.current) return;
@@ -329,6 +332,15 @@ export function useLiveRoom(liveId: string, userId: string) {
     return () => { clearInterval(reminding); clearTimeout(forgetting); closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); window.removeEventListener("pageshow", back); if (channel) void supabase.removeChannel(channel); alive.current = false; timer.end(); clearTimeout(returning); clearTimeout(checking); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; void lock?.release().catch(() => undefined); };
   }, [liveId, userId, copy, sync, swap, sendVoice, disconnect, dropCamera]);
 
+  // It starts and stops from Apple's own controls, so ask the phone how it's going.
+  useEffect(() => {
+    if (!canPhoneShare()) return;
+    const look = () => void phoneSharing().then((on) => { if (!alive.current || on === phone.current) return; phone.current = on; setSharing(on); wake.current(); }, () => undefined);
+    look();
+    const timer = setInterval(look, 1500);
+    return () => clearInterval(timer);
+  }, []);
+
   // Settings changed during the live take effect right away. The first run is just the starting values.
   const changedBackground = prefs.background !== "off";
   const { mic: micId, camera: cameraId, echo, noise, autoGain, micVolume, pushToTalk, talkKey } = prefs;
@@ -392,6 +404,7 @@ export function useLiveRoom(liveId: string, userId: string) {
     },
     setCamera: async (on: boolean) => {
       if (!camera.current) return;
+      if (phone.current) await stopPhoneShare();
       if (screen.current) await stopShare();
       if (cameraOff(camera.current) !== on) return;
       if (!on) return swap(blankVideo());
@@ -399,6 +412,12 @@ export function useLiveRoom(liveId: string, userId: string) {
       if (track) await swap(track);
     },
     setSharing: async (on: boolean, movieMode = false, tab = false) => {
+      if (canPhoneShare()) {
+        if (!on) { await stopPhoneShare(); return; }
+        const { ticket } = await phoneShareTicket({ data: { liveId } });
+        await startPhoneShare(ticket);
+        return;
+      }
       if (!on) return stopShare();
       if (!camera.current || screen.current) return;
       void slot.current?.ctx.resume().catch(() => undefined);

@@ -18,3 +18,10 @@ export const phoneAlerts = () => ask<PhoneAlerts>("alerts");
 export const askPhoneAlerts = () => ask<PhoneAlerts>("askAlerts");
 export const testPhoneAlert = () => ask<null>("testAlert");
 export const buzz = () => { if (inPhoneApp()) void ask("buzz").catch(() => undefined); };
+
+/** Newer versions of the iPhone app can send the phone's whole screen to a live. */
+export const canPhoneShare = () => inPhoneApp() && Number(/WontchangeApp\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 2;
+/** Opens Apple's own "Start Broadcast" sheet. The person still has to tap it. */
+export const startPhoneShare = (ticket: string) => ask<null>("share", { ticket });
+export const stopPhoneShare = () => ask<null>("stopShare");
+export const phoneSharing = () => ask<boolean>("sharing");
