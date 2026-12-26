@@ -1,3 +1,4 @@
+import { canPhoneShare } from "@/lib/native";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Music2, Pin, Radio, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
@@ -397,7 +398,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
 
       {!mini && sharing && movie && shareSound !== "none" && <p role="status" className="mx-3 mt-2 w-fit rounded-full bg-white/12 px-3 py-1.5 text-xs">Movie mode is on</p>}
       {!mini && sharing && shareSound === "on" && cleaning !== null && <div className="mx-3 mt-2 flex items-center gap-3 rounded-2xl bg-white/12 px-3 py-2 text-xs"><p role="status" className="min-w-0 flex-1">{cleaning ? "Taking voices out of your movie's sound. It gets better after people have talked for a bit." : "People may hear themselves in your movie's sound."}</p><button type="button" aria-pressed={cleaning} onClick={() => act.setCleaning(!cleaning)} className="min-h-11 shrink-0 rounded-full bg-white px-4 font-bold text-black">{cleaning ? "Turn off" : "Remove echo"}</button></div>}
-      {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{noSound(movie)}</p>}
+      {!mini && sharing && shareSound === "none" && <p role="status" className="mx-3 mt-2 rounded-2xl bg-white/12 px-3 py-2 text-xs">{canPhoneShare() ? "Everyone can see your phone's screen, even when you leave Wontchange. They hear you, but not your phone's sound." : noSound(movie)}</p>}
 
       {playing && <RadioTile radio={playing} mini={mini} hush={!!party?.data.game && "file" in party.data.game && !!party.data.game.file} onOpen={() => setPanel("radio")} />}
       <div ref={stageRef} data-lit className={`relative grid min-h-0 flex-1 ${mini ? "auto-rows-fr gap-1 p-1" : tight ? "mx-3 mt-3 gap-1.5" : "mx-3 mt-3 gap-2"} ${grid}`}>
@@ -497,7 +498,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
                 {me.role === "stage" && <>
                   <Toggle label="Microphone" on={!quiet} onChange={(on) => act.setQuiet(!on)} />
                   {!voice && <Toggle label="Camera" on={!camOff && !sharing} disabled={busy} onChange={act.setCamera} />}
-                  {!voice && <Toggle label="Share your screen" note={!canShare ? "Phones can't share a screen from a web app. It works on a computer." : shareStopped ? "The host turned this off." : undefined} on={sharing} disabled={busy || !canShare || (shareStopped && !sharing)} onChange={(on) => (on ? setPanel("share") : act.setSharing(false))} />}
+                  {!voice && <Toggle label="Share your screen" note={!canShare ? "Phones can't share a screen from a web app. It works in the iPhone app and on a computer." : shareStopped ? "The host turned this off." : undefined} on={sharing} disabled={busy || !canShare || (shareStopped && !sharing)} onChange={(on) => (on ? setPanel("share") : act.setSharing(false))} />}
                   {sharing && shareSound !== "none" && <Toggle label="Your screen's sound" on={shareSound === "on"} onChange={act.setShareSound} />}
                   {homeScreenApp && <p className="py-2 text-xs text-white/70">iPhones cut the mic when you leave a Home Screen app. Leaving the app takes you off the live until you open it again. Opening Wontchange in Safari may let you keep talking while you use other apps.</p>}
                 </>}
@@ -515,7 +516,13 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               </div>
               </div>
             </>}
-            {panel === "share" && <>
+            {panel === "share" && canPhoneShare() && <>
+              <h2 className="text-lg font-bold">Share your phone's screen</h2>
+              <p className="text-white/85">Everyone in the live will see everything on your screen, in every app, until you stop. That includes messages, notifications and passwords you type.</p>
+              <p className="text-white/75">Turn on Do Not Disturb first. Some movie apps show up black. Your phone's sound isn't shared yet.</p>
+              <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Continue</strong><span className="mt-1 block">Then tap Start Broadcast. To stop, tap the red dot at the top of your phone.</span></button>
+            </>}
+            {panel === "share" && !canPhoneShare() && <>
               <h2 className="text-lg font-bold">Share your screen</h2>
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true, true); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Just one tab</strong><span className="mt-1 block text-white/75">Best for a movie in your browser. Only that tab's picture and sound go out, so you hear everyone and nobody hears themselves.</span></button>
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, true); }} className="rounded-2xl bg-white p-4 text-left text-black disabled:opacity-40"><strong className="block text-base">Movie mode</strong><span className="mt-1 block">Pick a tab, a window or a whole screen. The voices from the live stay out of its sound.</span></button>

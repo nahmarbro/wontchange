@@ -4,7 +4,7 @@ name: TestFlight
 # ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY (everything inside the .p8 file). Without them it only checks that the app builds.
 on:
   push:
-    branches: [feature/testflight]
+    branches: [feature/testflight, feature/phone-screen-share]
     paths: ["ios/**", ".github/workflows/testflight.yml"]
   workflow_dispatch:
     inputs:
@@ -39,7 +39,13 @@ jobs:
           APP=build/Wontchange.xcarchive/Products/Applications/Wontchange.app
           cp App/Wontchange.entitlements build/release.entitlements
           plutil -replace aps-environment -string production build/release.entitlements
+          # From the inside out, or the outer signature doesn't match.
+          for F in "$APP"/Frameworks/*.framework; do codesign --force --sign - "$F"; done
+          codesign --force --sign - --entitlements Screen/WontchangeScreen.entitlements "$APP/PlugIns/WontchangeScreen.appex"
           codesign --force --sign - --entitlements build/release.entitlements "$APP"
+          codesign --verify --deep --strict "$APP"
+          ls "$APP/Frameworks" "$APP/PlugIns"; find "$APP/PlugIns" -name "*.framework"
+          codesign -d --entitlements - "$APP/PlugIns/WontchangeScreen.appex"
           codesign -d --entitlements - "$APP"
           plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleVersion|CFBundleShortVersionString|MinimumOSVersion|DTXcode"
       - name: Sign and send to App Store Connect

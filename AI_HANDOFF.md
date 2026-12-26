@@ -412,3 +412,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - `.github/workflows/testflight.yml` builds the iPhone app and uploads it. Run it from the Actions tab once it's on main. It needs the secrets ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY (an App Store Connect team key with the Admin role, which signing without a Mac needs). Never put the key in the code or a chat.
 - The build number is the run number. Raise MARKETING_VERSION in `ios/project.yml` after a version is released.
 - The app has to exist in App Store Connect with the bundle ID com.wontchange.app first.
+
+## Claude update: sharing a phone's screen in a live (2026-12-26, branch feature/phone-screen-share)
+- iPhone app only, build 3 and up (`canPhoneShare()` reads WontchangeApp/2 from the browser name). `ios/Screen` is a separate small app the phone runs while the screen is shared. It has 50 MB of memory at most, so keep it tiny.
+- It isn't signed in. `phoneShareTicket` gives it a signed ticket through the keychain group they share, and `/api/phone-share` (`src/lib/phone-share.server.ts`, caught in `server.ts`) does the rest. No database changes: the screen stands in for the video track in `wc70_people.sent`, with its own `session` and the camera under `was`.
+- Picture only. The phone's own sound would need a custom audio source.
+- It can't be tried on a simulator. Only a real iPhone can broadcast.

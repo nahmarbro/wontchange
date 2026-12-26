@@ -9,11 +9,17 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: RKV7ABKX49
+packages:
+  # Google's own WebRTC, built for iPhones. Pinned, because the memory it needs changes between versions.
+  WebRTC: { url: "https://github.com/stasel/WebRTC", exactVersion: 141.0.0 }
 targets:
   Wontchange:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, Shared]
+    dependencies:
+      - target: WontchangeScreen
+      - package: WebRTC
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.wontchange.app
@@ -22,7 +28,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Wontchange.entitlements
     entitlements:
       path: App/Wontchange.entitlements
-      properties: { aps-environment: development }
+      properties: { aps-environment: development, keychain-access-groups: [RKV7ABKX49.com.wontchange.shared] }
     info:
       path: App/Info.plist
       properties:
@@ -41,6 +47,33 @@ targets:
           - { UIApplicationShortcutItemType: /live, UIApplicationShortcutItemTitle: Lives, UIApplicationShortcutItemIconSymbolName: video.fill }
           - { UIApplicationShortcutItemType: /messages, UIApplicationShortcutItemTitle: Messages, UIApplicationShortcutItemIconSymbolName: message.fill }
           - { UIApplicationShortcutItemType: /servers, UIApplicationShortcutItemTitle: Servers, UIApplicationShortcutItemIconSymbolName: person.3.fill }
+  # Films the screen for a live. The phone runs it on its own, separate from the app.
+  WontchangeScreen:
+    type: app-extension
+    platform: iOS
+    sources: [Screen, Shared, App/Site.swift]
+    dependencies:
+      - package: WebRTC
+      - sdk: ReplayKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wontchange.app.screen
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: Screen/WontchangeScreen.entitlements
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+    entitlements:
+      path: Screen/WontchangeScreen.entitlements
+      properties: { keychain-access-groups: [RKV7ABKX49.com.wontchange.shared] }
+    info:
+      path: Screen/Info.plist
+      properties:
+        CFBundleDisplayName: Wontchange
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
   WontchangeTests:
     type: bundle.unit-test
     platform: iOS
