@@ -402,7 +402,7 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 
 ## Claude update: getting ready for App Review (2026-12-25, branch fix/app-review)
 - `DeleteAccount` deletes the account right away through `deleteMyAccount`. It used to only save a row in `account_deletion_requests` that no screen showed. Never log a self-deletion as "pending" first: the `wc3_before_account_delete` trigger refuses it. The owner and co-owners can't delete themselves.
-- Blocking works both ways and hides posts, stories, people, server messages, daily drops and songs. Any new list of people's things should go through `keep()` from `useUnblocked()` (`src/lib/blocks.ts`). It's done on the phone, so it's for comfort, not access.
+- Blocking works both ways and hides posts, stories, people, server messages, daily drops and songs. Any new list of people's things should go through `keep()` from `useUnblocked()`, or `useUnblockedFor(userId)` when the id is already there (`src/lib/blocks.ts`). It's done on the phone, so it's for comfort, not access.
 - `window.prompt` does nothing in the iPhone app. Use `ReportForm`.
 - `AiConsent` asks everybody once (saved as `ai_ok` in their account's metadata; new people tick it when they join). If what goes to the AI changes, change `AI_WHAT` or `AI_WHO` in `src/lib/ai-consent.ts`.
 - In the iPhone app, revealing photos can't be opened with a tap. They have to be turned on from the website (App Review 1.2).

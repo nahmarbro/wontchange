@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { MUSIC_ACCEPT, musicUploadMime } from "@/lib/upload-media";
 import { COVER_BUCKET, squareCover } from "@/lib/track-covers";
 import { ReportForm } from "@/components/ReportForm";
-import { useUnblocked } from "@/lib/blocks";
+import { useUnblockedFor } from "@/lib/blocks";
 import { reportContent } from "@/lib/posts.functions";
 import { removeTrack, removeTrackCover, setTrackCover } from "@/lib/track-covers.functions";
 import { CLIP_SECONDS, clipEnded, clipLength } from "@/lib/song-clip";
@@ -147,7 +147,7 @@ export function MusicRoom({ userId }: { userId: string | null }) {
     getNextPageParam: (last, pages) => (last.length === PAGE ? pages.length * PAGE : undefined),
   });
   // The list has the newest cover, so the song that's playing takes it from there.
-  const { keep } = useUnblocked();
+  const { keep } = useUnblockedFor(userId);
   const songs = keep(list.data?.pages.flat() ?? [], (s) => s.uploader_id), now = songs.find((s) => s.id === picked?.id) ?? picked, top = now ?? songs[0] ?? null;
   const [asking, setAsking] = useState<string | null>(null);
   const report = useMutation({

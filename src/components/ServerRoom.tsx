@@ -1,4 +1,4 @@
-import { useUnblocked } from "@/lib/blocks";
+import { useUnblockedFor } from "@/lib/blocks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUp, ChevronLeft, Heart, ImagePlus, MoreHorizontal, Settings, Users, X } from "lucide-react";
@@ -50,7 +50,7 @@ function useMessages(channel: Channel, userId: string) {
     if (first && now.length === PAGE) { const slid = before.current.filter((m) => m.at < first.at); if (slid.length) setOlder((all) => joinPages(all, slid)); }
     before.current = now;
   }, [newest.data]);
-  const { keep } = useUnblocked();
+  const { keep } = useUnblockedFor(userId);
   const all = joinPages(older, newest.data ?? []), list = keep(all, (m) => m.by.id);
   return { list, newest, more, hasMore: !done && all.length >= PAGE, tell: () => tell.current(), drop: (id: string) => setOlder((all) => all.filter((m) => m.id !== id)) };
 }

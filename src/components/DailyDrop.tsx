@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ReportForm } from "@/components/ReportForm";
-import { useUnblocked } from "@/lib/blocks";
+import { useUnblockedFor } from "@/lib/blocks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Camera } from "lucide-react";
@@ -19,7 +19,7 @@ export function DailyDrop({ userId }: { userId: string }) {
   const post = useMutation({ mutationFn: async (v: { day: string; file: File }) => postDrop({ data: { day: v.day, photo: await upload(userId, await shrink(v.file)) } }), onSuccess: () => { toast.success("Dropped."); refresh(); }, onError: (e) => { showError(e); refresh(); } });
   const remove = useMutation({ mutationFn: (id: string) => removeDrop({ data: { id } }), onSuccess: refresh, onError: showError });
   const report = useMutation({ mutationFn: (v: { profileId: string; reason: string }) => reportContent({ data: v }), onSuccess: () => { setReporting(null); toast.success("Thanks. A moderator will take a look."); }, onError: showError });
-  const [reporting, setReporting] = useState<string | null>(null), { keep } = useUnblocked();
+  const [reporting, setReporting] = useState<string | null>(null), { keep } = useUnblockedFor(userId);
   // The feed should never depend on this loading.
   if (!today?.day) return null;
   const { day, mine, count } = today, theme = dropFor(day);

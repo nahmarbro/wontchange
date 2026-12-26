@@ -18,13 +18,17 @@ export const blocksQuery = (userId: string) => queryOptions({
 });
 
 /** Leaves out anything made by somebody on either side of a block. `by` says whose it is. */
-export function useUnblocked() {
-  const { user } = useUser();
-  const ids = useQuery(blocksQuery(user?.id ?? "")).data;
+export function useUnblockedFor(userId: string | null) {
+  const ids = useQuery(blocksQuery(userId ?? "")).data;
   return useMemo(() => {
     const blocked = new Set(ids);
     return { blocked, keep: <T,>(list: T[], by: (item: T) => string | null | undefined) => (blocked.size ? list.filter((item) => !blocked.has(by(item) ?? "")) : list) };
   }, [ids]);
+}
+
+export function useUnblocked() {
+  const { user } = useUser();
+  return useUnblockedFor(user?.id ?? null);
 }
 
 /** Sits once at the top of the app. */
