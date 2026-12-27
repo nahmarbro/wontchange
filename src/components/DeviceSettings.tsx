@@ -88,15 +88,15 @@ export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream
   return <div>
     <Block title="Microphone">
       <Pick label="Which microphone" devices={devices.of("audioinput")} value={p.mic} onChange={(mic) => setLivePrefs({ mic })} />
-      {computer && <Slider label="Microphone volume" value={p.micVolume} max={200} onChange={(micVolume) => setLivePrefs({ micVolume })} />}
+      <Slider label="Mic volume (how loud you are to everyone)" value={p.micVolume} max={200} onChange={(micVolume) => setLivePrefs({ micVolume })} />
       {test.stream ? <Meter stream={test.stream} /> : null}
       {!live && <button type="button" className={button} onClick={test.testing ? test.stop : test.start}>{test.testing ? "Stop test" : "Test your mic"}</button>}
       {test.error && <p role="alert" className="text-sm">{test.error}</p>}
     </Block>
     <Block title="Speakers and headphones">
       {speakers ? <Pick label="Where you hear people" devices={devices.of("audiooutput")} value={p.speaker} onChange={(speaker) => setLivePrefs({ speaker })} /> : <p className="text-sm text-foreground/75">This browser uses whatever your device is set to.</p>}
-      {computer && <Slider label="How loud everyone is" value={p.speakerVolume} onChange={(speakerVolume) => setLivePrefs({ speakerVolume })} />}
-      {computer && people.map((x) => <Slider key={x.user_id} label={`@${x.username}`} value={p.people[x.user_id] ?? 100} onChange={(v) => setLivePrefs({ people: { ...p.people, [x.user_id]: v } })} />)}
+      <Slider label="Headphone volume (how loud everyone is to you)" value={p.speakerVolume} onChange={(speakerVolume) => setLivePrefs({ speakerVolume })} />
+      {people.map((x) => <Slider key={x.user_id} label={`@${x.username}`} value={p.people[x.user_id] ?? 100} onChange={(v) => setLivePrefs({ people: { ...p.people, [x.user_id]: v } })} />)}
     </Block>
     {computer && <Block title="How you talk">
       <Switch label="Push to talk" note="Your mic only works while you hold a key" on={p.pushToTalk} onChange={(pushToTalk) => setLivePrefs({ pushToTalk })} />
