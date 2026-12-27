@@ -17,4 +17,10 @@ final class SiteTests: XCTestCase {
         XCTAssertEqual(Site.page("/messages?chat=1")?.absoluteString, Site.home.absoluteString + "messages?chat=1")
         for bad in ["https://evil.com", "//evil.com", "/\\evil.com", "messages", ""] { XCTAssertNil(Site.page(bad), bad) }
     }
+
+    func testResetEmailsOpenInTheApp() {
+        let link = Site.home.absoluteString + "reset-password?token_hash=a%2Bb&type=recovery"
+        XCTAssertEqual(Site.linked(URL(string: link)!), "/reset-password?token_hash=a%2Bb&type=recovery")
+        for bad in ["https://evil.com/reset-password", Site.home.absoluteString + "messages"] { XCTAssertNil(Site.linked(URL(string: bad)!), bad) }
+    }
 }

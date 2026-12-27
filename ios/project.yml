@@ -33,7 +33,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Wontchange.entitlements
     entitlements:
       path: App/Wontchange.entitlements
-      properties: { aps-environment: development, keychain-access-groups: [RKV7ABKX49.com.wontchange.shared] }
+      properties: { aps-environment: development, keychain-access-groups: [RKV7ABKX49.com.wontchange.shared], com.apple.developer.associated-domains: ["applinks:wontchange.senzsenz259.workers.dev"] }
     info:
       path: App/Info.plist
       properties:

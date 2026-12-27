@@ -27,4 +27,10 @@ enum Site {
               let url = URL(string: path, relativeTo: home)?.absoluteURL, isOurs(url) else { return nil }
         return url
     }
+
+    /// A link tapped outside the app, like the one in a password reset email. src/lib/app-links.ts has the same list.
+    static func linked(_ url: URL) -> String? {
+        guard isOurs(url), url.path == "/reset-password" else { return nil }
+        return url.path + (URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery.map { "?" + $0 } ?? "")
+    }
 }

@@ -67,6 +67,7 @@ on:
       - feature/app-voice
       - feature/server-parts
       - fix/server-faces
+      - fix/password-reset
   workflow_dispatch:
 
 permissions:

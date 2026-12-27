@@ -453,3 +453,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - While the page sleeps in the background, the app calls `/api/live-voice` to stay in the live. People who come up during that time are heard once the app is opened again.
 - Not in it yet: soundboard and DJ booth (they're mixed in the page), and direct calls.
 - NOT KNOWN until a real iPhone tries it: how it sounds, echo, other apps playing at the same time, Bluetooth.
+
+## Password reset opens in the app (2026-12-27, branch fix/password-reset)
+- Mail apps on iPhone open the reset link twice, and Supabase's own link is spent by the first open. `/reset-password?token_hash=...` now spends it only when the new password is saved, then the person is signed in and sent home. Old-style links still work as before.
+- The Supabase email template "Reset password" has to link to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`. Change it only AFTER this branch is live.
+- The link opens the iPhone app through Associated Domains (`src/lib/app-links.ts`, `Site.linked`). It needs a new TestFlight build, and Associated Domains switched on for com.wontchange.app at developer.apple.com.
+- Not tested: a real email on a real phone.

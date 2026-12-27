@@ -2465,7 +2465,7 @@ function ForgotPasswordPanel_impl({
   );
 }
 
-function ResetPasswordForm_impl({ supabase }: { supabase: SupabaseLike }) {
+function ResetPasswordForm_impl({ supabase, onDone }: { supabase: SupabaseLike; onDone?: () => void }) {
   const [ready, setReady] = useState(false);
   const [checking, setChecking] = useState(true);
   const [password, setPassword] = useState("");
@@ -2474,9 +2474,17 @@ function ResetPasswordForm_impl({ supabase }: { supabase: SupabaseLike }) {
   const [done, setDone] = useState(false);
   const [message, setMessage] = useState("");
   const pending = useRef(false);
+  // The one-time key from the email. It's only spent when they save, because mail apps often open a link twice.
+  const key = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
     const hash = new URLSearchParams(window.location.hash.slice(1));
+    key.current = new URLSearchParams(window.location.search).get("token_hash");
+    if (key.current) {
+      setReady(true);
+      setChecking(false);
+      return;
+    }
     const recoveryLink = hash.get("type") === "recovery";
     const errors =
       hash.get("error_description") ||
@@ -2521,11 +2529,24 @@ function ResetPasswordForm_impl({ supabase }: { supabase: SupabaseLike }) {
     setMessage("");
     try {
       if (await hasLeaked(password)) { setMessage(LEAKED); return; }
+      if (key.current) {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: key.current, type: "recovery" });
+        if (error) {
+          // No answer from the server isn't a bad link, so they can press the button again.
+          if (error.name === "AuthRetryableFetchError" || error.status === 429) throw error;
+          setReady(false);
+          setMessage("This reset link is invalid or expired. Request a new email.");
+          return;
+        }
+        // They're signed in now. If the new password is refused, trying again must not spend the key twice.
+        key.current = null;
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setPassword("");
       setConfirmation("");
       setDone(true);
+      onDone?.();
     } catch (error) {
       setMessage(kitError(error, "Password could not be changed. Try again."));
     } finally {
@@ -2534,7 +2555,7 @@ function ResetPasswordForm_impl({ supabase }: { supabase: SupabaseLike }) {
     }
   }
   if (checking) return <p>Checking reset link…</p>;
-  if (done) return <p role="status">Password changed. You can sign in with your new password.</p>;
+  if (done) return <p role="status">Password changed. You're signed in.</p>;
   if (!ready)
     return (
       <div>

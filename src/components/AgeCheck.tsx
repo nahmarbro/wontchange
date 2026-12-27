@@ -7,7 +7,7 @@ import { ageOn, ageRpc } from "@/lib/adults";
 import { useUser } from "@/lib/session";
 
 /** These stay readable for everybody, signed in or not. */
-const OPEN = ["/privacy", "/safety"];
+const OPEN = ["/privacy", "/safety", "/reset-password"];
 const button = "w-full rounded-full bg-primary py-3.5 text-xs font-bold tracking-wider text-primary-foreground disabled:opacity-50";
 
 /** Covers the app until a signed in member has said they're 18 or older. If the answer can't be read, it stays out of the way. */

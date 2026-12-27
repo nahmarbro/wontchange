@@ -26,6 +26,12 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
         completionHandler(true)
     }
 
+    func application(_ application: UIApplication, continue activity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL, let page = Site.linked(url) else { return false }
+        web.open(page)
+        return true
+    }
+
     func applicationDidBecomeActive(_ application: UIApplication) {
         UNUserNotificationCenter.current().setBadgeCount(0)
     }

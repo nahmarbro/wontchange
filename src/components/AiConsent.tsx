@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AI_OK, AI_WHAT, AI_WHO, saidYes } from "@/lib/ai-consent";
 import { useUser } from "@/lib/session";
 
-const OPEN = ["/privacy", "/safety"];
+const OPEN = ["/privacy", "/safety", "/reset-password"];
 
 /** Asks members once before anything of theirs goes to an outside AI. The age and ID screens sit on top of it. */
 export function AiConsent() {

@@ -1,6 +1,7 @@
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { APP_LINKS_PATH, appLinks } from "./lib/app-links";
 import { renderErrorPage } from "./lib/error-page";
 
 type ServerEntry = {
@@ -82,6 +83,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === APP_LINKS_PATH) return appLinks();
       populateServerEnvironment(env);
       const bindings = env && typeof env === "object" ? env as Record<string, unknown> : {};
       const { configureWorkersSafetyAI } = await import("./lib/moderation.server");
