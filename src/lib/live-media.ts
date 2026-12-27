@@ -84,6 +84,9 @@ export class LiveMedia {
     return this.opening;
   }
 
+  /** Just connects, with nothing to send yet. */
+  open() { return this.step(async () => { await this.ready(); }); }
+
   /** Start sending your camera and microphone (or just the microphone). `screenSound` is a silent track kept ready for sharing a screen. */
   send(stream: MediaStream, screenSound?: MediaStreamTrack | null) {
     return this.step(async () => {

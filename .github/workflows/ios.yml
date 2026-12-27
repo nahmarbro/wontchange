@@ -2,7 +2,7 @@ name: iPhone app
 
 on:
   push:
-    branches: [feature/iphone-app, feature/clean-chats]
+    branches: [feature/iphone-app, feature/clean-chats, feature/app-voice]
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 

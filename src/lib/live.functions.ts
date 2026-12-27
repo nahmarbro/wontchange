@@ -4,7 +4,7 @@ import { FIT_OPTIONS, GAMES } from "./live-games";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { blockedMessage } from "./moderation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cloudflare, cut, inSession, keys, NOT_READY, rpc, TROUBLE } from "./realtime.server";
+import { cloudflare, cut, elsewhere, inSession, keys, NOT_READY, rpc, TROUBLE } from "./realtime.server";
 
 const liveInput = z.object({ liveId: z.string().uuid() });
 const sdp = z.string().min(20).max(200_000);
@@ -21,6 +21,15 @@ async function mySession(userId: string, liveId: string, sending: boolean) {
   const mine = await rpc<{ session: string; voice: boolean } | null>("wc70_session", { p_user: userId, p_live: liveId, p_send: sending });
   if (!mine) throw new Error(sending ? "You're not on camera." : "This live is over.");
   return mine;
+}
+
+/** The iPhone app's sound has a connection of its own. Its pass says which, and only works for the person and live it was made for. */
+const pass = z.string().min(10).max(2000).optional();
+async function soundSession(userId: string, liveId: string, given: string | undefined, main: string) {
+  const { readVoicePass } = await import("./phone-share.server");
+  const found = await readVoicePass(given);
+  if (!found?.session || found.user !== userId || found.live !== liveId || found.main !== main) throw new Error(TROUBLE);
+  return found.session;
 }
 
 /** Having keys isn't enough: a mistyped one looks fine until somebody goes live. Asks Cloudflare once and remembers the answer. */
@@ -79,34 +88,70 @@ export const sendLiveTracks = createServerFn({ method: "POST" })
     return { sdp: reply.sessionDescription.sdp };
   });
 
+export const openLiveVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => liveInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const mine = await mySession(context.userId, data.liveId, false);
+    if (!mine.session) throw new Error(TROUBLE);
+    const { sessionId } = await cloudflare("POST", "sessions/new");
+    if (!sessionId) throw new Error(TROUBLE);
+    const { voicePass } = await import("./phone-share.server");
+    return { pass: await voicePass(context.userId, data.liveId, sessionId, mine.session) };
+  });
+
+export const sendLiveVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => liveInput.extend({ sdp, mid, pass }).parse(d))
+  .handler(async ({ data, context }) => {
+    const mine = await mySession(context.userId, data.liveId, true), session = await soundSession(context.userId, data.liveId, data.pass, mine.session);
+    if (/^m=video [1-9]/m.test(data.sdp)) throw new Error(TROUBLE);
+    const name = `audio-${crypto.randomUUID()}`;
+    const reply = await cloudflare("POST", inSession(session, "tracks/new"), { sessionDescription: { type: "offer", sdp: data.sdp }, tracks: [{ location: "local", mid: data.mid, trackName: name }] });
+    if (!reply.sessionDescription) throw new Error(TROUBLE);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const row = await (supabaseAdmin as unknown as SupabaseClient).from("wc70_people").select("sent").eq("live_id", data.liveId).eq("user_id", context.userId).maybeSingle();
+    const others = ((row.data as { sent: Track[] } | null)?.sent ?? []).filter((t) => t.kind !== "audio");
+    const tracks: Track[] = [{ mid: elsewhere(session, data.mid), name, kind: "audio", session }, ...others];
+    if (row.error || !(await rpc<boolean>("wc70_sent", { p_user: context.userId, p_live: data.liveId, p_session: mine.session, p_tracks: tracks }))) {
+      await cut(session, [data.mid]);
+      throw new Error("You're not on camera.");
+    }
+    return { sdp: reply.sessionDescription.sdp };
+  });
+
+/** With a pass, only the sound comes, on the app's own connection. `picture` leaves the sound out for the page. */
 export const receiveLiveTracks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => liveInput.extend({ personId: z.string().uuid() }).parse(d))
+  .inputValidator((d) => liveInput.extend({ personId: z.string().uuid(), pass, picture: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, false);
     const source = await rpc<{ session: string; tracks: Track[] } | null>("wc70_source", { p_user: context.userId, p_live: data.liveId, p_person: data.personId });
     if (!source) throw new Error("They're not on camera.");
-    const reply = await cloudflare("POST", inSession(mine.session, "tracks/new"), { tracks: source.tracks.map((t) => ({ location: "remote", sessionId: t.session ?? source.session, trackName: t.name })) });
+    const to = data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session;
+    const wanted = source.tracks.filter((t) => (data.pass ? t.kind !== "video" : !data.picture || t.kind === "video"));
+    if (!wanted.length) return { sdp: null, tracks: [] };
+    const reply = await cloudflare("POST", inSession(to, "tracks/new"), { tracks: wanted.map((t) => ({ location: "remote", sessionId: t.session ?? source.session, trackName: t.name })) });
     const got = (reply.tracks ?? []).flatMap((t) => { const from = source.tracks.find((s) => s.name === t.trackName); return t.mid && from ? [{ mid: t.mid, kind: from.kind }] : []; });
-    await rpc("wc70_got", { p_user: context.userId, p_live: data.liveId, p_session: mine.session, p_mids: got.map((g) => g.mid) });
+    await rpc("wc70_got", { p_user: context.userId, p_live: data.liveId, p_session: mine.session, p_mids: got.map((g) => (data.pass ? elsewhere(to, g.mid) : g.mid)) });
     return { sdp: reply.sessionDescription?.sdp ?? null, tracks: got };
   });
 
 export const finishReceiving = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => liveInput.extend({ sdp }).parse(d))
+  .inputValidator((d) => liveInput.extend({ sdp, pass }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, false);
-    await cloudflare("PUT", inSession(mine.session, "renegotiate"), { sessionDescription: { type: "answer", sdp: data.sdp } });
+    await cloudflare("PUT", inSession(data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session, "renegotiate"), { sessionDescription: { type: "answer", sdp: data.sdp } });
     return { ok: true as const };
   });
 
 export const stopReceiving = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => liveInput.extend({ mids: z.array(mid).min(1).max(8) }).parse(d))
+  .inputValidator((d) => liveInput.extend({ mids: z.array(mid).min(1).max(8), pass }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, false);
-    await cut(mine.session, data.mids);
+    await cut(data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session, data.mids);
     return { ok: true as const };
   });
 

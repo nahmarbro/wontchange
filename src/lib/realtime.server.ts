@@ -44,8 +44,15 @@ export async function cloudflare(method: "POST" | "PUT", path: string, body?: un
 export const inSession = (session: string, action: string) => `sessions/${encodeURIComponent(session)}/${action}`;
 
 /** Cuts tracks off at Cloudflare, so it works even if somebody's phone doesn't cooperate. */
+/** For a track on a connection of its own. Saved like this, the database's "cut these off" lists reach it too. */
+export const elsewhere = (session: string, mid: string) => `${session}~${mid}`;
 export async function cut(session: string | null | undefined, mids: string[]) {
-  if (session && mids.length) await cloudflare("PUT", inSession(session, "tracks/close"), { tracks: mids.map((m) => ({ mid: m })), force: true }).catch(() => undefined);
+  const by = new Map<string, string[]>();
+  for (const m of mids) {
+    const at = m.indexOf("~"), from = at < 0 ? session : m.slice(0, at);
+    if (from) by.set(from, [...(by.get(from) ?? []), m.slice(at + 1)]);
+  }
+  await Promise.all([...by].map(([from, list]) => cloudflare("PUT", inSession(from, "tracks/close"), { tracks: list.map((mid) => ({ mid })), force: true }).catch(() => undefined)));
 }
 
 export async function rpc<T>(fn: string, args: Record<string, unknown>, fallback = TROUBLE): Promise<T> {

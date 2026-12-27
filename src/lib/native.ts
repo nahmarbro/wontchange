@@ -26,5 +26,8 @@ export const startPhoneShare = (ticket: string) => ask<null>("share", { ticket }
 export const stopPhoneShare = () => ask<null>("stopShare");
 /** Version 4 sends the phone's sound along with its screen. */
 export const phoneSendsSound = () => canPhoneShare() && Number(/WontchangeApp\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 4;
+/** Version 5 can run a live's sound itself. */
+export const canAppVoice = () => inPhoneApp() && Number(/WontchangeApp\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 5;
+export const askVoice = <T = null>(act: "Allow" | "Open" | "Send" | "Answer" | "Offer" | "Loud" | "Mic" | "Close", more: Record<string, unknown> = {}) => ask<T>(`voice${act}`, more);
 export const setPhoneSound = (on: boolean) => ask<null>("shareSound", { on });
 export const phoneSharing = () => ask<boolean>("sharing");

@@ -6,13 +6,14 @@ export type LivePrefs = {
   /** Percent. The microphone can go up to 200. */
   micVolume: number; speakerVolume: number; soundVolume: number; /** The radio bot, just for you. */ radioVolume: number;
   echo: boolean; noise: boolean; autoGain: boolean; mirror: boolean;
+  /** The iPhone app plays and sends a live's sound instead of the page. */ appSound: boolean;
   pushToTalk: boolean; talkKey: string;
   /** What's behind you: "off", "blur", "picture" (finds you by itself) or "green" (a real green screen). */
   background: string; blur: number; backdrop: string; keyColor: string; keyStrength: number; keySoft: number;
   /** How loud each person is for you, by user id. */
   people: Record<string, number>;
 };
-export const DEFAULT_PREFS: LivePrefs = { mic: "", speaker: "", camera: "", micVolume: 100, speakerVolume: 100, soundVolume: 60, radioVolume: 100, echo: true, noise: true, autoGain: true, mirror: true, pushToTalk: false, talkKey: "KeyV", background: "off", blur: 55, backdrop: "sunset", keyColor: "#00b140", keyStrength: 45, keySoft: 30, people: {} };
+export const DEFAULT_PREFS: LivePrefs = { mic: "", speaker: "", camera: "", micVolume: 100, speakerVolume: 100, soundVolume: 60, radioVolume: 100, echo: true, noise: true, autoGain: true, mirror: true, appSound: false, pushToTalk: false, talkKey: "KeyV", background: "off", blur: 55, backdrop: "sunset", keyColor: "#00b140", keyStrength: 45, keySoft: 30, people: {} };
 
 const KEY = "wc-voice-video";
 let prefs: LivePrefs | null = null;
