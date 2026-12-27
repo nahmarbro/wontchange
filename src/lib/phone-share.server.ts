@@ -7,7 +7,7 @@ import { cloudflare, cut, inSession, keys, NOT_READY, rpc, TROUBLE } from "./rea
  * which is all everybody else needs to switch over.
  */
 export type SentTrack = { mid: string; name: string; kind: string; /** Only on a shared phone screen: where to get it. */ session?: string; /** Their camera, to go back to. */ was?: { mid: string; name: string } };
-type Pass = { v: "ticket" | "run"; live: string; user: string; until: number; session?: string; mid?: string; name?: string; /** The phone's own sound, from newer versions of the app. */ sound?: { mid: string; name: string } };
+type Pass = { v: "ticket" | "run" | "voice"; /** The page's own connection, so an old copy of the live can tell it was replaced. */ main?: string; live: string; user: string; until: number; session?: string; mid?: string; name?: string; /** The phone's own sound, from newer versions of the app. */ sound?: { mid: string; name: string } };
 type Share = { session: string; name: string; sound?: { mid: string; name: string } };
 
 const TICKET_MS = 10 * 60_000, RUN_MS = 6 * 3_600_000, QUIET_MS = 6000;
@@ -34,6 +34,8 @@ async function read(pass: unknown, v: Pass["v"]): Promise<Pass | null> {
     return found.v === v && found.until > Date.now() ? found : null;
   } catch { return null; }
 }
+export const voicePass = (user: string, live: string, session: string, main: string) => sign({ v: "voice", live, user, session, main, until: Date.now() + RUN_MS });
+export const readVoicePass = (pass: unknown) => read(pass, "voice");
 export const ticketFor = (user: string, live: string) => sign({ v: "ticket", live, user, until: Date.now() + TICKET_MS });
 
 /** Puts the shared screen where the camera was, and its sound on a line of its own. Null when there's no picture to stand in for yet. */
@@ -77,7 +79,7 @@ async function start(body: Record<string, unknown>) {
   if (!sessionId) return { stop: TROUBLE };
   const name = `phone-${crypto.randomUUID()}`, sound = okMid(soundMid) ? { mid: soundMid, name: `phone-sound-${crypto.randomUUID()}` } : undefined;
   const reply = await cloudflare("POST", inSession(sessionId, "tracks/new"), { sessionDescription: { type: "offer", sdp }, tracks: [{ location: "local", mid, trackName: name }, ...(sound ? [{ location: "local", mid: sound.mid, trackName: sound.name }] : [])] });
-  const before = row.sent.find((t) => t.session);
+  const before = row.sent.find((t) => t.session && t.kind === "video");
   const tracks = withShare(row.sent, { session: sessionId, name, sound });
   if (!reply.sessionDescription || !tracks || !(await save(pass.user, pass.live, row, tracks))) {
     await cut(sessionId, sound ? [mid, sound.mid] : [mid]);
@@ -104,7 +106,7 @@ async function keepOn(body: Record<string, unknown>) {
   if (!pass) return { stop: "Your screen share ended. Start it again from the live." };
   const { row, stop } = await standing(pass.user, pass.live);
   if (stop !== null) { await end(pass, row); return { stop }; }
-  if (row.sent.some((t) => t.session && t.session !== pass.session)) { await cut(pass.session, lines(pass)); return { stop: "You started sharing somewhere else." }; }
+  if (row.sent.some((t) => t.session && t.kind === "video" && t.session !== pass.session)) { await cut(pass.session, lines(pass)); return { stop: "You started sharing somewhere else." }; }
   // Their camera reconnected and replaced the list, so the screen goes back in. With nothing there yet, the next turn does it.
   const tracks = withShare(row.sent, { session: pass.session!, name: pass.name!, sound: pass.sound });
   if (tracks) await save(pass.user, pass.live, row, tracks);
@@ -135,6 +137,25 @@ export async function handlePhoneShare(request: Request): Promise<Response> {
   } catch (e) {
     console.error("[WONTCHANGE] phone share", e instanceof Error ? e.message : "failed");
     // Not a "stop": one bad moment on the network shouldn't end a share that's running.
+    return say({ error: TROUBLE }, 500);
+  }
+}
+
+/** The iPhone app plays a live's sound while its page sleeps in the background, so it says they're still here. */
+export async function handleLiveVoice(request: Request): Promise<Response> {
+  const say = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
+  if (request.method !== "POST") return say({ stop: "Not allowed" }, 405);
+  try {
+    const raw = await request.text();
+    if (raw.length > 4000) return say({ stop: TROUBLE }, 413);
+    const pass = await readVoicePass((JSON.parse(raw) as Record<string, unknown>).pass);
+    if (!pass) return say({ stop: "Join the live again." });
+    const mine = await rpc<{ session: string } | null>("wc70_session", { p_user: pass.user, p_live: pass.live, p_send: false });
+    if (!mine || mine.session !== pass.main) return say({ stop: "This live is over." });
+    await (await people()).from("wc70_people").update({ beat_at: new Date().toISOString() }).eq("live_id", pass.live).eq("user_id", pass.user).in("role", ["stage", "watching"]);
+    return say({ ok: true });
+  } catch (e) {
+    console.error("[WONTCHANGE] live voice", e instanceof Error ? e.message : "failed");
     return say({ error: TROUBLE }, 500);
   }
 }

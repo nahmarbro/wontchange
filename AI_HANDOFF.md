@@ -445,3 +445,11 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - iPhones ignore `audio.volume`, so they have no headphone or per-person slider. Android and computers do. Mic volume is for computers only.
 - iPhones always open the mic with echo cancellation, whatever was saved.
 - Settings, Voice shows "Reset voice settings" once anything is changed.
+
+## Claude update: the iPhone app can run a live's sound (2026-12-26, branch feature/app-voice)
+- A test, off by default: Settings, Voice, "Let the app run the sound" (`appSound`), only in app version `WontchangeApp/5` and up. With it off nothing changes. It's the only way an iPhone gets mic, headphone and per-person volume.
+- The page keeps pictures and everything about who's allowed. `src/lib/app-voice.ts` tells `ios/App/AppVoice.swift` who to play and how loud. `VoiceDevice.swift` is the mic and speaker: Apple's voice unit against echo, mixing with other apps.
+- The sound has its own Cloudflare session, named by a signed pass. Its tracks are saved as `session~mid` in `sent` and `got`, and `cut()` splits them, so kicking somebody or ending a live reaches them without a database change.
+- While the page sleeps in the background, the app calls `/api/live-voice` to stay in the live. People who come up during that time are heard once the app is opened again.
+- Not in it yet: soundboard and DJ booth (they're mixed in the page), and direct calls.
+- NOT KNOWN until a real iPhone tries it: how it sounds, echo, other apps playing at the same time, Bluetooth.

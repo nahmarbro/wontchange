@@ -9,7 +9,7 @@ final class WebController: UIViewController {
         setup.allowsInlineMediaPlayback = true
         setup.mediaTypesRequiringUserActionForPlayback = []
         setup.allowsPictureInPictureMediaPlayback = true
-        setup.applicationNameForUserAgent = "Mobile/15E148 WontchangeApp/4"
+        setup.applicationNameForUserAgent = "Mobile/15E148 WontchangeApp/5"
         setup.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "wontchange")
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = self
@@ -23,6 +23,11 @@ final class WebController: UIViewController {
         return view
     }()
     private let opening = OpeningView()
+    private lazy var voice: AppVoice = {
+        let voice = AppVoice()
+        voice.tell = { [weak self] note in self?.web.evaluateJavaScript("window.wcAppVoice&&window.wcAppVoice(\(note))") }
+        return voice
+    }()
     private let spinner = UIActivityIndicatorView(style: .large)
     private lazy var offline = OfflineView { [weak self] in self?.load(self?.wanted ?? Site.home) }
     private var wanted = Site.home
@@ -109,6 +114,8 @@ extension WebController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // A fresh page knows nothing about the old one's live.
+        voice.close()
         offline.isHidden = true
         if let url = webView.url { wanted = url }
     }
@@ -120,7 +127,7 @@ extension WebController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     /// The phone closes the page when it runs out of memory. Coming back to a blank screen is worse than a reload.
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load(wanted) }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { voice.close(); load(wanted) }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
 }
@@ -206,6 +213,9 @@ extension WebController: WKScriptMessageHandlerWithReply {
             let on = (message.body as? [String: Any])?["on"] as? Bool ?? true
             return ScreenShare.write(.hush, on ? nil : "1") ? (NSNull(), nil) : (nil, "Your phone couldn't change the sound. Try again.")
         case "sharing": return (ScreenButton.isOn, nil)
+        case let sound where sound.hasPrefix("voice"):
+            do { return (try await voice.handle(sound, message.body as? [String: Any] ?? [:]), nil) }
+            catch { return (nil, (error as? AppVoice.Trouble)?.words ?? "The live's sound had a problem. Try again.") }
         default: return (nil, "Update Wontchange to use this.")
         }
     }

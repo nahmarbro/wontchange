@@ -64,6 +64,7 @@ on:
       - feature/phone-share-sound
       - feature/headphone-volume
       - fix/live-hearing
+      - feature/app-voice
       - feature/server-parts
       - fix/server-faces
   workflow_dispatch:

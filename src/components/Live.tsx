@@ -14,7 +14,7 @@ import { Streaks, useParty } from "@/components/Party";
 import { useRadio } from "@/components/Radio";
 import { ProfileAvatar } from "@/components/ProfileBits";
 import { smallButton } from "@/components/ProfileMinds";
-import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openCamera, useLiveRoom } from "@/components/useLiveRoom";
+import { backCamera, cameraOff, canShareScreen, liveAvatar, liveRpc, openLiveCamera, useLiveRoom } from "@/components/useLiveRoom";
 import { supabase } from "@/integrations/supabase/client";
 import { checkLivePicture, endLive, liveReady, reportLive, sayInLive, startLive, startVote, takeOffLive } from "@/lib/live.functions";
 import { BackgroundError, redress } from "@/lib/background";
@@ -81,7 +81,7 @@ export function GoLive({ userId }: { userId: string }) {
   const preview = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (preview.current) preview.current.srcObject = stream; }, [stream]);
   useEffect(() => () => { if (stream && handoff?.stream !== stream) stream.getTracks().forEach((t) => t.stop()); }, [stream]);
-  const camera = useMutation({ mutationFn: () => openCamera(false), onSuccess: setStream, onError: problem });
+  const camera = useMutation({ mutationFn: () => openLiveCamera(false), onSuccess: setStream, onError: problem });
   // A new camera, or a background switched on or off, needs the preview opened again.
   const open1 = camera.mutate;
   const shown = useRef(stream); shown.current = stream;
@@ -100,7 +100,7 @@ export function GoLive({ userId }: { userId: string }) {
   }, [background, cameraId, camOff, open1]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = useMutation({
     mutationFn: async () => {
-      const media = stream ?? await openCamera(false, camOff);
+      const media = stream ?? await openLiveCamera(false, camOff);
       const start = (voice: boolean) => startLive({ data: { title: title.trim(), isPublic, voice, agreed: true } });
       try {
         // Once the day's picture checks run out, public lives can still go on, just without any cameras.
@@ -186,7 +186,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
   useEffect(() => {
     if (!hostNeedsCamera) return;
     let on = true;
-    openCamera(voice, wasOff).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
+    openLiveCamera(voice, wasOff).then((s) => { if (on) takeCamera(s); else s.getTracks().forEach((t) => t.stop()); }, problem);
     return () => { on = false; };
   }, [hostNeedsCamera, voice, wasOff, takeCamera]);
   // On the panel with nothing to send: the app was reopened. Don't turn anybody's camera on by itself. Let them tap to go back up.
@@ -221,7 +221,7 @@ export function LiveRoom({ liveId, userId, mini = false }: { liveId: string; use
   if (!state) return <main className="fixed inset-0 z-[70] bg-background px-5 py-24 text-center text-sm text-muted-foreground"><p>{room.trouble ?? "Joining…"}</p><button type="button" onClick={leave} className="mt-6 min-h-11 underline">Back to the feed</button></main>;
 
   // Get the camera now, while they're tapping, so phones allow it. It's let go again if the live says no.
-  const withCamera = (off: boolean, step: () => Promise<unknown>) => work.mutate(async () => { const stream = await openCamera(state.voice, off); try { await step(); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } });
+  const withCamera = (off: boolean, step: () => Promise<unknown>) => work.mutate(async () => { const stream = await openLiveCamera(state.voice, off); try { await step(); takeCamera(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; } });
 
   const act: LiveActions = {
     leave,
