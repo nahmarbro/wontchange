@@ -1,4 +1,5 @@
 import { canPhoneShare, phoneSendsSound } from "@/lib/native";
+import { turnDown, volumeWorks } from "@/lib/turn-down";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { ChevronDown, Eye, Flag, Heart, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Music2, Pin, Radio, RefreshCw, Settings, Trophy, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { CameraSettings, VoiceSettings } from "@/components/DeviceSettings";
@@ -48,20 +49,24 @@ export function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, 
 export function useSound(stream: MediaStream | null, person: string, onBlocked: (sound: HTMLAudioElement) => void) {
   const ref = useRef<HTMLAudioElement>(null);
   const { speaker, speakerVolume, people } = useLivePrefs(), loud = (speakerVolume * (people[person] ?? 100)) / 10_000;
-  useEffect(() => { if (ref.current) ref.current.volume = loud; }, [loud]);
+  const level = useRef(loud), quieter = useRef<{ set(v: number): void } | null>(null), soft = loud < 1 && !volumeWorks();
+  useEffect(() => { level.current = loud; if (ref.current) ref.current.volume = loud; quieter.current?.set(loud); }, [loud]);
   // Headphones that were unplugged can't be chosen. The usual ones keep playing.
   useEffect(() => { const node = ref.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null; void node?.setSinkId?.(speaker).catch(() => node.setSinkId?.("").catch(() => undefined)); }, [speaker]);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    node.srcObject = stream ? new MediaStream(stream.getAudioTracks()) : null;
+    const plain = stream ? new MediaStream(stream.getAudioTracks()) : null;
+    node.srcObject = plain;
     const play = () => { if (stream && document.visibilityState === "visible" && node.paused) void node.play()?.catch((e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") onBlocked(node); }); };
     play();
     document.addEventListener("visibilitychange", play);
     // Songs elsewhere in the app pause everything else when they start.
     const stop = keepPlaying(node, stream, play);
-    return () => { document.removeEventListener("visibilitychange", play); stop(); };
-  }, [stream, onBlocked]);
+    const down = soft && plain?.getAudioTracks().length ? turnDown(plain, level.current, (quiet) => { node.srcObject = quiet ?? plain; play(); }) : null;
+    quieter.current = down;
+    return () => { document.removeEventListener("visibilitychange", play); stop(); down?.close(); quieter.current = null; };
+  }, [stream, onBlocked, soft]);
   return ref;
 }
 
