@@ -8,7 +8,7 @@ enum ScreenShare {
     static let stop = "com.wontchange.app.screen.stop" as CFString
     private static let group = "RKV7ABKX49.com.wontchange.shared"
 
-    enum Note: String { case ticket, running }
+    enum Note: String { case ticket, running, /** There while the sound is off. */ hush }
 
     /// Kept in the phone's keychain, in a spot only these two can open.
     private static func place(_ note: Note) -> [CFString: Any] {

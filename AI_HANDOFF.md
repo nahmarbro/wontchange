@@ -416,7 +416,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 ## Claude update: sharing a phone's screen in a live (2026-12-26, branch feature/phone-screen-share)
 - iPhone app only, build 3 and up (`canPhoneShare()` reads WontchangeApp/2 from the browser name). `ios/Screen` is a separate small app the phone runs while the screen is shared. It has 50 MB of memory at most, so keep it tiny.
 - It isn't signed in. `phoneShareTicket` gives it a signed ticket through the keychain group they share, and `/api/phone-share` (`src/lib/phone-share.server.ts`, caught in `server.ts`) does the rest. No database changes: the screen stands in for the video track in `wc70_people.sent`, with its own `session` and the camera under `was`.
-- Picture only. The phone's own sound would need a custom audio source.
+- The phone's sound (branch feature/phone-share-sound, app version `WontchangeApp/4`): `ios/Screen/PhoneSound.swift` hands ReplayKit's app sound to WebRTC as a made-up microphone. It goes out as a `screen` track, so mute and host controls are the ones computers use. The sharer's own mute is a note (`hush`) in the shared keychain.
+- NOT KNOWN until a real iPhone tries it: whether ReplayKit's sound has the live's voices in it (echo), and whether opening another app that plays sound cuts the live's mic. If voices are in there, they have to be taken out before this is merged.
 - It can't be tried on a simulator. Only a real iPhone can broadcast.
 
 ## Claude update: cleaner chats, and the app opens on the intro (2026-12-26)

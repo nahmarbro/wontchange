@@ -4,7 +4,7 @@ name: TestFlight
 # ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY (everything inside the .p8 file). Without them it only checks that the app builds.
 on:
   push:
-    branches: [feature/testflight, feature/phone-screen-share]
+    branches: [feature/testflight, feature/phone-screen-share, feature/phone-share-sound]
     paths: ["ios/**", ".github/workflows/testflight.yml"]
   workflow_dispatch:
     inputs:

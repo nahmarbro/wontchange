@@ -12,8 +12,9 @@ final class ScreenSender: NSObject {
         let encoder = RTCDefaultVideoEncoderFactory()
         // The phone has a chip for this one. Anything else would run out of memory here.
         encoder.preferredCodec = RTCVideoCodecInfo(name: kRTCVideoCodecH264Name)
-        return RTCPeerConnectionFactory(encoderFactory: encoder, decoderFactory: RTCDefaultVideoDecoderFactory())
+        return RTCPeerConnectionFactory(encoderFactory: encoder, decoderFactory: RTCDefaultVideoDecoderFactory(), audioDevice: sound)
     }()
+    private static let sound = PhoneSound()
     /// Long side of the picture people get. More than this doesn't fit in the memory Apple allows.
     private static let longest = 1280.0
 
@@ -57,6 +58,15 @@ final class ScreenSender: NSObject {
         guard let line = connection.addTransceiver(with: Self.factory.videoTrack(with: source, trackId: "screen"), init: how) else { throw Stop(words: "Your screen couldn't connect. Try again.") }
         queue.sync { video = line.sender }
 
+        // Everything WebRTC does to clean up a voice would ruin music and movies.
+        let plain = RTCMediaConstraints(mandatoryConstraints: ["googEchoCancellation": "false", "googAutoGainControl": "false", "googNoiseSuppression": "false", "googHighpassFilter": "false"], optionalConstraints: nil)
+        let loud = RTCRtpTransceiverInit(), clear = RTCRtpEncodingParameters()
+        loud.direction = .sendOnly
+        clear.maxBitrateBps = 96_000
+        loud.sendEncodings = [clear]
+        // No sound line is no reason to stop the picture.
+        let soundLine = connection.addTransceiver(with: Self.factory.audioTrack(with: Self.factory.audioSource(with: plain), trackId: "sound"), init: loud)
+
         let offer: RTCSessionDescription = try await withCheckedThrowingContinuation { done in
             connection.offer(for: none) { sdp, error in
                 if let sdp { done.resume(returning: sdp) } else { done.resume(throwing: error ?? Stop(words: "Your screen couldn't connect. Try again.")) }
@@ -65,7 +75,9 @@ final class ScreenSender: NSObject {
         try await set { connection.setLocalDescription(offer, completionHandler: $0) }
         await findAddresses(connection)
 
-        let reply = try await ask(["act": "start", "ticket": ticket, "sdp": connection.localDescription?.sdp ?? offer.sdp, "mid": line.mid])
+        var hello = ["act": "start", "ticket": ticket, "sdp": connection.localDescription?.sdp ?? offer.sdp, "mid": line.mid]
+        hello["sound"] = soundLine?.mid
+        let reply = try await ask(hello)
         guard let answer = reply["sdp"] as? String, let token = reply["token"] as? String else { throw Stop(words: "Your screen couldn't connect. Try again.") }
         queue.sync { self.token = token; checkedAt = Date() }
         try await set { connection.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer), completionHandler: $0) }
@@ -80,6 +92,9 @@ final class ScreenSender: NSObject {
         queue.sync { checkedAt = Date() }
         do { _ = try await ask(["act": "on", "token": token]) } catch let stop as Stop { failed(stop.words) } catch {}
     }
+
+    func hear(_ buffer: CMSampleBuffer) { Self.sound.hear(buffer) }
+    func hush(_ on: Bool) { Self.sound.hush(on) }
 
     func show(_ buffer: CMSampleBuffer) {
         guard CMSampleBufferDataIsReady(buffer), let picture = CMSampleBufferGetImageBuffer(buffer) else { return }

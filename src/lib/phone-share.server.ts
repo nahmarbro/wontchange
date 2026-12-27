@@ -7,8 +7,8 @@ import { cloudflare, cut, inSession, keys, NOT_READY, rpc, TROUBLE } from "./rea
  * which is all everybody else needs to switch over.
  */
 export type SentTrack = { mid: string; name: string; kind: string; /** Only on a shared phone screen: where to get it. */ session?: string; /** Their camera, to go back to. */ was?: { mid: string; name: string } };
-type Pass = { v: "ticket" | "run"; live: string; user: string; until: number; session?: string; mid?: string; name?: string };
-type Share = { session: string; name: string };
+type Pass = { v: "ticket" | "run"; live: string; user: string; until: number; session?: string; mid?: string; name?: string; /** The phone's own sound, from newer versions of the app. */ sound?: { mid: string; name: string } };
+type Share = { session: string; name: string; sound?: { mid: string; name: string } };
 
 const TICKET_MS = 10 * 60_000, RUN_MS = 6 * 3_600_000, QUIET_MS = 6000;
 const text = new TextEncoder();
@@ -36,15 +36,16 @@ async function read(pass: unknown, v: Pass["v"]): Promise<Pass | null> {
 }
 export const ticketFor = (user: string, live: string) => sign({ v: "ticket", live, user, until: Date.now() + TICKET_MS });
 
-/** Puts the shared screen where the camera was. Null when there's no picture to stand in for yet. */
+/** Puts the shared screen where the camera was, and its sound on a line of its own. Null when there's no picture to stand in for yet. */
 export function withShare(sent: SentTrack[], share: Share): SentTrack[] | null {
   const at = sent.findIndex((t) => t.kind === "video");
   if (at < 0) return null;
   const now = sent[at]!, was = now.was ?? { mid: now.mid, name: now.name };
-  return sent.map((t, i) => (i === at ? { mid: was.mid, name: share.name, kind: "video", session: share.session, was } : t));
+  const tracks: SentTrack[] = sent.map((t, i) => (i === at ? { mid: was.mid, name: share.name, kind: "video", session: share.session, was } : t)).filter((t) => t.kind !== "screen");
+  return share.sound ? [...tracks, { ...share.sound, kind: "screen", session: share.session }] : tracks;
 }
-/** Puts their camera back, unless something newer is there. */
-export const withoutShare = (sent: SentTrack[], session: string): SentTrack[] => sent.map((t) => (t.session === session && t.was ? { ...t.was, kind: "video" } : t));
+/** Puts their camera back and takes the screen's sound away, unless something newer is there. */
+export const withoutShare = (sent: SentTrack[], session: string): SentTrack[] => sent.filter((t) => t.session !== session || t.was).map((t) => (t.session === session && t.was ? { ...t.was, kind: "video" } : t));
 
 const people = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient;
 type Row = { session_id: string | null; sent: SentTrack[]; share_off: boolean; screen: boolean; beat_at: string; live: { allow_share: boolean; host_id: string } };
@@ -68,28 +69,29 @@ const save = (user: string, live: string, row: Row, tracks: SentTrack[]) =>
 async function start(body: Record<string, unknown>) {
   const pass = await read(body.ticket, "ticket");
   if (!pass) return { stop: "Open the live in Wontchange and tap Share your screen first." };
-  const { sdp, mid } = body;
-  if (typeof sdp !== "string" || sdp.length < 20 || sdp.length > 200_000 || typeof mid !== "string" || !/^[\w-]{1,32}$/.test(mid)) return { stop: TROUBLE };
+  const { sdp, mid, sound: soundMid } = body, okMid = (m: unknown): m is string => typeof m === "string" && /^[\w-]{1,32}$/.test(m);
+  if (typeof sdp !== "string" || sdp.length < 20 || sdp.length > 200_000 || !okMid(mid) || (soundMid !== undefined && (!okMid(soundMid) || soundMid === mid))) return { stop: TROUBLE };
   const { row, stop } = await standing(pass.user, pass.live);
   if (stop !== null) return { stop };
   const { sessionId } = await cloudflare("POST", "sessions/new");
   if (!sessionId) return { stop: TROUBLE };
-  const name = `phone-${crypto.randomUUID()}`;
-  const reply = await cloudflare("POST", inSession(sessionId, "tracks/new"), { sessionDescription: { type: "offer", sdp }, tracks: [{ location: "local", mid, trackName: name }] });
+  const name = `phone-${crypto.randomUUID()}`, sound = okMid(soundMid) ? { mid: soundMid, name: `phone-sound-${crypto.randomUUID()}` } : undefined;
+  const reply = await cloudflare("POST", inSession(sessionId, "tracks/new"), { sessionDescription: { type: "offer", sdp }, tracks: [{ location: "local", mid, trackName: name }, ...(sound ? [{ location: "local", mid: sound.mid, trackName: sound.name }] : [])] });
   const before = row.sent.find((t) => t.session);
-  const tracks = withShare(row.sent, { session: sessionId, name });
+  const tracks = withShare(row.sent, { session: sessionId, name, sound });
   if (!reply.sessionDescription || !tracks || !(await save(pass.user, pass.live, row, tracks))) {
-    await cut(sessionId, [mid]);
+    await cut(sessionId, sound ? [mid, sound.mid] : [mid]);
     return { stop: "Your live is still connecting. Wait a few seconds and try again." };
   }
   await (await people()).from("wc70_people").update({ screen: true }).eq("live_id", pass.live).eq("user_id", pass.user);
   // An older share that never said goodbye.
-  if (before?.session) await cut(before.session, ["0"]);
-  return { sdp: reply.sessionDescription.sdp, token: await sign({ v: "run", live: pass.live, user: pass.user, until: Date.now() + RUN_MS, session: sessionId, mid, name }) };
+  if (before?.session) await cut(before.session, ["0", ...row.sent.filter((t) => t.session === before.session && t.kind === "screen").map((t) => t.mid)]);
+  return { sdp: reply.sessionDescription.sdp, token: await sign({ v: "run", live: pass.live, user: pass.user, until: Date.now() + RUN_MS, session: sessionId, mid, name, sound }) };
 }
 
+const lines = (pass: Pass) => [pass.mid!, ...(pass.sound ? [pass.sound.mid] : [])];
 async function end(pass: Pass, row: Row | null) {
-  await cut(pass.session, [pass.mid!]);
+  await cut(pass.session, lines(pass));
   if (row?.sent.some((t) => t.session === pass.session)) {
     await save(pass.user, pass.live, row, withoutShare(row.sent, pass.session!));
     await (await people()).from("wc70_people").update({ screen: false }).eq("live_id", pass.live).eq("user_id", pass.user);
@@ -102,9 +104,9 @@ async function keepOn(body: Record<string, unknown>) {
   if (!pass) return { stop: "Your screen share ended. Start it again from the live." };
   const { row, stop } = await standing(pass.user, pass.live);
   if (stop !== null) { await end(pass, row); return { stop }; }
-  if (row.sent.some((t) => t.session && t.session !== pass.session)) { await cut(pass.session, [pass.mid!]); return { stop: "You started sharing somewhere else." }; }
+  if (row.sent.some((t) => t.session && t.session !== pass.session)) { await cut(pass.session, lines(pass)); return { stop: "You started sharing somewhere else." }; }
   // Their camera reconnected and replaced the list, so the screen goes back in. With nothing there yet, the next turn does it.
-  const tracks = withShare(row.sent, { session: pass.session!, name: pass.name! });
+  const tracks = withShare(row.sent, { session: pass.session!, name: pass.name!, sound: pass.sound });
   if (tracks) await save(pass.user, pass.live, row, tracks);
   // The phone may put the app itself to sleep while they're in another one. Their screen is still going, so they're still here.
   const asleep = Date.now() - Date.parse(row.beat_at) > QUIET_MS;

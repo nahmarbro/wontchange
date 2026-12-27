@@ -61,6 +61,7 @@ on:
       - feature/short-songs
       - fix/app-review
       - feature/phone-screen-share
+      - feature/phone-share-sound
       - feature/server-parts
       - fix/server-faces
   workflow_dispatch:

@@ -24,4 +24,7 @@ export const canPhoneShare = () => inPhoneApp() && Number(/WontchangeApp\/(\d+)/
 /** Opens Apple's own "Start Broadcast" sheet. The person still has to tap it. */
 export const startPhoneShare = (ticket: string) => ask<null>("share", { ticket });
 export const stopPhoneShare = () => ask<null>("stopShare");
+/** Version 4 sends the phone's sound along with its screen. */
+export const phoneSendsSound = () => canPhoneShare() && Number(/WontchangeApp\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 4;
+export const setPhoneSound = (on: boolean) => ask<null>("shareSound", { on });
 export const phoneSharing = () => ask<boolean>("sharing");
