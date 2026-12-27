@@ -10,6 +10,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let ticket = ScreenShare.read(.ticket) else { return finish("Open a live in Wontchange and tap Share your screen first.") }
         // One use only.
         ScreenShare.write(.ticket, nil)
+        ScreenShare.write(.hush, nil)
         listenForStop()
         let sender = ScreenSender { [weak self] words in self?.finish(words) }
         self.sender = sender
@@ -20,14 +21,20 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             while !Task.isCancelled {
                 ScreenShare.write(.running, String(Date().timeIntervalSince1970))
+                sender.hush(ScreenShare.read(.hush) != nil)
                 await sender.checkIn()
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
     }
 
     override func processSampleBuffer(_ buffer: CMSampleBuffer, with type: RPSampleBufferType) {
-        if type == .video { sender?.show(buffer) }
+        switch type {
+        case .video: sender?.show(buffer)
+        case .audioApp: sender?.hear(buffer)
+        // Your voice already goes out from the live itself.
+        default: break
+        }
     }
 
     override func broadcastFinished() { close() }

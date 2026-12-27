@@ -9,7 +9,7 @@ import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
 import { VoiceMixer } from "@/lib/live-mixer";
 import type { Playable } from "@/lib/live-sounds";
 import { micOptions } from "@/components/DeviceSettings";
-import { canPhoneShare, phoneSharing, startPhoneShare, stopPhoneShare } from "@/lib/native";
+import { canPhoneShare, phoneSendsSound, phoneSharing, setPhoneSound, startPhoneShare, stopPhoneShare } from "@/lib/native";
 import { finishReceiving, openLiveSession, phoneShareTicket, receiveLiveTracks, sendLiveTracks, stopReceiving } from "@/lib/live.functions";
 import type { LiveBeat, LiveState } from "@/lib/live";
 
@@ -335,7 +335,7 @@ export function useLiveRoom(liveId: string, userId: string) {
   // It starts and stops from Apple's own controls, so ask the phone how it's going.
   useEffect(() => {
     if (!canPhoneShare()) return;
-    const look = () => void phoneSharing().then((on) => { if (!alive.current || on === phone.current) return; phone.current = on; setSharing(on); wake.current(); }, () => undefined);
+    const look = () => void phoneSharing().then((on) => { if (!alive.current || on === phone.current) return; phone.current = on; setSharing(on); setShareSound(on && phoneSendsSound() ? "on" : "none"); wake.current(); }, () => undefined);
     look();
     const timer = setInterval(look, 1500);
     return () => clearInterval(timer);
@@ -379,7 +379,10 @@ export function useLiveRoom(liveId: string, userId: string) {
   return {
     state, over, moved, streams, sounds, mine, quiet, sharing, movie, movieBy, cleaning, shareSound, trouble, checkNo,
     /** Mutes just the sound of your screen, for everybody. Your voice keeps going. */
-    setShareSound: (on: boolean) => { shareMuted.current.me = !on; tune(); setShareSound((s) => (s === "none" ? s : on ? "on" : "muted")); },
+    setShareSound: (on: boolean) => {
+      if (phone.current) { void setPhoneSound(on).then(() => setShareSound((s) => (s === "none" ? s : on ? "on" : "muted")), () => setTrouble("Couldn't change your phone's sound. Try again.")); return; }
+      shareMuted.current.me = !on; tune(); setShareSound((s) => (s === "none" ? s : on ? "on" : "muted"));
+    },
     setCleaning: (on: boolean) => { screen.current?.remover?.set(on); setCleaning((was) => (was === null ? was : on)); },
     refresh: useCallback(() => wake.current(), []),
     /** Checks in now, and has everybody else do the same. */

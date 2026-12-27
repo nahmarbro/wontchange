@@ -9,7 +9,7 @@ final class WebController: UIViewController {
         setup.allowsInlineMediaPlayback = true
         setup.mediaTypesRequiringUserActionForPlayback = []
         setup.allowsPictureInPictureMediaPlayback = true
-        setup.applicationNameForUserAgent = "Mobile/15E148 WontchangeApp/3"
+        setup.applicationNameForUserAgent = "Mobile/15E148 WontchangeApp/4"
         setup.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "wontchange")
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = self
@@ -202,6 +202,9 @@ extension WebController: WKScriptMessageHandlerWithReply {
         case "stopShare":
             ScreenButton.stop()
             return (NSNull(), nil)
+        case "shareSound":
+            let on = (message.body as? [String: Any])?["on"] as? Bool ?? true
+            return ScreenShare.write(.hush, on ? nil : "1") ? (NSNull(), nil) : (nil, "Your phone couldn't change the sound. Try again.")
         case "sharing": return (ScreenButton.isOn, nil)
         default: return (nil, "Update Wontchange to use this.")
         }

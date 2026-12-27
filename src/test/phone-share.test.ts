@@ -68,3 +68,23 @@ it("turns away made-up, changed and mixed-up passes", async () => {
   h.row.live.allow_share = false;
   expect((await begin()).stop).toContain("host");
 });
+it("sends the phone's sound on its own line, and takes it away at the end", async () => {
+  const start = async () => post({ act: "start", ticket: await ticketFor("me", "live"), sdp: SDP, mid: "0", sound: "1" });
+  const { token } = await start();
+  expect(h.row.sent).toHaveLength(3);
+  expect(h.row.sent[0]).toEqual(CAMERA[0]);
+  expect(h.row.sent[2]).toMatchObject({ mid: "1", kind: "screen", session: "share-1" });
+  await post({ act: "on", token });
+  expect(h.row.sent).toHaveLength(3);
+  // The camera reconnected and replaced the list.
+  h.row.sent = structuredClone(CAMERA);
+  await post({ act: "on", token });
+  expect(h.row.sent[2].kind).toBe("screen");
+  const again = await start();
+  expect(h.row.sent.filter((t: Any) => t.kind === "screen")).toHaveLength(1);
+  expect(h.cuts).toContainEqual(["share-1", ["0", "1"]]);
+  await post({ act: "off", token: again.token });
+  expect(h.row.sent).toEqual(CAMERA);
+  expect(h.cuts).toContainEqual(["share-2", ["0", "1"]]);
+  for (const bad of ["0", "a b", 5]) expect((await post({ act: "start", ticket: await ticketFor("me", "live"), sdp: SDP, mid: "0", sound: bad })).stop).toBe("trouble");
+});
