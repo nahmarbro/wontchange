@@ -63,6 +63,7 @@ on:
       - feature/phone-screen-share
       - feature/phone-share-sound
       - feature/headphone-volume
+      - fix/live-hearing
       - feature/server-parts
       - fix/server-faces
   workflow_dispatch:
