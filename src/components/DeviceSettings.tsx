@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BackgroundSettings } from "@/components/BackgroundSettings";
 import { BackgroundError, dress } from "@/lib/background";
-import { keyName, onComputer, setLivePrefs, useLivePrefs, type LivePrefs } from "@/lib/live-prefs";
+import { keyName, onComputer, onIphone, resetVoice, setLivePrefs, useLivePrefs, voiceChanged, type LivePrefs } from "@/lib/live-prefs";
 import { watchTalking } from "@/lib/talking";
 
 const select = "h-11 w-full min-w-0 rounded-lg border-0 bg-foreground/10 px-3 text-base text-foreground [&>option]:bg-background [&>option]:text-foreground";
@@ -72,10 +72,10 @@ function useTest(open: () => Promise<MediaStream>, live: MediaStream | null, res
   return { busy, stream: live ?? test, testing: !!test, error, start, stop };
 }
 
-export const micOptions = (p: LivePrefs): MediaTrackConstraints => ({ echoCancellation: p.echo, noiseSuppression: p.noise, autoGainControl: p.autoGain, ...(p.mic ? { deviceId: { ideal: p.mic } } : {}) });
+export const micOptions = (p: LivePrefs): MediaTrackConstraints => ({ echoCancellation: p.echo || onIphone(), noiseSuppression: p.noise, autoGainControl: p.autoGain, ...(p.mic ? { deviceId: { ideal: p.mic } } : {}) });
 
 export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream | null; people?: { user_id: string; username: string }[] }) {
-  const p = useLivePrefs(), devices = useDevices(), computer = onComputer();
+  const p = useLivePrefs(), devices = useDevices(), computer = onComputer(), iphone = onIphone();
   const test = useTest(() => navigator.mediaDevices.getUserMedia({ audio: micOptions(p) }).then((s) => { devices.refresh(); return s; }), live?.getAudioTracks().length ? live : null, `${p.mic} ${p.echo} ${p.noise} ${p.autoGain}`);
   const [listening, setListening] = useState(false);
   useEffect(() => {
@@ -88,15 +88,16 @@ export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream
   return <div>
     <Block title="Microphone">
       <Pick label="Which microphone" devices={devices.of("audioinput")} value={p.mic} onChange={(mic) => setLivePrefs({ mic })} />
-      <Slider label="Mic volume (how loud you are to everyone)" value={p.micVolume} max={200} onChange={(micVolume) => setLivePrefs({ micVolume })} />
+      {computer && <Slider label="Mic volume (how loud you are to everyone)" value={p.micVolume} max={200} onChange={(micVolume) => setLivePrefs({ micVolume })} />}
       {test.stream ? <Meter stream={test.stream} /> : null}
       {!live && <button type="button" className={button} onClick={test.testing ? test.stop : test.start}>{test.testing ? "Stop test" : "Test your mic"}</button>}
       {test.error && <p role="alert" className="text-sm">{test.error}</p>}
     </Block>
     <Block title="Speakers and headphones">
       {speakers ? <Pick label="Where you hear people" devices={devices.of("audiooutput")} value={p.speaker} onChange={(speaker) => setLivePrefs({ speaker })} /> : <p className="text-sm text-foreground/75">This browser uses whatever your device is set to.</p>}
-      <Slider label="Headphone volume (how loud everyone is to you)" value={p.speakerVolume} onChange={(speakerVolume) => setLivePrefs({ speakerVolume })} />
-      {people.map((x) => <Slider key={x.user_id} label={`@${x.username}`} value={p.people[x.user_id] ?? 100} onChange={(v) => setLivePrefs({ people: { ...p.people, [x.user_id]: v } })} />)}
+      {iphone && <p className="text-sm text-foreground/75">Use your phone's volume buttons to turn everyone up or down.</p>}
+      {!iphone && <Slider label="Headphone volume (how loud everyone is to you)" value={p.speakerVolume} onChange={(speakerVolume) => setLivePrefs({ speakerVolume })} />}
+      {!iphone && people.map((x) => <Slider key={x.user_id} label={`@${x.username}`} value={p.people[x.user_id] ?? 100} onChange={(v) => setLivePrefs({ people: { ...p.people, [x.user_id]: v } })} />)}
     </Block>
     {computer && <Block title="How you talk">
       <Switch label="Push to talk" note="Your mic only works while you hold a key" on={p.pushToTalk} onChange={(pushToTalk) => setLivePrefs({ pushToTalk })} />
@@ -104,9 +105,10 @@ export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream
     </Block>}
     <Block title="Clean up your sound">
       <Switch label="Noise suppression" note="Cuts out fans, typing and traffic" on={p.noise} onChange={(noise) => setLivePrefs({ noise })} />
-      <Switch label="Echo cancellation" note="Turn this off only if you use headphones" on={p.echo} onChange={(echo) => setLivePrefs({ echo })} />
+      {!iphone && <Switch label="Echo cancellation" note="Turn this off only if you use headphones" on={p.echo} onChange={(echo) => setLivePrefs({ echo })} />}
       <Switch label="Automatic volume" note="Evens out when you get louder or quieter" on={p.autoGain} onChange={(autoGain) => setLivePrefs({ autoGain })} />
     </Block>
+    {voiceChanged(p) && <Block title="Can't hear somebody?"><button type="button" className={button} onClick={resetVoice}>Reset voice settings</button></Block>}
   </div>;
 }
 

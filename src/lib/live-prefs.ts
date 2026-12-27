@@ -43,6 +43,11 @@ export function setLivePrefs(change: Partial<LivePrefs>) {
 export const useLivePrefs = () => useSyncExternalStore((tell) => { watching.add(tell); return () => { watching.delete(tell); }; }, livePrefs, () => DEFAULT_PREFS);
 
 export const onComputer = () => typeof navigator !== "undefined" && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+/** iPhones and iPads play every sound on a page at full volume, and can go silent when the mic opens without echo cancellation. */
+export const onIphone = () => typeof navigator !== "undefined" && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+const VOICE = ["mic", "speaker", "micVolume", "speakerVolume", "echo", "noise", "autoGain", "pushToTalk"] as const;
+export const voiceChanged = (p: LivePrefs) => VOICE.some((k) => p[k] !== DEFAULT_PREFS[k]) || Object.values(p.people).some((v) => v !== 100);
+export const resetVoice = () => setLivePrefs({ ...Object.fromEntries(VOICE.map((k) => [k, DEFAULT_PREFS[k]])), people: {} });
 /** "KeyV" becomes "V". */
 export const keyName = (code: string) => code.replace(/^(Key|Digit)/, "").replace(/^Backquote$/, "`").replace(/([a-z])([A-Z])/g, "$1 $2");
 export const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));

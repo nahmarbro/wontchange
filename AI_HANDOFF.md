@@ -440,6 +440,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Tests: `scripts/server-parts-db.test.mjs` and `src/test/servers.test.tsx`.
 - Fixed after (branch fix/server-faces): lists straight from the database (servers, Circle, invites, Backstage) carry a picture's saved path, not a link. `ProfileAvatar` turns that into a link itself now, so don't draw a saved `avatar_url` with a plain `<img>`.
 
-## Claude update: mic and headphone volume on phones (2026-12-26, branch feature/headphone-volume)
-- Settings, Voice has Mic volume, Headphone volume and one slider per person on phones too, not just computers.
-- iPhones ignore `audio.volume`, so `src/lib/turn-down.ts` plays a quieter copy there. At 100% nothing is mixed. If the phone puts the mixer to sleep, the plain voice or mic is used, so nobody goes silent. Don't connect that mixer to `ctx.destination`: iPhones then stop it in the background.
+## Claude update: volume on phones, and people going silent (2026-12-26, branch fix/live-hearing)
+- Playing voices through a Web Audio mixer on iPhones was tried and taken out: after going up on the panel, people couldn't hear each other. Don't bring it back without a test on a real iPhone. Voices play straight from their own `<audio>` there.
+- iPhones ignore `audio.volume`, so they have no headphone or per-person slider. Android and computers do. Mic volume is for computers only.
+- iPhones always open the mic with echo cancellation, whatever was saved.
+- Settings, Voice shows "Reset voice settings" once anything is changed.
