@@ -68,6 +68,7 @@ on:
       - feature/server-parts
       - fix/server-faces
       - fix/password-reset
+      - fix/less-data
   workflow_dispatch:
 
 permissions:

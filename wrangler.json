@@ -3,5 +3,6 @@
   "previews": {},
   "ai": {
     "binding": "AI"
-  }
+  },
+  "r2_buckets": [{ "binding": "VIDEOS", "bucket_name": "wontchange-videos" }]
 }

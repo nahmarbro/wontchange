@@ -459,3 +459,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - The Supabase email template "Reset password" has to link to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`. Change it only AFTER this branch is live.
 - The link opens the iPhone app through Associated Domains (`src/lib/app-links.ts`, `Site.linked`). It needs a new TestFlight build, and Associated Domains switched on for com.wontchange.app at developer.apple.com.
 - Not tested: a real email on a real phone.
+
+## Videos are watched from Cloudflare (2026-12-27, branch fix/less-data)
+- Supabase's Cached Egress went over the plan (368 of 250 GB) because iPhones ask for a whole video to show its first picture. Seven videos were nearly all of it.
+- Post, story and profile-song files ending in mov, mp4, m4v or webm get a signed link to `/api/video/...` (`src/lib/videos.server.ts`). It answers from a copy in the private R2 bucket `wontchange-videos` (binding `VIDEOS`, in both `wrangler.json` and `vite.config.ts`), where downloads are free. The original stays in Supabase, and the first view redirects there and makes the copy.
+- Every play asks Supabase if the original still exists, so a deleted video stops playing right away. Copies are thrown away after two weeks. Anything that needs a video gone sooner has to delete it from the bucket too.
+- With no bucket or no secret, videos play from Supabase like before.
+- Videos in chats still come from Supabase. They're a small part.

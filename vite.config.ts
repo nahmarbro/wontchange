@@ -22,6 +22,8 @@ export default defineConfig({
         previews: {},
         // Workers AI (free daily allowance) reviews chat background and group pictures.
         ai: { binding: "AI" },
+        // Copies of videos, because downloads from here are free. See src/lib/videos.server.ts.
+        r2_buckets: [{ binding: "VIDEOS", bucket_name: "wontchange-videos" }],
       },
     },
   },

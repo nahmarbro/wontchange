@@ -88,6 +88,11 @@ export default {
       const bindings = env && typeof env === "object" ? env as Record<string, unknown> : {};
       const { configureWorkersSafetyAI } = await import("./lib/moderation.server");
       configureWorkersSafetyAI(bindings.AI);
+      if (new URL(request.url).pathname.startsWith("/api/video/")) {
+        const { handleVideo } = await import("./lib/videos.server");
+        const wait = ctx as { waitUntil?: (work: Promise<unknown>) => void } | undefined;
+        return await handleVideo(request, bindings.VIDEOS as import("./lib/videos.server").VideoBucket | undefined, (work) => wait?.waitUntil?.(work));
+      }
       if (new URL(request.url).pathname === "/api/phone-share") return await (await import("./lib/phone-share.server")).handlePhoneShare(request);
       if (new URL(request.url).pathname === "/api/live-voice") return await (await import("./lib/phone-share.server")).handleLiveVoice(request);
       const handler = await getServerEntry();

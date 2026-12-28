@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Verdict } from "./moderation";
 import { resolveShortMusicLink } from "./music-links";
+import { isVideo, videoLink } from "./videos.server";
 
 export type FeedPost = {
   id: string;
@@ -34,6 +35,7 @@ async function sign(bucket: string, path: string | null): Promise<string | null>
   if (/^https?:\/\//.test(path)) return path;
   // Profile pictures and backgrounds live in the public avatars bucket, so they need no signed link (each one is a rate-limited request).
   if (bucket === "avatars") return supabaseAdmin.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  if (isVideo(path)) return videoLink(path);
   const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 60 * 60 * 6);
   return data?.signedUrl ?? null;
 }
@@ -44,6 +46,7 @@ async function signBatch(bucket: "media", paths: (string | null | undefined)[]) 
   for (const path of paths) {
     if (!path) continue;
     if (/^https?:\/\//.test(path)) urls.set(path, path);
+    else if (isVideo(path)) urls.set(path, await videoLink(path));
     else storagePaths.add(path);
   }
   if (storagePaths.size) {
