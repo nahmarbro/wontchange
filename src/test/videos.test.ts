@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ exists: vi.fn(), sign: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { storage: { from: () => ({ exists: h.exists, createSignedUrl: h.sign }) } } }));
 import { keepLinks } from "@/lib/stable-links";
-import { handleVideo, isVideo, videoLink, type VideoBucket } from "@/lib/videos.server";
+import { handleVideo, isVideo, videoLink, videoTools, type VideoBucket } from "@/lib/videos.server";
 
 const PATH = "member/1-a b.mov", BYTES = new TextEncoder().encode("0123456789");
 const stream = (b: Uint8Array) => new Response(b as BodyInit).body!;
@@ -83,4 +83,11 @@ it("leaves photos and songs alone", () => {
   expect(["a/1.jpg", "a/1.gif", "a/1.mp3"].some(isVideo)).toBe(false);
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
   expect(isVideo("a/1.mov")).toBe(false);
+});
+it("finds the bucket even when the entry isn't given Cloudflare's bindings", async () => {
+  const { bucket } = bucketWith(), waitUntil = vi.fn(), job = Promise.resolve();
+  const tools = await videoTools({}, undefined, async () => ({ env: { VIDEOS: bucket }, waitUntil }));
+  expect(tools.bucket).toBe(bucket);
+  tools.later(job);
+  expect(waitUntil).toHaveBeenCalledWith(job);
 });

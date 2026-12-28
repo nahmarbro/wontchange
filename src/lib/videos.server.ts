@@ -64,6 +64,20 @@ async function tidy(bucket: VideoBucket) {
   } catch (error) { console.error("[WONTCHANGE] Unable to tidy videos", error); }
 }
 
+type Later = (work: Promise<unknown>) => void;
+type Runtime = { env?: Record<string, unknown>; waitUntil?: Later };
+/** The Worker entry doesn't always get Cloudflare's bindings, so ask the runtime itself. The name is worked out so bundlers and tests leave it alone. */
+const runtime = async (): Promise<Runtime> => { const name = ["cloudflare", "workers"].join(":"); return import(/* @vite-ignore */ name); };
+export async function videoTools(bindings: Record<string, unknown>, ctx: unknown, ask = runtime): Promise<{ bucket?: VideoBucket; later: Later }> {
+  const own = ctx as { waitUntil?: Later } | undefined;
+  let found: Runtime = {};
+  if (!bindings.VIDEOS || !own?.waitUntil) try { found = await ask(); } catch { /* Not on Cloudflare. */ }
+  const later: Later = (work) => { if (own?.waitUntil) own.waitUntil(work); else if (found.waitUntil) found.waitUntil(work); else void work; };
+  const bucket = (bindings.VIDEOS ?? found.env?.VIDEOS) as VideoBucket | undefined;
+  if (!bucket) console.error("[WONTCHANGE] The video bucket isn't connected, so videos play from Supabase");
+  return { bucket, later };
+}
+
 const gone = () => new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
 
 export async function handleVideo(request: Request, bucket: VideoBucket | undefined, later: (work: Promise<unknown>) => void): Promise<Response> {
