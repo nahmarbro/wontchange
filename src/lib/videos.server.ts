@@ -78,6 +78,16 @@ export async function videoTools(bindings: Record<string, unknown>, ctx: unknown
   return { bucket, later };
 }
 
+/** Throws away the copies of files that were just deleted. The two-week tidy catches any this misses. */
+export async function forgetVideos(paths: string[], ask = runtime) {
+  const videos = paths.filter(isVideo);
+  if (!videos.length) return;
+  try {
+    const bucket = (await ask()).env?.VIDEOS as VideoBucket | undefined;
+    for (let i = 0; bucket && i < videos.length; i += 1000) await bucket.delete(videos.slice(i, i + 1000));
+  } catch (error) { console.error("[WONTCHANGE] Unable to throw away video copies", error); }
+}
+
 const gone = () => new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
 
 export async function handleVideo(request: Request, bucket: VideoBucket | undefined, later: (work: Promise<unknown>) => void): Promise<Response> {

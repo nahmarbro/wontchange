@@ -24,6 +24,7 @@ async function clear(db: SupabaseClient, bucket: string, paths: string[]) {
     const { error } = await db.storage.from(bucket).remove(paths.slice(i, i + 100));
     if (error) throw error;
   }
+  if (bucket === "media") await (await import("./videos.server")).forgetVideos(paths);
 }
 
 /** Voice messages are filed by chat, so they have to be looked up before the account is gone. */

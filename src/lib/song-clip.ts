@@ -60,3 +60,6 @@ export async function cutSong(file: File, start = 0): Promise<File> {
     return file; // Some phones can't open every kind of file. Players still stop it at the end of the clip.
   }
 }
+
+/** Files saved by some apps are named with a long code. That isn't a song title. */
+export const songName = (title: string) => (/^[0-9a-f]{8}[0-9a-f-]{8,}$/i.test(title.trim()) ? "Untitled song" : title);

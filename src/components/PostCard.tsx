@@ -1,4 +1,4 @@
-import { clipEnded } from "@/lib/song-clip";
+import { clipEnded, songName } from "@/lib/song-clip";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -181,7 +181,7 @@ export function MusicBar({ url, title, full = false }: { url: string | null; tit
     <div className="mt-3 flex items-center gap-2 border border-border bg-background/60 p-2">
       <Music className="size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
-        {title && <p className="truncate text-[11px] tracking-wider">{title}</p>}
+        {title && <p className="truncate text-[11px] tracking-wider">{songName(title)}</p>}
         <audio key={url} ref={audioRef} src={url} controls preload="none" onTimeUpdate={(event) => { if (!full && clipEnded(event.currentTarget)) event.currentTarget.pause(); }} onPlay={(event) => {
           document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
             if (media !== event.currentTarget) media.pause();

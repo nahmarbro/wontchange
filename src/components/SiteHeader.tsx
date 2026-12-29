@@ -1,4 +1,4 @@
-import { MessageCircle, UserRound } from "lucide-react";
+import { Bell, MessageCircle, Search, Settings, UserRound } from "lucide-react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -13,8 +13,8 @@ import { ProfileAvatar } from "@/components/ProfileBits";
 import { ShareSheet } from "@/components/ShareSheet";
 
 const navClass =
-  "text-[11px] tracking-normal text-muted-foreground transition-colors hover:text-foreground";
-const active = { className: "text-foreground" };
+  "relative shrink-0 py-3 text-[11px] font-medium tracking-wide text-muted-foreground transition-colors hover:text-foreground";
+const active = { className: "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground" };
 
 export function SiteHeader() {
   const { count } = useBag();
@@ -22,11 +22,18 @@ export function SiteHeader() {
   const badges = useActivityBadges(supabase, user?.id ?? null);
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const isFeed = useRouterState({ select: (state) => state.location.pathname === "/" });
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const isFeed = path === "/";
   const profile = useQuery({ ...profileByIdQuery(user?.id ?? ""), enabled: !!user });
   const staff = useQuery({ ...isStaffQuery(user?.id ?? ""), enabled: !!user });
   const admin = useQuery({ ...isAdminQuery(user?.id ?? ""), enabled: !!user });
   const owner = useLookOf(user?.id)?.top === true;
+  const row = useRef<HTMLElement | null>(null);
+  // On a phone the menu is one line you swipe, so keep the page you're on in sight.
+  useEffect(() => {
+    const nav = row.current, here = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && here) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
+  }, [path, user?.id, staff.data, admin.data, owner]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -64,11 +71,9 @@ export function SiteHeader() {
           WONTCHANGE
         </Link>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <input
-            aria-label="Search"
-            placeholder="SEARCH"
-            className="hidden h-9 w-44 rounded-full border border-border bg-card px-4 text-xs placeholder:text-muted-foreground focus:outline-hidden sm:block"
-          />
+          <Link to="/explore" className="hidden h-9 w-44 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs text-muted-foreground transition-colors hover:text-foreground sm:flex">
+            <Search size={14} aria-hidden="true" /> Search
+          </Link>
           <Link to="/bag" className="hidden rounded-md border border-border bg-card px-3 py-2 text-xs transition-colors hover:bg-muted sm:block">
             BAG {count}
           </Link>
@@ -87,9 +92,9 @@ export function SiteHeader() {
                     : "Notifications"
                 }
                 title="Notifications"
-                className="relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-card font-mono text-xs leading-none transition-colors hover:bg-muted"
+                className="relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-card transition-colors hover:bg-muted"
               >
-                <span aria-hidden="true">[!]</span>
+                <Bell size={17} aria-hidden="true" />
                 {badges.notifications > 0 && (
                   <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-primary-foreground">
                     {badges.notifications > 99 ? "99+" : badges.notifications}
@@ -100,9 +105,9 @@ export function SiteHeader() {
                 to="/settings"
                 aria-label="Settings"
                 title="Settings"
-                className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-card font-mono text-xs leading-none transition-colors hover:bg-muted"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-card transition-colors hover:bg-muted"
               >
-                <span aria-hidden="true">[*]</span>
+                <Settings size={17} aria-hidden="true" />
               </Link>
             </>
           )}
@@ -178,6 +183,11 @@ export function SiteHeader() {
                 >
                   Safety features
                 </Link>
+                {user && (
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void signOut(); }} className="block w-full rounded-md px-3 py-2 text-left text-xs tracking-[0.14em] text-foreground transition-colors hover:bg-muted">
+                    Sign out
+                  </button>
+                )}
               </div>
             )}
             <ShareSheet
@@ -188,7 +198,7 @@ export function SiteHeader() {
           </div>
         </div>
       </div>
-      <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-border px-4 py-3">
+      <nav ref={row} aria-label="Main" className="wc-menu-row relative flex items-center gap-x-5 overflow-x-auto border-t border-border px-4 sm:flex-wrap sm:justify-center">
         <Link to="/" className={navClass} activeProps={active} activeOptions={{ exact: true }}>
           FEED
         </Link>
@@ -213,11 +223,7 @@ export function SiteHeader() {
         {admin.data && <Link to="/admin" className={navClass} activeProps={active}>MODERATE</Link>}
         {owner && <Link to="/tags" className={navClass} activeProps={active}>TAGS</Link>}
         {staff.data && <Link to="/backstage" className={navClass} activeProps={active}>BACKSTAGE</Link>}
-        {user ? (
-          <button type="button" onClick={signOut} className={navClass}>
-            SIGN OUT
-          </button>
-        ) : (
+        {!user && (
           <Link to="/auth" className={navClass} activeProps={active}>
             SIGN IN
           </Link>

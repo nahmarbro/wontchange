@@ -47,6 +47,7 @@ const RULES: Rule[] = [
   // Child sexual exploitation — always critical, never allowed.
   { re: /\b(child|kid|minor|underage|preteen|teen)\s*(porn|nudes?|sex|xxx)\b/, category: "child_safety", severity: "critical", reason: "Sexual content involving minors" },
   { re: /\b(cp|csam|pedo|pedophil\w*|paedo\w*|loli(con)?|shota(con)?|jailbait)\b/, category: "child_safety", severity: "critical", reason: "Child exploitation terms" },
+  { re: /\b(child(ren)?|kids?|minors?|underage|preteens?)\s*lovers?\b/, category: "child_safety", severity: "critical", reason: "Child exploitation terms" },
   { re: /(childporn|kidporn|underagenudes|preteennudes|jailbait|pedophile|csam)/, category: "child_safety", severity: "critical", reason: "Child exploitation terms" },
   { re: /\b(send|show|trade|sell)\s+(me\s+)?(your\s+)?(nudes?|pics?\s+naked)\b/, category: "child_safety", severity: "high", reason: "Requesting intimate images" },
   { re: /\b(how\s+old\s+are\s+you|whats\s+your\s+address|where\s+do\s+you\s+live|meet\s+me\s+alone|dont\s+tell\s+your\s+(mom|dad|parents))\b/, category: "child_safety", severity: "high", reason: "Possible grooming behaviour" },
@@ -68,6 +69,17 @@ const RULES: Rule[] = [
   // Talking about drugs and guns is fine. Selling them here isn't.
   { re: new RegExp(`\\b(selling|(hmu|dm|text|hit\\s+me(\\s+up)?)(\\s+me)?\\s+(for|if\\s+(you|u)\\s+(need|want))|(need|got)\\s+a\\s+plug\\s+for)\\s+((some|the|my|a|cheap|good|real)\\s+){0,2}${GOODS}\\b|\\b${GOODS}\\s+for\\s+sale\\b`), category: "spam", severity: "low", reason: "Selling drugs or weapons" },
 ];
+
+// Names that would pass for the people who run the app.
+const RESERVED = /^(owner|admins?|administrator|staff|support|mods?|moderators?|official|wontchange(team|support|staff|official)?|apple(support)?)$/;
+/** Why somebody can't sign up with this username, or null. Lighter than the check on posts: only the worst words, and pretending to be staff. */
+export function nameProblem(username: string): string | null {
+  if (RESERVED.test(username.toLowerCase().replace(/_/g, ""))) return "That username is taken. Try another one.";
+  const found = screenText(casualText(username.replace(/_/g, " ")) + " " + casualText(username.replace(/_/g, "")));
+  return found.categories.some((c) => c === "child_safety" || c === "hate") ? "You can't use that username. Try another one." : null;
+}
+/** Tags people can use on a post, but that the app shouldn't put up on the front of Explore for everybody. */
+export const fineToFeature = (tag: string) => screenText(casualText(tag.replace(/_/g, " "))).allowed && !/^(cum(m?ing|shot|slut)?(rn)?|dicks?|cocks?|milfs?|rape.*)$|porn|onlyfans|pussy|boobs|fuck|slut|whore/.test(tag);
 
 const RANK: Record<Severity, number> = { none: 0, low: 1, high: 2, critical: 3 };
 

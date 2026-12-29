@@ -466,3 +466,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Every play asks Supabase if the original still exists, so a deleted video stops playing right away. Copies are thrown away after two weeks. Anything that needs a video gone sooner has to delete it from the bucket too.
 - With no bucket or no secret, videos play from Supabase like before.
 - Videos in chats still come from Supabase. They're a small part.
+
+## Launch polish (2026-12-28, branch polish/launch)
+- Don't merge this while Apple is reviewing the app: the iPhone app shows the live site.
+- The menu is one swipeable line on phones (`wc-menu-row`), with the open page underlined and kept in sight. Sign out moved into the three-line menu. The bell and gear are real icons now, and the desktop search box, which did nothing, opens Explore.
+- "Change my mind" no longer runs off the side of a phone. A Fit of the week winner's score only shows from 5 up. Song names that are just a file code say "Untitled song". Crude tags stay on posts but not in Explore's trending row (`fineToFeature`).
+- Sign-up checks usernames (`nameProblem`). `src/lib/signup-names.sql` does the same in the database, because somebody can skip the page. It can be applied before or after the code.
+- Deleting a post or an account now deletes the video copies on Cloudflare too (`forgetVideos`).

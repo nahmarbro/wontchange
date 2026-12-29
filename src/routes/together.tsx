@@ -26,7 +26,7 @@ function Page() {
     <main className="mx-auto max-w-xl px-5 py-8">
       <h1 className="font-display text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">TOGETHER.</h1>
       <p className="mt-3 text-sm text-muted-foreground">Things to do with your friends when you're not live.</p>
-      {ready && !user && <Link to="/auth" className="mt-8 inline-block bg-primary px-5 py-3 text-xs font-bold tracking-wider text-primary-foreground">SIGN IN TO JOIN</Link>}
+      {ready && !user && <Link to="/auth" className="mt-8 inline-block rounded-full bg-primary px-7 py-3.5 text-sm font-bold text-primary-foreground transition-transform active:scale-95">Sign in to join</Link>}
       {user && <Together userId={user.id} tab={tab} />}
     </main>
   );

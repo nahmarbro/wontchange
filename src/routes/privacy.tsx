@@ -32,7 +32,7 @@ const PARTS: [string, string[]][] = [
   ["Who can see it", [
     "Your profile, public posts, pins and boards can be seen by everyone.",
     "Staff can see posts, pictures and messages that were reported or held for a safety check. The owner can join any live, and everyone in it sees when that happens.",
-    "Companies that run parts of the app for us: Supabase (accounts and storage) and Cloudflare (hosting, lives and calls).",
+    "Companies that run parts of the app for us: Supabase (accounts and storage) and Cloudflare (hosting, videos, lives and calls).",
     "Stripe, if you do an ID check or pay for something.",
     "YouTube, Spotify and SoundCloud, when you play something from them. Their own privacy rules apply.",
     "The police or child safety groups, when the law requires it or someone is in danger.",
@@ -51,7 +51,7 @@ function Privacy() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-14 sm:px-12">
       <h1 className="font-display text-5xl font-extrabold tracking-tight">PRIVACY.</h1>
-      <p className="mt-4 text-sm text-muted-foreground">Last updated December 25, 2026</p>
+      <p className="mt-4 text-sm text-muted-foreground">Last updated December 28, 2026</p>
       {PARTS.map(([title, lines]) => (
         <section key={title} className="mt-8">
           <h2 className="font-bold">{title}</h2>

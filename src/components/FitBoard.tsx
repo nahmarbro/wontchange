@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CrownIcon } from "@/components/FitCrown";
 import { PostCard } from "@/components/PostCard";
 import { PostFill, PostPeek } from "@/components/PostPeek";
-import { weekLabel, type FitWin } from "@/lib/fit";
+import { showScore, weekLabel, type FitWin } from "@/lib/fit";
 import type { FeedPost } from "@/lib/posts.server";
 
 export type BoardEntry = { rank: number; average: number; total: number; post: FeedPost };
@@ -27,7 +27,7 @@ export function FitHero({ winner }: { winner?: FitWin }) {
             <Link to="/u/$username" params={{ username: winner.username }} className="mt-1 block truncate font-display text-2xl font-extrabold leading-tight sm:text-5xl">@{winner.username}</Link>
             <p className="mt-1 text-sm">Last winner. {weekLabel(winner.weekStart)}</p>
           </div>
-          <p className="shrink-0 rounded-2xl bg-black px-4 py-2 text-center text-[#ffc21a]"><span className="block font-display text-4xl font-extrabold leading-none tabular-nums sm:text-6xl">{winner.average.toFixed(1)}</span><span className="text-xs">out of 10</span></p>
+          {showScore(winner.average) && <p className="shrink-0 rounded-2xl bg-black px-4 py-2 text-center text-[#ffc21a]"><span className="block font-display text-4xl font-extrabold leading-none tabular-nums sm:text-6xl">{winner.average.toFixed(1)}</span><span className="text-xs">out of 10</span></p>}
         </div>
       ) : <p className="mt-6 text-base font-medium">The crown is up for grabs.</p>}
     </header>
@@ -81,7 +81,7 @@ export function HallOfFame({ wins }: { wins: FitWin[] }) {
         <li key={w.weekStart} className="w-40 shrink-0 snap-start rounded-2xl p-4 text-black" style={{ background: i === 0 ? "#ffc21a" : "#f6f1e6" }}>
           <CrownIcon color={i === 0 ? "#ffffff" : "#ffc21a"} className="size-10" />
           <Link to="/u/$username" params={{ username: w.username }} className="mt-6 block truncate font-display text-lg font-extrabold">@{w.username}</Link>
-          <p className="font-display text-4xl font-extrabold leading-none tabular-nums">{w.average.toFixed(1)}</p>
+          {showScore(w.average) && <p className="font-display text-4xl font-extrabold leading-none tabular-nums">{w.average.toFixed(1)}</p>}
           <p className="mt-3 text-xs">{weekLabel(w.weekStart)}</p>
           <p className="text-xs">Win number {w.number}</p>
         </li>

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { extractHashtags } from "./hashtags";
-import { blockedMessage, combine } from "./moderation";
+import { blockedMessage, combine, fineToFeature } from "./moderation";
 import { parseMusicLink, resolveShortMusicLink } from "./music-links";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -173,7 +173,7 @@ export const getTrendingTags = createServerFn({ method: "GET" }).handler(async (
   if (error) logReadError("getTrendingTags", error);
   const counts = new Map<string, number>();
   for (const r of data ?? []) for (const t of r.hashtags) counts.set(t, (counts.get(t) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([tag, count]) => ({ tag, count }));
+  return [...counts.entries()].filter(([tag]) => fineToFeature(tag)).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([tag, count]) => ({ tag, count }));
 });
 
 export const getProfileVerificationLogo = createServerFn({ method: "GET" })
@@ -423,7 +423,10 @@ export const deletePost = createServerFn({ method: "POST" })
     const { data: rows, error } = await context.supabase.from("posts").delete().eq("id", data.id).select("media_path, music_path");
     if (error || !rows?.length) throw new Error("You can't delete this post.");
     const paths = rows.flatMap((r) => [r.media_path, r.music_path]).filter((p): p is string => !!p);
-    if (paths.length) await (await admin()).storage.from("media").remove(paths);
+    if (paths.length) {
+      await (await admin()).storage.from("media").remove(paths);
+      await (await import("./videos.server")).forgetVideos(paths);
+    }
     return { ok: true };
   });
 

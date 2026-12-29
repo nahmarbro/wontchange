@@ -264,6 +264,11 @@
 @keyframes wc-tg-unfold { from { opacity: 0.3; transform: perspective(900px) rotateX(-55deg); } }
 @media (prefers-reduced-motion: reduce) { .wc-tg-rise, .wc-tg-flip, .wc-tg-grow, .wc-tg-snap, .wc-tg-wait, .wc-tg-drift, .wc-tg-unfold { animation: none; } .wc-tg-env > span { transition: none; } }
 
+/* The menu on a phone: one line you swipe, fading out at the edge so it's clear there's more. */
+.wc-menu-row { scrollbar-width: none; }
+.wc-menu-row::-webkit-scrollbar { display: none; }
+@media (max-width: 639px) { .wc-menu-row { mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 40px), transparent); } .wc-menu-row::after { content: ""; flex: 0 0 24px; } }
+
 /* Change my mind: the title drops in one word at a time, and the verdict lands like a rubber stamp. */
 .wc-mind-slab { animation: wc-mind-slab 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
 .wc-mind-slab:nth-child(2) { animation-delay: 90ms; }

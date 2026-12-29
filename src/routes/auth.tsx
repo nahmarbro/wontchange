@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { circleRpc, keptInvite, type CirclePerson } from "@/lib/circle";
 import { hasLeaked, LEAKED } from "@/lib/leaked-password";
 import { ageOn } from "@/lib/adults";
+import { nameProblem } from "@/lib/moderation";
 import { AI_OK, AI_WHAT, AI_WHO } from "@/lib/ai-consent";
 import { useLooks } from "@/lib/owner";
 import { PolkaDots } from "@/components/PolkaDots";
@@ -66,6 +67,8 @@ function Auth() {
         if (age === null) { setMsg("Enter your real birth date."); return; }
         if (age < 18) { setMsg("Wontchange is only for people 18 and older."); return; }
         if (await hasLeaked(password)) { setMsg(LEAKED); return; }
+        const badName = nameProblem(username);
+        if (badName) { setMsg(badName); return; }
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,

@@ -50,6 +50,8 @@ export const CROWN_COLORS = ["#F5B301", "#C0C7D1", "#E8836B", "#2FBF8F", "#4DA3F
 export const crownColor = (number: number) => CROWN_COLORS[(Math.max(1, number) - 1) % CROWN_COLORS.length];
 
 export const MIN_FIT_RATINGS = 3;
+/** A winner keeps their crown either way, but a low score next to it isn't much of a prize. */
+export const showScore = (average: number) => average >= 5;
 export const fitOfWeekQuery = () => queryOptions({ queryKey: ["fit", "board"], queryFn: () => getFitOfWeek(), staleTime: 5 * 60_000 });
 /** All wins ever recorded, newest week first. */
 export const fitWinsQuery = () => queryOptions({ queryKey: ["fit", "wins"], queryFn: () => getFitWins(), staleTime: 60 * 60_000, retry: false });
