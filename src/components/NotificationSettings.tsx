@@ -113,7 +113,7 @@ export function NotificationSettings({ userId }: { userId: string }) {
         </div>
       )}
       <p className="pt-3 text-[11px] font-bold tracking-[0.2em] text-muted-foreground">NOTIFY ME ABOUT</p>
-      {([["messages", "Messages", "When someone sends you a message. The text is never shown."], ["posts", "Posts and lives", "When someone you follow shares a post or goes live."]] as const).map(([key, title, hint]) => (
+      {([["messages", "Messages", "When someone sends you a message. The text is never shown."], ["posts", "Posts and lives", "When someone you follow shares a post or goes live, and when the owner of WONTCHANGE goes live."]] as const).map(([key, title, hint]) => (
         <div key={key} className={row}>
           <div>
             <p className="font-semibold">{title}</p>

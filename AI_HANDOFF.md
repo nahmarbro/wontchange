@@ -466,3 +466,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Every play asks Supabase if the original still exists, so a deleted video stops playing right away. Copies are thrown away after two weeks. Anything that needs a video gone sooner has to delete it from the bucket too.
 - With no bucket or no secret, videos play from Supabase like before.
 - Videos in chats still come from Supabase. They're a small part.
+
+## Live alerts reach the iPhone app (2026-12-29, branch fix/live-alerts)
+- `live-alerts.sql` (`wc105_`, run after live-extras.sql, co-owner.sql and ios-push.sql) replaces `wc71_on_live`. It only looked for browsers, so somebody with alerts on in just the iPhone app was skipped. Use `wc105_has_device()` for anything new that sends alerts.
+- The owner's public lives are announced to every member who can watch, each time (five minutes apart, so a reconnect doesn't repeat it). Friends lives, and everybody else's lives, still go to followers. The "Posts and lives" switch turns them all off.
+- The production `push-notify` was still version 4, which can't send to iPhones. The one in `edge-functions/` can, once it's deployed (verify_jwt = false) and has the secrets APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID.
+- Messages, posts, calls, reports and `wc72_note` still only look for browsers. They need the same change.

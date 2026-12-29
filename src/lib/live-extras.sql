@@ -147,6 +147,7 @@ begin
   insert into public.wc71_glow (user_id, color) values (auth.uid(), lower(p_color)) on conflict (user_id) do update set color = excluded.color;
 end $$;
 
+-- wc71_on_live was replaced by live-alerts.sql. Change it there, not here.
 -- Tells people who can watch. At most once an hour per host, and it can never stop a live from starting.
 alter table public.wc61_notifications drop constraint if exists wc61_notifications_kind_check;
 alter table public.wc61_notifications add constraint wc61_notifications_kind_check check (kind = any (array['comment', 'follow', 'like', 'message', 'group_invite', 'live']));
