@@ -282,7 +282,6 @@ function Soundboard({ allowed, muted, onAdd, act }: { onAdd: () => void; allowed
   }, [computer]);
   return <>
     <h2 className="text-lg font-bold">Soundboard</h2>
-    {usingAppVoice() && <p className="text-white/75">The soundboard doesn't work with App sound yet. To use it, turn App sound off in Settings, Voice, then join again.</p>}
     {!allowed && <p className="text-white/75">{muted ? "The host muted you, so sounds are off too." : "The host turned the soundboard off."}</p>}
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{SOUNDS.map((s, i) => <button key={s.id} type="button" disabled={!allowed || wait} onClick={() => play.current(s.id)} className="flex min-h-20 flex-col justify-between rounded-2xl p-3 text-left font-bold text-black active:scale-95 disabled:opacity-50" style={{ background: s.color }}>{computer && <kbd aria-hidden className="font-sans text-xs opacity-75">{i + 1}</kbd>}<span className="mt-auto">{s.name}</span></button>)}</div>
     {own && <><h3 className="font-bold">Your sounds</h3>
@@ -550,7 +549,7 @@ export function LiveRoomView({ mini = false, state, userId, streams, sounds, sha
               <button type="button" disabled={busy} onClick={() => { setPanel(null); act.setSharing(true, false); }} className="rounded-2xl bg-white/10 p-4 text-left disabled:opacity-40"><strong className="block text-base">Everything</strong><span className="mt-1 block text-white/75">Any screen or window. Your computer's sound comes too, if your browser can leave out the voices from the live.</span></button>
               <p className="text-white/75">Turn on the sound switch in the box where you pick. A tab shares only its own sound. A window or a whole screen shares everything your computer plays, so turn off notifications first. That needs an up-to-date Chrome or Edge on Windows or Mac, or a VR headset. Everyone can still talk. Headphones keep your mic from hearing the movie.</p>
             </>}
-            {panel === "sounds" && <Soundboard allowed={!usingAppVoice() && me.role === "stage" && !me.muted && (lead || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
+            {panel === "sounds" && <Soundboard allowed={me.role === "stage" && !me.muted && (lead || extras.sounds !== false)} muted={me.muted} onAdd={() => { setPage("sounds"); setPanel("settings"); }} act={act} />}
             {panel === "radio" && radio && <RadioPanel radio={radio} state={state} liveId={radio.liveId} userId={userId} onHorn={() => act.playSound("horn")} />}
             {panel === "invite" && <Invite friendsOnly={!state.is_public && !lead} act={act} resolveAvatar={resolveAvatar} here={<HereNow here={crowd.here ?? []} full={stage.length >= PANEL} avatar={resolveAvatar} onGo={crowd.bringUp} />} />}
             {panel === "streaks" && <Streaks userId={userId} />}

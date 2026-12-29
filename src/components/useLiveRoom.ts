@@ -9,6 +9,8 @@ import { livePrefs, onComputer, typing, useLivePrefs } from "@/lib/live-prefs";
 import { AppVoice, beginAppVoice, usingAppVoice, wantsAppVoice } from "@/lib/app-voice";
 import { VoiceMixer } from "@/lib/live-mixer";
 import type { Playable } from "@/lib/live-sounds";
+import { HeardSounds, soundChannel, type Heard } from "@/lib/live-heard";
+import { playLiveSound } from "@/lib/custom-sounds.functions";
 import { micOptions } from "@/components/DeviceSettings";
 import { askVoice, canPhoneShare, phoneSendsSound, phoneSharing, setPhoneSound, startPhoneShare, stopPhoneShare } from "@/lib/native";
 import { finishReceiving, openLiveSession, phoneShareTicket, receiveLiveTracks, sendLiveTracks, stopReceiving } from "@/lib/live.functions";
@@ -361,6 +363,18 @@ export function useLiveRoom(liveId: string, userId: string) {
     return () => { clearInterval(reminding); clearTimeout(forgetting); closing(); auth.unsubscribe(); window.removeEventListener("pagehide", closing); window.removeEventListener("pageshow", back); if (channel) void supabase.removeChannel(channel); alive.current = false; timer.end(); clearTimeout(returning); clearTimeout(checking); document.removeEventListener("visibilitychange", moved); disconnect(); dropCamera(); mix.close(); void slot.current?.ctx.close().catch(() => undefined); slot.current = null; beginAppVoice(false); void lock?.release().catch(() => undefined); };
   }, [app, liveId, userId, copy, sync, swap, sendVoice, disconnect, dropCamera]);
 
+  // Soundboard sounds from people whose iPhone app has their microphone. Everybody's own phone plays them.
+  useEffect(() => {
+    if (typeof supabase.channel !== "function") return;
+    const heard = new HeardSounds(userId);
+    const channel = supabase.channel(soundChannel(liveId), { config: { private: true } });
+    channel.on("broadcast", { event: "sound" }, ({ payload }: { payload?: Heard }) => {
+      // Only from somebody you can see up there.
+      if (payload && latest.current?.stage.some((p) => p.user_id === payload.by)) void heard.hear(payload).catch(() => undefined);
+    }).subscribe();
+    return () => { void supabase.removeChannel(channel); heard.close(); };
+  }, [liveId, userId]);
+
   // It starts and stops from Apple's own controls, so ask the phone how it's going.
   useEffect(() => {
     if (!canPhoneShare()) return;
@@ -421,8 +435,8 @@ export function useLiveRoom(liveId: string, userId: string) {
     heart: () => { hearts.current += 1; },
     takeCamera, dropCamera,
     setQuiet: (on: boolean) => { quietRef.current = on; setQuiet(on); gate(); wake.current(); },
-    playSound: (id: Playable) => app ? Promise.reject(new Error("off")) : mixer.current?.play(id) ?? Promise.resolve(),
-    stopSound: () => mixer.current?.stop(),
+    playSound: (id: Playable): Promise<unknown> => app ? playLiveSound({ data: { liveId, sound: typeof id === "string" ? id : id.id, loud: livePrefs().soundVolume / 100 } }) : mixer.current?.play(id) ?? Promise.resolve(),
+    stopSound: () => { if (app) void playLiveSound({ data: { liveId, sound: null, loud: 0 } }).catch(() => undefined); else mixer.current?.stop(); },
     /** Where the DJ booth plugs in. */
     musicLine: useCallback(() => (app ? null : mixer.current?.line() ?? null), [app]),
     flip: async () => {

@@ -71,6 +71,7 @@ on:
       - fix/less-data
       - fix/live-alerts
       - fix/live-return
+      - fix/app-soundboard
   workflow_dispatch:
 
 permissions:

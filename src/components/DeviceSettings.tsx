@@ -87,7 +87,7 @@ export function VoiceSettings({ live = null, people = [] }: { live?: MediaStream
   }, [listening]);
   const speakers = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
   return <div>
-    {canAppVoice() && <Block title="App sound (test)"><Switch label="Let the app run the sound" note="Adds volume sliders for lives. Leave the live and join again after you change this. The soundboard and DJ booth don't work with it yet." on={p.appSound} onChange={(appSound) => setLivePrefs({ appSound })} /></Block>}
+    {canAppVoice() && <Block title="App sound (test)"><Switch label="Let the app run the sound" note="Adds volume sliders for lives. Leave the live and join again after you change this. The DJ booth doesn't work with it yet." on={p.appSound} onChange={(appSound) => setLivePrefs({ appSound })} /></Block>}
     <Block title="Microphone">
       {!app && <Pick label="Which microphone" devices={devices.of("audioinput")} value={p.mic} onChange={(mic) => setLivePrefs({ mic })} />}
       {sliders && <Slider label="Mic volume (how loud you are to everyone)" value={p.micVolume} max={200} onChange={(micVolume) => setLivePrefs({ micVolume })} />}

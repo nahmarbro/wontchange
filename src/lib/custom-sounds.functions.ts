@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SOUNDS } from "./live-sounds";
 import { fromBase64, isOurWav } from "./wav";
 
 export type CustomSound = { id: string; name: string; waiting: boolean; url: string | null };
@@ -54,5 +55,22 @@ export const removeSound = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const path = await rpc<string>("wc75_sound_remove", { p_user: context.userId, p_id: data.id }, "Couldn't delete that. Try again.");
     await (await admin()).storage.from(BUCKET).remove([path]).catch(() => undefined);
+    return { ok: true as const };
+  });
+
+/** For the iPhone app's own sound: has everybody in the live play it. No sound stops yours. The database checks who may. */
+export const playLiveSound = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ liveId: z.string().uuid(), sound: z.string().max(40).nullable(), loud: z.number().min(0).max(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    let url: string | null = null;
+    if (data.sound && !SOUNDS.some((s) => s.id === data.sound)) {
+      // The link is made here, from their own list, so nobody can send people somewhere else.
+      const mine = await rpc<{ sounds: { id: string; waiting: boolean; path: string }[] } | null>("wc75_sound_list", { p_user: context.userId }, "That sound didn't play. Try again.");
+      const found = mine?.sounds.find((s) => s.id === data.sound && !s.waiting);
+      url = found ? (await withLinks([found]))[0]?.url ?? null : null;
+      if (!url) throw new Error("That sound isn't there anymore.");
+    }
+    await rpc("wc107_sound", { p_user: context.userId, p_live: data.liveId, p_sound: data.sound, p_url: url, p_loud: data.loud }, "That sound didn't play. Try again.");
     return { ok: true as const };
   });

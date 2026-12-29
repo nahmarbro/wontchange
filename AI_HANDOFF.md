@@ -484,3 +484,9 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Each person in the check-in has `parts` (picture, voice, screen sound). `LiveMedia` fetches only what changed and shows the new one before stopping the old one. Calls don't send parts and still go by `key`.
 - One person who can't be reached (`NotThere`) no longer counts toward starting the whole connection over. Before, a phone in the background made everybody else reconnect every 8 to 12 seconds.
 - `AppVoice` ignores a "lost" note until its own connection is open. An old one used to kill the new connection right after coming back.
+
+## The soundboard with App sound (2026-12-29, branch fix/app-soundboard)
+- `live-soundboard.sql` (`wc107_`) has to be applied before this code. With App sound on, the app has the microphone, so the page can't mix a sound into it. `playLiveSound` asks the database instead, which tells everybody on the private channel `live-sound-<id>` and each phone plays it (`src/lib/live-heard.ts`).
+- Only the database can write to that channel. It checks the panel, mutes and the host's switch. Phones also skip anybody they can't see on the panel.
+- Everybody else still mixes sounds into their voice like before.
+- People who have the app in the background don't hear these. The DJ booth still doesn't work with App sound.
