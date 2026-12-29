@@ -21,7 +21,7 @@ function Minds() {
   const { user, ready } = useUser();
   return (
     <main className="mx-auto max-w-xl px-5 py-8">
-      <h1 aria-label="Change my mind" className="flex flex-col items-start font-display text-[clamp(2.25rem,12.5vw,5rem)] font-extrabold leading-none tracking-tight text-black">
+      <h1 aria-label="Change my mind" className="flex flex-col items-start font-display text-[clamp(1.75rem,10.5vw,4rem)] font-extrabold leading-none tracking-tight text-black">
         <span aria-hidden className="wc-mind-slab rounded-xl bg-[#ff4f9a] px-3 pb-1.5 pt-1">CHANGE</span>
         <span aria-hidden className="wc-mind-slab -mt-1 ml-[18%] rotate-[-4deg] rounded-xl bg-[#c6ff1a] px-3 pb-1.5 pt-1">MY</span>
         <span aria-hidden className="wc-mind-slab -mt-1 rounded-xl bg-[#22d3ff] px-3 pb-1.5 pt-1">MIND.</span>
