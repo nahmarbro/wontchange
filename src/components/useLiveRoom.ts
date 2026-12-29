@@ -32,7 +32,7 @@ export async function liveRpc(fn: string, args: Record<string, unknown> = {}) {
 const serverApi = (liveId: string): LiveApi => ({
   open: () => openLiveSession({ data: { liveId } }),
   send: (sdp, tracks) => sendLiveTracks({ data: { liveId, sdp, tracks } }),
-  receive: (personId) => receiveLiveTracks({ data: { liveId, personId, ...(usingAppVoice() ? { picture: true } : {}) } }),
+  receive: (personId, kinds) => receiveLiveTracks({ data: { liveId, personId, ...(kinds ? { kinds } : {}), ...(usingAppVoice() ? { picture: true } : {}) } }),
   finish: (sdp) => finishReceiving({ data: { liveId, sdp } }),
   stop: (mids) => stopReceiving({ data: { liveId, mids } }),
 });
@@ -263,7 +263,11 @@ export function useLiveRoom(liveId: string, userId: string) {
     const own = s.stage.find((p) => p.user_id === userId);
     shareMuted.current.host = !!own?.share_muted; tune();
     if (screen.current && (own?.share_off || (!s.allow.share && !s.me.host))) { setTrouble("The host stopped your screen share."); setTimeout(() => setTrouble((t) => (t?.startsWith("The host") ? null : t)), 6000); void stopShare(); }
-    if (others.some((p) => p.key) || media.current) { connect().want(others); if (app) speak().want(others); }
+    if (others.some((p) => p.key) || media.current) {
+      // With the app's own sound, the page only looks after pictures, and each side only hears about its own half.
+      connect().want(!app ? others : others.map((p) => (p.parts ? { id: p.id, key: p.key, parts: p.parts.video ? { video: p.parts.video } : {} } : p)));
+      if (app) speak().want(others.map((p) => (p.parts ? { id: p.id, key: [p.parts.audio, p.parts.screen].filter(Boolean).join(" ") || null } : p)));
+    }
   }, [app, connect, disconnect, dropCamera, gate, sendVoice, speak, stopShare, tune, userId]);
 
   useEffect(() => {

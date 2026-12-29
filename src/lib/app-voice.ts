@@ -1,4 +1,4 @@
-import { within } from "./live-media";
+import { NotThere, within } from "./live-media";
 import { finishReceiving, openLiveVoice, receiveLiveTracks, sendLiveVoice, stopReceiving } from "./live.functions";
 import { livePrefs } from "./live-prefs";
 import { askVoice, canAppVoice } from "./native";
@@ -37,6 +37,7 @@ export class AppVoice {
   private retryAt = new Map<string, number>();
   private failures = 0;
   private closed = false;
+  private opened = false;
 
   /** `first` opens the page's own connection, which the server needs before this one. */
   constructor(private liveId: string, private first: () => Promise<unknown>, private lost: () => void) {
@@ -46,7 +47,8 @@ export class AppVoice {
 
   private hear(note: Note) {
     if (this.closed) return;
-    if (note.lost) { this.lost(); return; }
+    // Coming back to the app can bring an old "lost" about the connection before this one. That must not end the new one.
+    if (note.lost) { if (this.opened) this.lost(); return; }
     if (!note.levels) return;
     const level = (n = 0) => Math.round(Math.min(1, Math.max(0, n - 0.012) * 7) * 50) / 50;
     ears.get("me")?.(level(note.levels["me"]));
@@ -64,6 +66,7 @@ export class AppVoice {
       const { pass } = await within(openLiveVoice({ data: { liveId: this.liveId } }), PATIENCE);
       if (this.closed) throw new Error("closed");
       await askVoice("Open", { pass });
+      this.opened = true;
       return pass;
     })().catch((e: unknown) => { this.opening = null; throw e; });
     return this.opening;
@@ -96,11 +99,11 @@ export class AppVoice {
       if (this.receiving.has(id) || (this.retryAt.get(id) ?? 0) > Date.now()) continue;
       const entry = { key, lines: [] as { mid: string; kind: Kind }[] };
       this.receiving.set(id, entry);
-      void this.step(() => this.receive(id, entry)).then(() => { this.failures = 0; }, () => {
+      void this.step(() => this.receive(id, entry)).then(() => { this.failures = 0; }, (e: unknown) => {
         if (this.closed || this.receiving.get(id) !== entry) return;
         this.receiving.delete(id);
         this.retryAt.set(id, Date.now() + 4000);
-        if (++this.failures >= 3) { this.failures = 0; this.lost(); }
+        if (!(e instanceof NotThere) && ++this.failures >= 3) { this.failures = 0; this.lost(); }
       });
     }
   }
@@ -110,7 +113,7 @@ export class AppVoice {
   private async receive(id: string, entry: { key: string; lines: { mid: string; kind: Kind }[] }) {
     if (this.receiving.get(id) !== entry) return;
     const pass = await this.ready();
-    const offer = await within(receiveLiveTracks({ data: { liveId: this.liveId, personId: id, pass } }), PATIENCE);
+    const offer = await within(receiveLiveTracks({ data: { liveId: this.liveId, personId: id, pass } }), PATIENCE).catch((e: unknown) => { throw e instanceof Error && e.message !== "Timed out" ? new NotThere(e.message) : e; });
     entry.lines = offer.tracks.map((t) => ({ mid: t.mid, kind: t.kind as Kind }));
     // First, so nobody you turned down comes in loud.
     this.turn(id);

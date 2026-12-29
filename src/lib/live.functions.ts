@@ -123,16 +123,16 @@ export const sendLiveVoice = createServerFn({ method: "POST" })
 /** With a pass, only the sound comes, on the app's own connection. `picture` leaves the sound out for the page. */
 export const receiveLiveTracks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => liveInput.extend({ personId: z.string().uuid(), pass, picture: z.boolean().optional() }).parse(d))
+  .inputValidator((d) => liveInput.extend({ personId: z.string().uuid(), pass, picture: z.boolean().optional(), kinds: z.array(kind).min(1).max(3).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, false);
     const source = await rpc<{ session: string; tracks: Track[] } | null>("wc70_source", { p_user: context.userId, p_live: data.liveId, p_person: data.personId });
     if (!source) throw new Error("They're not on camera.");
     const to = data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session;
-    const wanted = source.tracks.filter((t) => (data.pass ? t.kind !== "video" : !data.picture || t.kind === "video"));
+    const wanted = source.tracks.filter((t) => (data.pass ? t.kind !== "video" : (!data.picture || t.kind === "video") && (!data.kinds || data.kinds.includes(t.kind))));
     if (!wanted.length) return { sdp: null, tracks: [] };
     const reply = await cloudflare("POST", inSession(to, "tracks/new"), { tracks: wanted.map((t) => ({ location: "remote", sessionId: t.session ?? source.session, trackName: t.name })) });
-    const got = (reply.tracks ?? []).flatMap((t) => { const from = source.tracks.find((s) => s.name === t.trackName); return t.mid && from ? [{ mid: t.mid, kind: from.kind }] : []; });
+    const got = (reply.tracks ?? []).flatMap((t) => { const from = source.tracks.find((s) => s.name === t.trackName); return t.mid && from ? [{ mid: t.mid, kind: from.kind, ...(data.kinds ? { part: from.name.slice(-12) } : {}) }] : []; });
     await rpc("wc70_got", { p_user: context.userId, p_live: data.liveId, p_session: mine.session, p_mids: got.map((g) => (data.pass ? elsewhere(to, g.mid) : g.mid)) });
     return { sdp: reply.sessionDescription?.sdp ?? null, tracks: got };
   });

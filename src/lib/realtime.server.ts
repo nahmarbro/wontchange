@@ -30,6 +30,8 @@ export async function cloudflare(method: "POST" | "PUT", path: string, body?: un
   if (!key) throw new Error(NOT_READY);
   const response = await fetch(`https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(key.id)}/${path}`, {
     method,
+    // Someone whose phone went to sleep can leave Cloudflare waiting for them. Give up before everybody else in line does.
+    signal: AbortSignal.timeout(8000),
     headers: { authorization: `Bearer ${key.secret}`, ...(body ? { "content-type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });

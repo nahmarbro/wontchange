@@ -1,4 +1,4 @@
-export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; cam_off: boolean; screen: boolean; share_muted: boolean; share_off: boolean; kinds: ("audio" | "video")[]; key: string | null };
+export type LivePerson = { id: string; user_id: string; username: string; avatar_url: string | null; muted: boolean; quiet: boolean; cam_off: boolean; screen: boolean; share_muted: boolean; share_off: boolean; kinds: ("audio" | "video")[]; key: string | null; /** Which of each kind they send now. */ parts?: Partial<Record<"audio" | "video" | "screen", string>> | null };
 export type LiveVote = { id: string; kind: "poll" | "fit"; question: string; options: string[]; by: string; username: string; open: boolean; seconds: number; mine: number | null; counts: number[] };
 export type LiveInvite = { user_id: string; username: string; avatar_url: string | null; by: string };
 export type LiveFound = { id: string; username: string; avatar_url: string | null; invited: boolean };

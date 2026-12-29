@@ -477,3 +477,10 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Phones pause a live's `<video>` when you leave the app. The sound was started again on return, but the picture wasn't. `Tile` in `LiveRoomView.tsx` does it now, like `CallRoom` already did.
 - `LiveMedia.look()` checks every few seconds for a picture that never showed, or that gets data it can't draw, and asks for that person again, three times at most. A still screen that sends nothing is left alone.
 - NOT KNOWN until a real iPhone tries it.
+
+## Coming back to a live (2026-12-29, branch fix/live-return)
+- `live-return.sql` (`wc106_`, run after live-steady.sql) has to be applied BEFORE this code. It replaces `wc70_beat`, `wc70_set_session` and `wc70_sent`.
+- A phone's shared screen has its own connection, so it stays in `sent` when the sharer's page reconnects, as long as `share_at` is under 12 seconds old. When a share ends, `share_at` has to be cleared BEFORE `sent` is saved.
+- Each person in the check-in has `parts` (picture, voice, screen sound). `LiveMedia` fetches only what changed and shows the new one before stopping the old one. Calls don't send parts and still go by `key`.
+- One person who can't be reached (`NotThere`) no longer counts toward starting the whole connection over. Before, a phone in the background made everybody else reconnect every 8 to 12 seconds.
+- `AppVoice` ignores a "lost" note until its own connection is open. An old one used to kill the new connection right after coming back.

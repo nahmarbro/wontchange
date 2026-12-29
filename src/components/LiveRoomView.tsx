@@ -48,6 +48,8 @@ export function keepPlaying(node: HTMLMediaElement, stream: MediaStream | null, 
 /** Plays one sound track, and starts it again when you come back to the page. */
 export function useSound(stream: MediaStream | null, person: string, onBlocked: (sound: HTMLAudioElement) => void) {
   const ref = useRef<HTMLAudioElement>(null);
+  // Goes by the sound itself: a new picture from the same person doesn't touch their voice.
+  const same = stream?.getAudioTracks()[0] ?? stream;
   const { speaker, speakerVolume, people } = useLivePrefs(), loud = (speakerVolume * (people[person] ?? 100)) / 10_000;
   useEffect(() => { if (ref.current) ref.current.volume = loud; }, [loud]);
   // Headphones that were unplugged can't be chosen. The usual ones keep playing.
@@ -62,7 +64,7 @@ export function useSound(stream: MediaStream | null, person: string, onBlocked: 
     // Songs elsewhere in the app pause everything else when they start.
     const stop = keepPlaying(node, stream, play);
     return () => { document.removeEventListener("visibilitychange", play); stop(); };
-  }, [stream, onBlocked]);
+  }, [same, onBlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   return ref;
 }
 
@@ -72,6 +74,7 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
   const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
   const [hushed, setHushed] = useState(false);
   const [big, setBig] = useState(false);
+  const view = stream?.getVideoTracks()[0] ?? stream;
   useEffect(() => {
     const node = video.current;
     if (!node) return;
@@ -89,7 +92,7 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
     document.addEventListener("visibilitychange", back);
     const stop = keepPlaying(node, stream, play);
     return () => { clearTimeout(looking); document.removeEventListener("visibilitychange", back); stop(); };
-  }, [stream]);
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const silent = p.muted || quiet, showing = !!stream && !off && !(p.screen && (p.share_off || !shareAllowed));
   // The glow around them follows their voice.
   useEffect(() => {

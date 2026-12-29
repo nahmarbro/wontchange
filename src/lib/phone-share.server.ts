@@ -65,8 +65,10 @@ async function standing(user: string, live: string): Promise<{ row: Row; stop: n
   if (row.share_off || (!row.live.allow_share && row.live.host_id !== user)) return { row, stop: "The host stopped your screen share." };
   return { row, stop: null };
 }
+/** The database hands things back in its own order, so compare what matters. */
+const names = (tracks: SentTrack[]) => tracks.map((t) => `${t.kind} ${t.name} ${t.mid} ${t.was?.name ?? ""}`).sort().join();
 const save = (user: string, live: string, row: Row, tracks: SentTrack[]) =>
-  JSON.stringify(tracks) === JSON.stringify(row.sent) ? Promise.resolve(true) : rpc<boolean>("wc70_sent", { p_user: user, p_live: live, p_session: row.session_id, p_tracks: tracks });
+  names(tracks) === names(row.sent) ? Promise.resolve(true) : rpc<boolean>("wc70_sent", { p_user: user, p_live: live, p_session: row.session_id, p_tracks: tracks });
 
 async function start(body: Record<string, unknown>) {
   const pass = await read(body.ticket, "ticket");
@@ -85,7 +87,7 @@ async function start(body: Record<string, unknown>) {
     await cut(sessionId, sound ? [mid, sound.mid] : [mid]);
     return { stop: "Your live is still connecting. Wait a few seconds and try again." };
   }
-  await (await people()).from("wc70_people").update({ screen: true }).eq("live_id", pass.live).eq("user_id", pass.user);
+  await (await people()).from("wc70_people").update({ screen: true, share_at: new Date().toISOString() }).eq("live_id", pass.live).eq("user_id", pass.user);
   // An older share that never said goodbye.
   if (before?.session) await cut(before.session, ["0", ...row.sent.filter((t) => t.session === before.session && t.kind === "screen").map((t) => t.mid)]);
   return { sdp: reply.sessionDescription.sdp, token: await sign({ v: "run", live: pass.live, user: pass.user, until: Date.now() + RUN_MS, session: sessionId, mid, name, sound }) };
@@ -95,8 +97,9 @@ const lines = (pass: Pass) => [pass.mid!, ...(pass.sound ? [pass.sound.mid] : []
 async function end(pass: Pass, row: Row | null) {
   await cut(pass.session, lines(pass));
   if (row?.sent.some((t) => t.session === pass.session)) {
+    // First, or the database would put the screen straight back (wc70_sent keeps one that's still going).
+    await (await people()).from("wc70_people").update({ screen: false, share_at: null }).eq("live_id", pass.live).eq("user_id", pass.user);
     await save(pass.user, pass.live, row, withoutShare(row.sent, pass.session!));
-    await (await people()).from("wc70_people").update({ screen: false }).eq("live_id", pass.live).eq("user_id", pass.user);
   }
 }
 
@@ -112,7 +115,7 @@ async function keepOn(body: Record<string, unknown>) {
   if (tracks) await save(pass.user, pass.live, row, tracks);
   // The phone may put the app itself to sleep while they're in another one. Their screen is still going, so they're still here.
   const asleep = Date.now() - Date.parse(row.beat_at) > QUIET_MS;
-  if (asleep || !row.screen) await (await people()).from("wc70_people").update({ screen: true, ...(asleep ? { beat_at: new Date().toISOString() } : {}) }).eq("live_id", pass.live).eq("user_id", pass.user).eq("role", "stage");
+  await (await people()).from("wc70_people").update({ screen: true, share_at: new Date().toISOString(), ...(asleep ? { beat_at: new Date().toISOString() } : {}) }).eq("live_id", pass.live).eq("user_id", pass.user).eq("role", "stage");
   return { ok: true };
 }
 

@@ -4,11 +4,13 @@
  */
 /** "screen" is the sound of a shared screen. It travels apart from the voice, so either can be muted alone. */
 export type TrackKind = "audio" | "video" | "screen";
-export type SentTrack = { mid: string; kind: TrackKind };
+export type SentTrack = { mid: string; kind: TrackKind; /** Which one it is. Changes when they send a new one. */ part?: string };
+/** `key` changes when anything about them does. `parts` says what each thing they send is, so only what changed is fetched again. */
+export type Wanted = { id: string; key: string | null; parts?: Partial<Record<TrackKind, string>> | null };
 export type LiveApi = {
   open(): Promise<unknown>;
   send(sdp: string, tracks: SentTrack[]): Promise<{ sdp: string }>;
-  receive(personId: string): Promise<{ sdp: string | null; tracks: SentTrack[] }>;
+  receive(personId: string, kinds?: TrackKind[]): Promise<{ sdp: string | null; tracks: SentTrack[] }>;
   finish(sdp: string): Promise<unknown>;
   stop(mids: string[]): Promise<unknown>;
 };
@@ -45,6 +47,12 @@ const PATIENCE = 12_000;
 export type Seen = { bytes: number; frames: number };
 /** Black: nothing was ever shown, or data keeps coming but none of it can be drawn. A still screen that sends nothing is fine. */
 export const isBlack = (before: Seen, now: Seen) => now.frames === before.frames && (now.frames === 0 || now.bytes > before.bytes);
+/** Somebody still up with nothing to send is most likely reconnecting. Their last picture stays this long. */
+const GRACE = 8000;
+type Line = { part: string; mid: string | null; track: MediaStreamTrack | null };
+type Entry = { key: string | null; parts: Partial<Record<TrackKind, string>> | null; lines: Map<TrackKind, Line>; busy: boolean; emptySince: number };
+/** They weren't there to connect to. Nothing is wrong with our own connection. */
+export class NotThere extends Error {}
 const LOOK_EVERY = 4000, BLACK_LOOKS = 2, FRESH_STARTS = 3;
 
 export class LiveMedia {
@@ -53,7 +61,7 @@ export class LiveMedia {
   private senders = new Map<TrackKind, RTCRtpSender>();
   /** Offers and answers must never overlap, so every step waits for the one before it. */
   private queue: Promise<unknown> = Promise.resolve();
-  private receiving = new Map<string, { key: string; mids: string[] }>();
+  private receiving = new Map<string, Entry>();
   private retryAt = new Map<string, number>();
   private people = 1;
   private screen = false;
@@ -139,46 +147,91 @@ export class LiveMedia {
     await sender!.setParameters(settings).catch(() => undefined);
   }
 
-  /** Match what we receive to who is on camera now. `key` changes when somebody reconnects. */
-  want(people: { id: string; key: string | null }[]) {
-    const wanted = new Map(people.flatMap((p) => (p.key ? [[p.id, p.key] as const] : [])));
+  /** Match what we receive to who is on camera now. */
+  want(people: Wanted[]) {
+    const wanted = new Map(people.map((p) => [p.id, p] as const));
     for (const [id, has] of [...this.receiving]) {
-      if (wanted.get(id) === has.key) continue;
-      this.receiving.delete(id);
-      this.on.onStream(id, null);
-      if (has.mids.length) void this.step(() => within(this.api.stop(has.mids), PATIENCE)).catch(() => undefined);
+      const p = wanted.get(id);
+      // Without parts there's only one key for everything, so a new one means starting them over.
+      if (!p || (!p.parts && p.key !== has.key)) this.drop(id);
     }
-    for (const [id, key] of wanted) {
-      if (this.receiving.has(id) || (this.retryAt.get(id) ?? 0) > Date.now()) continue;
-      const entry = { key, mids: [] as string[] };
-      this.receiving.set(id, entry);
-      void this.step(() => this.receive(id, entry)).then(() => { this.failures = 0; }, () => {
-        if (this.closed || this.receiving.get(id) !== entry) return;
+    for (const [id, p] of wanted) {
+      let entry = this.receiving.get(id);
+      if (!p.key) {
+        if (!entry) continue;
+        entry.emptySince ||= Date.now();
+        if (Date.now() - entry.emptySince > GRACE) this.drop(id);
+        continue;
+      }
+      if (!entry) { entry = { key: p.key, parts: null, lines: new Map(), busy: false, emptySince: 0 }; this.receiving.set(id, entry); }
+      const now = entry;
+      now.key = p.key; now.parts = p.parts ?? null; now.emptySince = 0;
+      // The camera is missing for a moment while somebody reconnects, so an old picture waits for the new one. Sound that stopped can go.
+      for (const kind of ["audio", "screen"] as const) if (now.parts && !now.parts[kind] && now.lines.has(kind)) this.cut(id, now, kind);
+      if (now.busy || !this.missing(now) || (this.retryAt.get(id) ?? 0) > Date.now()) continue;
+      now.busy = true;
+      void this.step(() => this.receive(id, now)).then(() => { this.failures = 0; now.busy = false; }, (e: unknown) => {
+        now.busy = false;
+        if (this.closed || this.receiving.get(id) !== now) return;
         // They may have just stepped off, or their camera is still starting. Try again shortly.
-        this.receiving.delete(id);
+        if (!now.lines.size) this.receiving.delete(id);
         this.retryAt.set(id, Date.now() + 4000);
-        // A connection left half-changed never recovers by itself. Start a new one.
-        if (++this.failures >= 3) { this.failures = 0; this.on.onLost(); }
+        // A connection left half-changed never recovers by itself. Start a new one. Somebody who can't be reached is no reason to lose everybody else.
+        if (!(e instanceof NotThere) && ++this.failures >= 3) { this.failures = 0; this.on.onLost(); }
       });
     }
   }
+  /** What still has to be fetched: some kinds, or everything when the parts aren't known. Null when nothing is. */
+  private missing(entry: Entry): TrackKind[] | "all" | null {
+    if (!entry.parts) return entry.lines.size ? null : "all";
+    const kinds = (Object.keys(entry.parts) as TrackKind[]).filter((k) => entry.lines.get(k)?.part !== entry.parts![k]);
+    return kinds.length ? kinds : null;
+  }
+  private show(id: string, entry: Entry) {
+    const track = (kind: TrackKind) => { const t = entry.lines.get(kind)?.track; return t ? [t] : []; };
+    const screen = track("screen");
+    this.on.onStream(id, new MediaStream([...track("audio"), ...track("video")]), screen.length ? new MediaStream(screen) : null);
+  }
+  private stop(mids: (string | null | undefined)[]) {
+    const real = mids.filter((m): m is string => !!m);
+    if (real.length) void this.step(() => within(this.api.stop(real), PATIENCE)).catch(() => undefined);
+  }
+  private cut(id: string, entry: Entry, kind: TrackKind) {
+    const line = entry.lines.get(kind);
+    entry.lines.delete(kind); this.show(id, entry); this.stop([line?.mid]);
+  }
+  private drop(id: string) {
+    const has = this.receiving.get(id);
+    if (!has) return;
+    this.receiving.delete(id);
+    this.on.onStream(id, null);
+    this.stop([...has.lines.values()].map((l) => l.mid));
+  }
 
-  private async receive(id: string, entry: { key: string; mids: string[] }) {
+  private async receive(id: string, entry: Entry) {
     if (this.receiving.get(id) !== entry) return;
-    const pc = await this.ready();
-    const offer = await within(this.api.receive(id), PATIENCE);
-    entry.mids = offer.tracks.map((t) => t.mid);
+    const pc = await this.ready(), need = this.missing(entry);
+    if (!need) return;
+    const offer = await within(this.api.receive(id, need === "all" ? undefined : need), PATIENCE).catch((e: unknown) => { throw e instanceof Error && e.message !== "Timed out" ? new NotThere(e.message) : e; });
+    const mids = offer.tracks.map((t) => t.mid);
     if (offer.sdp) {
       await pc.setRemoteDescription({ type: "offer", sdp: offer.sdp });
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc);
       await within(this.api.finish(pc.localDescription!.sdp), PATIENCE);
     }
-    if (this.receiving.get(id) !== entry) { await within(this.api.stop(entry.mids), PATIENCE); return; }
-    const sound = new Set(offer.tracks.filter((t) => t.kind === "screen").map((t) => t.mid));
-    const mine = pc.getTransceivers().filter((t) => t.mid !== null && entry.mids.includes(t.mid));
-    const pick = (screen: boolean) => mine.filter((t) => sound.has(t.mid!) === screen).map((t) => t.receiver.track);
-    this.on.onStream(id, new MediaStream(pick(false)), sound.size ? new MediaStream(pick(true)) : null);
+    if (this.receiving.get(id) !== entry) { if (mids.length) await within(this.api.stop(mids), PATIENCE); return; }
+    const vias = pc.getTransceivers?.() ?? [], old: (string | null | undefined)[] = [];
+    for (const { mid, kind, part } of offer.tracks) {
+      old.push(entry.lines.get(kind)?.mid);
+      entry.lines.set(kind, { mid, part: part ?? entry.parts?.[kind] ?? "", track: vias.find((t) => t.mid === mid)?.receiver.track ?? null });
+    }
+    // Asked for, but there's nothing of that kind to have. Remember, so it isn't asked for over and over.
+    if (need !== "all") for (const kind of need) if (!offer.tracks.some((t) => t.kind === kind)) { old.push(entry.lines.get(kind)?.mid); entry.lines.set(kind, { mid: null, part: entry.parts?.[kind] ?? "", track: null }); }
+    if (need === "all" && !offer.tracks.length) entry.lines.set("audio", { mid: null, part: "", track: null });
+    // The new one is up before the old one goes, so nobody sees a gap.
+    this.show(id, entry);
+    this.stop(old);
   }
 
   /** Asks again for anybody whose picture is stuck on black, which starts it with a whole new frame. */
@@ -187,21 +240,21 @@ export class LiveMedia {
     // Phones stop drawing while you're away, so nothing seen then counts.
     if (this.closed || !pc || pc.connectionState !== "connected" || (typeof document !== "undefined" && document.visibilityState !== "visible")) { this.seen.clear(); return; }
     for (const [id, entry] of [...this.receiving]) {
-      const via = pc.getTransceivers().find((t) => t.mid !== null && entry.mids.includes(t.mid) && t.receiver.track.kind === "video");
+      const via = pc.getTransceivers().find((t) => t.mid !== null && t.mid === entry.lines.get("video")?.mid);
       if (!via) continue;
       const found: Seen[] = [];
       (await via.receiver.getStats()).forEach((s) => { if (s.type === "inbound-rtp") found.push({ bytes: s.bytesReceived ?? 0, frames: s.framesDecoded ?? 0 }); });
       const now = found[0];
       if (this.closed || this.pc !== pc) return;
       if (!now || this.receiving.get(id) !== entry) continue;
-      const before = this.seen.get(id), known = before?.entry === entry ? before : null;
-      const black = known && isBlack(known, now) ? known.black + 1 : 0, times = `${id} ${entry.key}`;
-      if (black < BLACK_LOOKS || (this.fresh.get(times) ?? 0) >= FRESH_STARTS) { this.seen.set(id, { ...now, entry, black }); continue; }
+      const before = this.seen.get(id), known = before?.entry === entry.lines.get("video") ? before : null;
+      const black = known && isBlack(known, now) ? known.black + 1 : 0, times = `${id} ${entry.lines.get("video")?.part || entry.key}`;
+      if (black < BLACK_LOOKS || (this.fresh.get(times) ?? 0) >= FRESH_STARTS) { this.seen.set(id, { ...now, entry: entry.lines.get("video")!, black }); continue; }
       // The next check-in asks for them again.
       this.fresh.set(times, (this.fresh.get(times) ?? 0) + 1);
-      this.seen.delete(id); this.receiving.delete(id);
-      this.on.onStream(id, null);
-      void this.step(() => within(this.api.stop(entry.mids), PATIENCE)).catch(() => undefined);
+      this.seen.delete(id);
+      // Only the picture, so their voice never cuts out.
+      if (entry.parts) this.cut(id, entry, "video"); else this.drop(id);
     }
   }
 
