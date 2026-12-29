@@ -146,6 +146,20 @@ const room = (s: LiveState, userId = "me", camOff = false, canShare = true, back
   return Object.assign(act, { resize: (small: boolean) => shown.rerender(view(small)) });
 };
 
+it("starts the picture again when you come back to the app", () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  try {
+    room(state({}, { stage: [{ ...state({}).stage[0]!, id: "p2", screen: true }] }));
+    const started = () => play.mock.contexts.filter((node) => (node as HTMLElement).tagName === "VIDEO").length, before = started();
+    expect(before).toBeGreaterThan(0);
+    seen.mockReturnValue("hidden"); fireEvent(document, new Event("visibilitychange"));
+    expect(started()).toBe(before);
+    seen.mockReturnValue("visible"); fireEvent(document, new Event("visibilitychange"));
+    expect(started()).toBe(before + 1);
+  } finally { play.mockRestore(); seen.mockRestore(); }
+});
+
 it("gives people who can only watch no way to chat or join", () => {
   room(state({ can_talk: false }, { is_public: true }));
   expect(screen.queryByLabelText("Say something")).toBeNull();

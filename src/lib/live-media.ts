@@ -41,6 +41,12 @@ export function within<T>(work: PromiseLike<T>, ms: number): Promise<T> {
 }
 const PATIENCE = 12_000;
 
+/** What a picture has done so far: how much arrived, and how many frames could be shown. */
+export type Seen = { bytes: number; frames: number };
+/** Black: nothing was ever shown, or data keeps coming but none of it can be drawn. A still screen that sends nothing is fine. */
+export const isBlack = (before: Seen, now: Seen) => now.frames === before.frames && (now.frames === 0 || now.bytes > before.bytes);
+const LOOK_EVERY = 4000, BLACK_LOOKS = 2, FRESH_STARTS = 3;
+
 export class LiveMedia {
   private pc: RTCPeerConnection | null = null;
   private opening: Promise<RTCPeerConnection> | null = null;
@@ -54,6 +60,10 @@ export class LiveMedia {
   private closed = false;
   private failures = 0;
   private lostTimer: ReturnType<typeof setTimeout> | undefined;
+  private looking: ReturnType<typeof setInterval> | undefined;
+  private seen = new Map<string, Seen & { entry: object; black: number }>();
+  /** How many times each picture was asked for again. Someone who really has nothing to show isn't asked forever. */
+  private fresh = new Map<string, number>();
 
   constructor(private api: LiveApi, private on: Handlers, private config: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" }) {}
 
@@ -75,6 +85,7 @@ export class LiveMedia {
         else if (pc.connectionState === "disconnected") this.lostTimer = setTimeout(() => { if (!this.closed) this.on.onLost(); }, 8000);
       });
       await within(this.api.open(), PATIENCE);
+      if (!this.closed) this.looking ??= setInterval(() => void this.look().catch(() => undefined), LOOK_EVERY);
       return pc;
     })().catch((e: unknown) => {
       // Forget it, or every later try would get this same failure back.
@@ -170,6 +181,30 @@ export class LiveMedia {
     this.on.onStream(id, new MediaStream(pick(false)), sound.size ? new MediaStream(pick(true)) : null);
   }
 
+  /** Asks again for anybody whose picture is stuck on black, which starts it with a whole new frame. */
+  async look() {
+    const pc = this.pc;
+    // Phones stop drawing while you're away, so nothing seen then counts.
+    if (this.closed || !pc || pc.connectionState !== "connected" || (typeof document !== "undefined" && document.visibilityState !== "visible")) { this.seen.clear(); return; }
+    for (const [id, entry] of [...this.receiving]) {
+      const via = pc.getTransceivers().find((t) => t.mid !== null && entry.mids.includes(t.mid) && t.receiver.track.kind === "video");
+      if (!via) continue;
+      const found: Seen[] = [];
+      (await via.receiver.getStats()).forEach((s) => { if (s.type === "inbound-rtp") found.push({ bytes: s.bytesReceived ?? 0, frames: s.framesDecoded ?? 0 }); });
+      const now = found[0];
+      if (this.closed || this.pc !== pc) return;
+      if (!now || this.receiving.get(id) !== entry) continue;
+      const before = this.seen.get(id), known = before?.entry === entry ? before : null;
+      const black = known && isBlack(known, now) ? known.black + 1 : 0, times = `${id} ${entry.key}`;
+      if (black < BLACK_LOOKS || (this.fresh.get(times) ?? 0) >= FRESH_STARTS) { this.seen.set(id, { ...now, entry, black }); continue; }
+      // The next check-in asks for them again.
+      this.fresh.set(times, (this.fresh.get(times) ?? 0) + 1);
+      this.seen.delete(id); this.receiving.delete(id);
+      this.on.onStream(id, null);
+      void this.step(() => within(this.api.stop(entry.mids), PATIENCE)).catch(() => undefined);
+    }
+  }
+
   /** Back from another app: don't wait to find out the connection died while you were away. */
   check() {
     if (!this.closed && (this.pc?.connectionState === "disconnected" || this.pc?.connectionState === "failed")) this.on.onLost();
@@ -177,7 +212,7 @@ export class LiveMedia {
 
   close() {
     this.closed = true;
-    clearTimeout(this.lostTimer);
+    clearTimeout(this.lostTimer); clearInterval(this.looking);
     this.pc?.close();
     for (const id of this.receiving.keys()) this.on.onStream(id, null);
     this.receiving.clear();

@@ -69,6 +69,7 @@ on:
       - fix/server-faces
       - fix/password-reset
       - fix/less-data
+      - fix/live-alerts
   workflow_dispatch:
 
 permissions:

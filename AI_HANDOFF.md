@@ -472,3 +472,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - The owner's public lives are announced to every member who can watch, each time (five minutes apart, so a reconnect doesn't repeat it). Friends lives, and everybody else's lives, still go to followers. The "Posts and lives" switch turns them all off.
 - The production `push-notify` was still version 4, which can't send to iPhones. The one in `edge-functions/` can, once it's deployed (verify_jwt = false) and has the secrets APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID.
 - Messages, posts, calls, reports and `wc72_note` still only look for browsers. They need the same change.
+
+## Black picture after coming back to a live (2026-12-29, branch fix/live-alerts)
+- Phones pause a live's `<video>` when you leave the app. The sound was started again on return, but the picture wasn't. `Tile` in `LiveRoomView.tsx` does it now, like `CallRoom` already did.
+- `LiveMedia.look()` checks every few seconds for a picture that never showed, or that gets data it can't draw, and asks for that person again, three times at most. A still screen that sends nothing is left alone.
+- NOT KNOWN until a real iPhone tries it.

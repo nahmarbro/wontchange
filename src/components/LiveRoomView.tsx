@@ -79,7 +79,16 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
     if (!stream) return;
     const play = () => { if (document.visibilityState === "visible") void node.play()?.catch(() => undefined); };
     play();
-    return keepPlaying(node, stream, play);
+    // Phones pause the picture when you leave the app, and nothing starts it again by itself: you'd come back to black.
+    let looking: ReturnType<typeof setTimeout> | undefined;
+    const back = () => {
+      clearTimeout(looking); play();
+      // Still nothing to show: hand the stream over again. With a picture there, leave it, because a still screen may not send another soon.
+      if (document.visibilityState === "visible") looking = setTimeout(() => { if (stream.active && node.readyState < 2) { node.srcObject = null; node.srcObject = stream; play(); } }, 1200);
+    };
+    document.addEventListener("visibilitychange", back);
+    const stop = keepPlaying(node, stream, play);
+    return () => { clearTimeout(looking); document.removeEventListener("visibilitychange", back); stop(); };
   }, [stream]);
   const silent = p.muted || quiet, showing = !!stream && !off && !(p.screen && (p.share_off || !shareAllowed));
   // The glow around them follows their voice.
