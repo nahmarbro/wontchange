@@ -439,3 +439,6 @@
 .wc-hype-word { filter: drop-shadow(0 4px 24px rgb(0 0 0 / 0.7)); animation: wc-hype-word 2.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 @keyframes wc-hype-word { 0% { opacity: 0; scale: 0.4; } 15%, 75% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.1; } }
 @media (prefers-reduced-motion: reduce) { .wc-hype-bit { display: none; } .wc-hype-word { animation: none; } }
+
+/* iPhones draw their own play button on a video they won't start. The tile says it in words, and any tap starts it. */
+.wc-live-tile video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }

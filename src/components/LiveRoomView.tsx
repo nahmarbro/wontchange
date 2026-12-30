@@ -74,14 +74,18 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
   const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
   const [hushed, setHushed] = useState(false);
   const [big, setBig] = useState(false);
+  /** The phone won't start this picture by itself (Low Power Mode does that). Any tap on the page is enough for it. */
+  const [waiting, setWaiting] = useState(false);
   const view = stream?.getVideoTracks()[0] ?? stream;
   useEffect(() => {
     const node = video.current;
     if (!node) return;
     node.srcObject = stream;
     if (!stream) return;
-    const play = () => { if (document.visibilityState === "visible") void node.play()?.catch(() => undefined); };
+    const play = () => { if (document.visibilityState === "visible") void node.play()?.then(() => setWaiting(false), (e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") setWaiting(true); }); };
     play();
+    const tapped = () => { if (node.paused) play(); };
+    window.addEventListener("click", tapped, true); window.addEventListener("touchend", tapped, true);
     // Phones pause the picture when you leave the app, and nothing starts it again by itself: you'd come back to black.
     let looking: ReturnType<typeof setTimeout> | undefined;
     const back = () => {
@@ -91,7 +95,7 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
     };
     document.addEventListener("visibilitychange", back);
     const stop = keepPlaying(node, stream, play);
-    return () => { clearTimeout(looking); document.removeEventListener("visibilitychange", back); stop(); };
+    return () => { clearTimeout(looking); document.removeEventListener("visibilitychange", back); window.removeEventListener("click", tapped, true); window.removeEventListener("touchend", tapped, true); stop(); };
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const silent = p.muted || quiet, showing = !!stream && !off && !(p.screen && (p.share_off || !shareAllowed));
   // The glow around them follows their voice.
@@ -136,6 +140,7 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
             <button type="button" aria-label={full ? "Leave full screen" : "Full screen"} onClick={() => grow(!big)} className={corner}>{full ? <Minimize2 aria-hidden className="size-5" /> : <Maximize2 aria-hidden className="size-5" />}</button>
           </div>
         )}
+        {showing && waiting && <p role="status" className="pointer-events-none absolute inset-0 grid place-content-center bg-neutral-900 p-2 text-center text-xs font-bold text-white">Tap to see @{p.username}</p>}
         {!showing && (
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-4 text-white">
             <div className="wc-live-talk relative rounded-full"><ProfileAvatar src={avatar} name={p.username} className={`relative border-2 border-white/80 ${tight && !(p.screen && !mini) ? "size-10 text-base sm:size-14" : "size-20 text-2xl sm:size-28"}`} /></div>

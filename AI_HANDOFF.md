@@ -490,3 +490,6 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - Only the database can write to that channel. It checks the panel, mutes and the host's switch. Phones also skip anybody they can't see on the panel.
 - Everybody else still mixes sounds into their voice like before.
 - People who have the app in the background don't hear these. The DJ booth still doesn't work with App sound.
+
+## The play button over cameras (2026-12-29, branch fix/app-soundboard)
+- iPhones that won't start a video by themselves (Low Power Mode, for one) put their own play button on it. The "make big" button covered it, so tapping it did nothing. Now any tap starts every held-back picture, and the tile says "Tap to see @name" instead.

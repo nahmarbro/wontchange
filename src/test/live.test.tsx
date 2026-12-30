@@ -160,6 +160,18 @@ it("starts the picture again when you come back to the app", () => {
   } finally { play.mockRestore(); seen.mockRestore(); }
 });
 
+it("starts a picture the phone held back with a tap anywhere", async () => {
+  const held = new DOMException("no", "NotAllowedError"), play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(held);
+  const still = vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockReturnValue(true);
+  try {
+    room(state());
+    expect(await screen.findByText("Tap to see @nova")).toBeInTheDocument();
+    play.mockResolvedValue(undefined);
+    fireEvent.click(document.body);
+    await waitFor(() => expect(screen.queryByText("Tap to see @nova")).toBeNull());
+  } finally { play.mockRestore(); still.mockRestore(); }
+});
+
 it("gives people who can only watch no way to chat or join", () => {
   room(state({ can_talk: false }, { is_public: true }));
   expect(screen.queryByLabelText("Say something")).toBeNull();
