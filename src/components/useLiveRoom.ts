@@ -31,8 +31,9 @@ export async function liveRpc(fn: string, args: Record<string, unknown> = {}) {
   return r.data as unknown;
 }
 
-const serverApi = (liveId: string): LiveApi => ({
-  open: () => openLiveSession({ data: { liveId } }),
+/** `sound` is the app's own sound while it's up. The server keeps it when it can, and says so when it can't. */
+const serverApi = (liveId: string, sound: () => string | null, soundGone: () => void): LiveApi => ({
+  open: async () => { const pass = sound(), reply = await openLiveSession({ data: { liveId, ...(pass ? { pass } : {}) } }); if (pass && !reply?.kept) soundGone(); },
   send: (sdp, tracks) => sendLiveTracks({ data: { liveId, sdp, tracks } }),
   receive: (personId, kinds) => receiveLiveTracks({ data: { liveId, personId, ...(kinds ? { kinds } : {}), ...(usingAppVoice() ? { picture: true } : {}) } }),
   finish: (sdp) => finishReceiving({ data: { liveId, sdp } }),
@@ -162,6 +163,9 @@ export function useLiveRoom(liveId: string, userId: string) {
   /** The app's own sound, when they turned that on. Settled once, when joining. */
   const [app] = useState(wantsAppVoice);
   const voice = useRef<AppVoice | null>(null);
+  /** Your picture is out (or there's none to send), so the app's sound can follow. */
+  const pictureUp = useRef(false);
+  const unheard = useRef(0);
   const prefs = useLivePrefs();
   const latest = useRef<LiveState | null>(null);
   const alive = useRef(true);
@@ -185,7 +189,10 @@ export function useLiveRoom(liveId: string, userId: string) {
     camera.current?.getTracks().forEach((t) => t.stop());
     camera.current = null; sending.current = false; setMine(null);
   }, [endScreen]);
-  const disconnect = useCallback(() => { media.current?.close(); media.current = null; voice.current?.close(); voice.current = null; sending.current = false; }, []);
+  const hush = useCallback(() => { voice.current?.close(); voice.current = null; unheard.current = 0; }, []);
+  /** Just the page's own connection. The app's sound carries on. */
+  const unplug = useCallback(() => { media.current?.close(); media.current = null; sending.current = false; pictureUp.current = false; }, []);
+  const disconnect = useCallback(() => { unplug(); hush(); }, [unplug, hush]);
 
   /** Your mic is on unless you muted it, or push to talk is on and the key is up. */
   const gate = useCallback(() => {
@@ -220,22 +227,30 @@ export function useLiveRoom(liveId: string, userId: string) {
 
   const connect = useCallback(() => {
     if (media.current) return media.current;
-    const next: LiveMedia = new LiveMedia(serverApi(liveId), {
+    const next: LiveMedia = new LiveMedia(serverApi(liveId, () => voice.current?.pass ?? null, () => { hush(); wake.current(); }), {
       onStream: (id, stream, sound) => {
         const put = (value: MediaStream | null | undefined) => (all: Record<string, MediaStream>) => { const { [id]: _old, ...rest } = all; return value ? { ...rest, [id]: value } : rest; };
         setStreams(put(stream)); setSounds(put(sound));
       },
-      // Start over from scratch; the next check-in reconnects to everyone.
-      onLost: () => { if (media.current === next) { media.current = null; sending.current = false; next.close(); voice.current?.close(); voice.current = null; wake.current(); } },
+      // Start over from scratch; the next check-in reconnects to everyone. Sound the app runs itself isn't touched, so coming back doesn't cut anybody off.
+      onLost: () => { if (media.current === next) { unplug(); wake.current(); } },
     });
     media.current = next;
     return next;
-  }, [liveId]);
+  }, [liveId, hush, unplug]);
   const speak = useCallback(() => {
-    const room = connect();
-    // If the sound drops, both start over together, so the server's list of what you send stays right.
-    return voice.current ??= new AppVoice(liveId, () => room.open(), () => { disconnect(); wake.current(); });
-  }, [connect, disconnect, liveId]);
+    return voice.current ??= new AppVoice(liveId, () => connect().open(), () => { hush(); wake.current(); });
+  }, [connect, hush, liveId]);
+  /** Sends your voice through the app, once your picture is out. */
+  const sayIt = useCallback(() => {
+    const mine = speak();
+    if (mine.started) return;
+    mine.started = true; gate();
+    mine.send().then(() => { setTrouble(null); wake.current(); }, () => {
+      if (!alive.current || voice.current !== mine) return;
+      hush(); setTrouble("Having trouble connecting you. Trying again…"); wake.current();
+    });
+  }, [speak, gate, hush]);
 
   const sync = useCallback((s: LiveState) => {
     const onStage = s.me.role === "stage";
@@ -248,17 +263,25 @@ export function useLiveRoom(liveId: string, userId: string) {
       const sent = outgoing(), room = connect();
       room.crowd(s.stage.length);
       const view = sent.filter((t) => t.kind === "video");
-      (app ? (s.voice ? room.open() : room.send(new MediaStream(view))).then(() => { const mine = speak(); gate(); return mine.send(); }) : room.send(new MediaStream(s.voice ? sent.filter((t) => t.kind === "audio") : sent), s.voice ? null : slot.current?.track)).then(() => {
+      (app ? (s.voice ? room.open() : room.send(new MediaStream(view))) : room.send(new MediaStream(s.voice ? sent.filter((t) => t.kind === "audio") : sent), s.voice ? null : slot.current?.track)).then(() => {
         // Changed camera or microphone while still connecting: send the one they have now.
         for (const track of outgoing()) if (app && track.kind === "audio") continue; else if (!sent.includes(track) || track === screen.current?.video) void room.replace(track, track === screen.current?.video);
+        if (media.current === room) { pictureUp.current = true; if (app) sayIt(); }
         sendVoice(); setTrouble(null); wake.current();
       }, () => {
-        if (!alive.current) return;
+        if (!alive.current || (media.current && media.current !== room)) return;
         // Begin again on the next check-in instead of leaving a half-made connection behind.
-        disconnect(); setTrouble("Having trouble connecting you. Trying again…");
+        unplug(); setTrouble("Having trouble connecting you. Trying again…");
       });
     }
-    if (!onStage && sending.current) { disconnect(); dropCamera(); }
+    if (!onStage && (sending.current || voice.current?.started)) { disconnect(); dropCamera(); }
+    if (app && onStage && camera.current && pictureUp.current) {
+      sayIt();
+      // The app says your voice is out, but it isn't on the list everybody goes by. Send it again.
+      const listed = s.stage.find((p) => p.user_id === userId)?.parts;
+      unheard.current = voice.current?.sent && listed && !listed.audio ? unheard.current + 1 : 0;
+      if (unheard.current >= 3) hush();
+    }
     // Asked, then turned down or timed out: let go of the camera.
     if (s.me.role === "watching" && camera.current && latest.current && latest.current.me.role !== "watching") dropCamera();
     // The host's rules for your screen.
@@ -270,7 +293,7 @@ export function useLiveRoom(liveId: string, userId: string) {
       connect().want(!app ? others : others.map((p) => (p.parts ? { id: p.id, key: p.key, parts: p.parts.video ? { video: p.parts.video } : {} } : p)));
       if (app) speak().want(others.map((p) => (p.parts ? { id: p.id, key: [p.parts.audio, p.parts.screen].filter(Boolean).join(" ") || null } : p)));
     }
-  }, [app, connect, disconnect, dropCamera, gate, sendVoice, speak, stopShare, tune, userId]);
+  }, [app, connect, disconnect, dropCamera, hush, sayIt, sendVoice, speak, stopShare, tune, unplug, userId]);
 
   useEffect(() => {
     alive.current = true; beginAppVoice(app);

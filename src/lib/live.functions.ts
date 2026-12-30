@@ -18,17 +18,17 @@ async function cutEveryone(liveId: string) {
   await Promise.all(all.map((x) => cut(x.session, x.mids)));
 }
 async function mySession(userId: string, liveId: string, sending: boolean) {
-  const mine = await rpc<{ session: string; voice: boolean } | null>("wc70_session", { p_user: userId, p_live: liveId, p_send: sending });
+  const mine = await rpc<{ session: string; voice: boolean; /** The iPhone app's own sound, while it's up. */ sound?: string | null } | null>("wc70_session", { p_user: userId, p_live: liveId, p_send: sending });
   if (!mine) throw new Error(sending ? "You're not on camera." : "This live is over.");
   return mine;
 }
 
 /** The iPhone app's sound has a connection of its own. Its pass says which, and only works for the person and live it was made for. */
 const pass = z.string().min(10).max(2000).optional();
-async function soundSession(userId: string, liveId: string, given: string | undefined, main: string) {
-  const { readVoicePass } = await import("./phone-share.server");
+async function soundSession(userId: string, liveId: string, given: string | undefined, mine: { session: string; sound?: string | null }) {
+  const { readVoicePass, stillTheirs } = await import("./phone-share.server");
   const found = await readVoicePass(given);
-  if (!found?.session || found.user !== userId || found.live !== liveId || found.main !== main) throw new Error(TROUBLE);
+  if (!found?.session || found.user !== userId || found.live !== liveId || !stillTheirs(found, mine)) throw new Error(TROUBLE);
   return found.session;
 }
 
@@ -58,14 +58,16 @@ export const startLive = createServerFn({ method: "POST" })
 
 export const openLiveSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => liveInput.parse(d))
+  .inputValidator((d) => liveInput.extend({ pass }).parse(d))
   .handler(async ({ data, context }) => {
     // Ask the database first, so nobody can open sessions on lives they can't watch.
     if (!(await rpc<boolean>("wc70_can_watch", { p_user: context.userId, p_live: data.liveId }))) throw new Error("This live is over.");
+    // The app's sound can still be going while only the page lost its connection. Then it stays.
+    const sound = data.pass ? await (await import("./phone-share.server")).readVoicePass(data.pass) : null;
     const { sessionId } = await cloudflare("POST", "sessions/new");
     if (!sessionId) throw new Error(TROUBLE);
-    await rpc("wc70_set_session", { p_user: context.userId, p_live: data.liveId, p_session: sessionId });
-    return { ok: true as const };
+    const kept = await rpc<boolean>("wc108_session", { p_user: context.userId, p_live: data.liveId, p_session: sessionId, p_sound: sound?.user === context.userId && sound.live === data.liveId ? sound.session ?? null : null });
+    return { ok: true as const, kept: !!kept };
   });
 
 export const sendLiveTracks = createServerFn({ method: "POST" })
@@ -96,6 +98,8 @@ export const openLiveVoice = createServerFn({ method: "POST" })
     if (!mine.session) throw new Error(TROUBLE);
     const { sessionId } = await cloudflare("POST", "sessions/new");
     if (!sessionId) throw new Error(TROUBLE);
+    // From here on this is the one that counts, and any older one is turned away.
+    await rpc("wc108_sound", { p_user: context.userId, p_live: data.liveId, p_session: mine.session, p_sound: sessionId });
     const { voicePass } = await import("./phone-share.server");
     return { pass: await voicePass(context.userId, data.liveId, sessionId, mine.session) };
   });
@@ -104,7 +108,7 @@ export const sendLiveVoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => liveInput.extend({ sdp, mid, pass }).parse(d))
   .handler(async ({ data, context }) => {
-    const mine = await mySession(context.userId, data.liveId, true), session = await soundSession(context.userId, data.liveId, data.pass, mine.session);
+    const mine = await mySession(context.userId, data.liveId, true), session = await soundSession(context.userId, data.liveId, data.pass, mine);
     if (/^m=video [1-9]/m.test(data.sdp)) throw new Error(TROUBLE);
     const name = `audio-${crypto.randomUUID()}`;
     const reply = await cloudflare("POST", inSession(session, "tracks/new"), { sessionDescription: { type: "offer", sdp: data.sdp }, tracks: [{ location: "local", mid: data.mid, trackName: name }] });
@@ -128,7 +132,7 @@ export const receiveLiveTracks = createServerFn({ method: "POST" })
     const mine = await mySession(context.userId, data.liveId, false);
     const source = await rpc<{ session: string; tracks: Track[] } | null>("wc70_source", { p_user: context.userId, p_live: data.liveId, p_person: data.personId });
     if (!source) throw new Error("They're not on camera.");
-    const to = data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session;
+    const to = data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine) : mine.session;
     const wanted = source.tracks.filter((t) => (data.pass ? t.kind !== "video" : (!data.picture || t.kind === "video") && (!data.kinds || data.kinds.includes(t.kind))));
     if (!wanted.length) return { sdp: null, tracks: [] };
     const reply = await cloudflare("POST", inSession(to, "tracks/new"), { tracks: wanted.map((t) => ({ location: "remote", sessionId: t.session ?? source.session, trackName: t.name })) });
@@ -142,7 +146,7 @@ export const finishReceiving = createServerFn({ method: "POST" })
   .inputValidator((d) => liveInput.extend({ sdp, pass }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, false);
-    await cloudflare("PUT", inSession(data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session, "renegotiate"), { sessionDescription: { type: "answer", sdp: data.sdp } });
+    await cloudflare("PUT", inSession(data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine) : mine.session, "renegotiate"), { sessionDescription: { type: "answer", sdp: data.sdp } });
     return { ok: true as const };
   });
 
@@ -151,7 +155,7 @@ export const stopReceiving = createServerFn({ method: "POST" })
   .inputValidator((d) => liveInput.extend({ mids: z.array(mid).min(1).max(8), pass }).parse(d))
   .handler(async ({ data, context }) => {
     const mine = await mySession(context.userId, data.liveId, false);
-    await cut(data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine.session) : mine.session, data.mids);
+    await cut(data.pass ? await soundSession(context.userId, data.liveId, data.pass, mine) : mine.session, data.mids);
     return { ok: true as const };
   });
 

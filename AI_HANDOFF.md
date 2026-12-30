@@ -494,3 +494,8 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 ## The play button over cameras (2026-12-29, branch fix/app-soundboard)
 - iPhones that won't start a video by themselves (the phone is hot, or it's in Low Power Mode) put their own play button on it. The "make big" button covered it, so tapping it did nothing. Now any tap starts every held-back picture, and the tile says "Tap to see @name" instead.
 - A picture that sits stopped for about four seconds gets the same "Tap to see" words, even if the phone never gave an error. Calls start on any tap too.
+
+## The app's sound stays when you come back (2026-12-29, branch fix/keep-voice)
+- `live-voice-stays.sql` (`wc108_`) has to be applied BEFORE this code, or nobody can join a live. It replaces `wc70_session` and `wc70_sent`.
+- With App sound on, the app keeps the sound going while the page sleeps. The page's own connection usually dies, and coming back used to throw the working sound away too. Now only the page connects again (`unplug`), and `wc108_session` keeps the app's sound on the list (`sound_session`). `hush` ends just the sound.
+- Still open: sometimes the app itself stops in the background soon after somebody joins (no check-ins to /api/live-voice). That needs a change in `VoiceDevice.swift` and a new build.

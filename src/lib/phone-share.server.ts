@@ -35,6 +35,8 @@ async function read(pass: unknown, v: Pass["v"]): Promise<Pass | null> {
   } catch { return null; }
 }
 export const voicePass = (user: string, live: string, session: string, main: string) => sign({ v: "voice", live, user, session, main, until: Date.now() + RUN_MS });
+/** The app's sound outlives the page's connection, so it goes by its own. */
+export const stillTheirs = (pass: { session?: string; main?: string }, mine: { session: string; sound?: string | null }) => (mine.sound ? mine.sound === pass.session : pass.main === mine.session);
 export const readVoicePass = (pass: unknown) => read(pass, "voice");
 export const ticketFor = (user: string, live: string) => sign({ v: "ticket", live, user, until: Date.now() + TICKET_MS });
 
@@ -153,8 +155,8 @@ export async function handleLiveVoice(request: Request): Promise<Response> {
     if (raw.length > 4000) return say({ stop: TROUBLE }, 413);
     const pass = await readVoicePass((JSON.parse(raw) as Record<string, unknown>).pass);
     if (!pass) return say({ stop: "Join the live again." });
-    const mine = await rpc<{ session: string } | null>("wc70_session", { p_user: pass.user, p_live: pass.live, p_send: false });
-    if (!mine || mine.session !== pass.main) return say({ stop: "This live is over." });
+    const mine = await rpc<{ session: string; sound?: string | null } | null>("wc70_session", { p_user: pass.user, p_live: pass.live, p_send: false });
+    if (!mine || !stillTheirs(pass, mine)) return say({ stop: "This live is over." });
     await (await people()).from("wc70_people").update({ beat_at: new Date().toISOString() }).eq("live_id", pass.live).eq("user_id", pass.user).in("role", ["stage", "watching"]);
     return say({ ok: true });
   } catch (e) {

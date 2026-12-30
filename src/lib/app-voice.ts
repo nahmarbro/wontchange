@@ -38,6 +38,11 @@ export class AppVoice {
   private failures = 0;
   private closed = false;
   private opened = false;
+  private sending: Promise<void> | null = null;
+  /** Somebody asked for your voice to go out, and whether it does now. */
+  started = false; sent = false;
+  /** Proves to the server that this sound is yours, so it can stay up when only the page has to connect again. */
+  pass: string | null = null;
 
   /** `first` opens the page's own connection, which the server needs before this one. */
   constructor(private liveId: string, private first: () => Promise<unknown>, private lost: () => void) {
@@ -66,19 +71,20 @@ export class AppVoice {
       const { pass } = await within(openLiveVoice({ data: { liveId: this.liveId } }), PATIENCE);
       if (this.closed) throw new Error("closed");
       await askVoice("Open", { pass });
-      this.opened = true;
+      this.opened = true; this.pass = pass;
       return pass;
     })().catch((e: unknown) => { this.opening = null; throw e; });
     return this.opening;
   }
 
-  /** Starts sending your voice. */
+  /** Starts sending your voice, once. */
   send() {
-    return this.step(async () => {
+    return this.sending ??= this.step(async () => {
       const pass = await this.ready();
       const offer = await within(askVoice<{ sdp: string; mid: string }>("Send"), 60_000);
       const answer = await within(sendLiveVoice({ data: { liveId: this.liveId, pass, ...offer } }), PATIENCE);
       await askVoice("Answer", answer);
+      this.sent = true;
     });
   }
   mic(on: boolean, percent: number) { void askVoice("Mic", { on, loud: percent / 100 }).catch(() => undefined); }

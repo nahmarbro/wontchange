@@ -1,4 +1,5 @@
 import { livePrefs } from "./live-prefs";
+import { inPhoneApp } from "./native";
 import { getSound, SOUNDS, type Playable, type SoundId } from "./live-sounds";
 
 /** What the database tells everybody in a live to play. Without a sound, it means that person stopped theirs. */
@@ -12,8 +13,9 @@ export class HeardSounds {
   private playing = new Map<string, AudioBufferSourceNode>();
   private turn = new Map<string, number>();
   constructor(private me: string) {
-    // Browsers only let a page make sound after a tap, so be ready from the first one.
-    window.addEventListener("pointerdown", this.wake);
+    // Browsers only let a page make sound after a tap, so be ready from the first one. The iPhone app doesn't need that,
+    // and a page that opens its sound early there can cut off the live's.
+    if (!inPhoneApp()) window.addEventListener("pointerdown", this.wake);
   }
   private wake = () => { void this.open()?.resume().catch(() => undefined); };
   private open() { return (this.ctx ??= typeof AudioContext === "undefined" ? null : new AudioContext()); }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 type Any = Record<string, any>;
-const h = vi.hoisted(() => ({ row: {} as Any, main: "main" as string | null, saved: [] as Any[], net: [] as { path: string; body: Any }[], beat: 0, n: 0, asked: [] as [string, Any][] }));
+const h = vi.hoisted(() => ({ row: {} as Any, main: "main" as string | null, sound: null as string | null, saved: [] as Any[], net: [] as { path: string; body: Any }[], beat: 0, n: 0, asked: [] as [string, Any][] }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validate = (v: unknown) => v;
@@ -14,7 +14,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
   rpc: async (fn: string, args: Any) => {
-    if (fn === "wc70_session") return { data: h.main ? { session: h.main, voice: false } : null, error: null };
+    if (fn === "wc70_session") return { data: h.main ? { session: h.main, voice: false, sound: h.sound } : null, error: null };
     if (fn === "wc70_sent") { h.row.sent = args.p_tracks; return { data: true, error: null }; }
     if (fn === "wc70_source") return { data: { session: "theirs", tracks: [{ mid: "0", name: "a", kind: "audio" }, { mid: "1", name: "v", kind: "video" }, { mid: "2", name: "s", kind: "screen", session: "phone" }] }, error: null };
     h.saved.push({ fn, args }); return { data: null, error: null };
@@ -32,7 +32,7 @@ import { handleLiveVoice, ticketFor } from "@/lib/phone-share.server";
 import { cut } from "@/lib/realtime.server";
 
 beforeEach(() => {
-  h.row = { sent: [{ mid: "0", name: "old", kind: "audio" }, { mid: "1", name: "cam", kind: "video" }] }; h.main = "main"; h.saved = []; h.net = []; h.beat = 0; h.n = 0; h.asked = [];
+  h.row = { sent: [{ mid: "0", name: "old", kind: "audio" }, { mid: "1", name: "cam", kind: "video" }] }; h.main = "main"; h.sound = null; h.saved = []; h.net = []; h.beat = 0; h.n = 0; h.asked = [];
   vi.stubEnv("REALTIME_APP_ID", "app"); vi.stubEnv("REALTIME_APP_SECRET", "shh");
   vi.stubGlobal("fetch", async (url: string, init: { body?: string }) => {
     const path = decodeURIComponent(url.split("/apps/app/")[1]!), body = JSON.parse(init.body ?? "{}") as Any;
@@ -71,6 +71,22 @@ it("refuses passes that are made up, for something else, or from an older copy o
   for (const bad of ["made-up.pass", await ticketFor("me", liveId)]) await expect(receiveLiveTracks({ data: { liveId, personId, pass: bad } })).rejects.toThrow();
   h.main = "newer";
   await expect(sendLiveVoice({ data: { liveId, pass, sdp: SDP, mid: "0" } })).rejects.toThrow();
+});
+it("goes on after the page connects again, as long as it's still the sound that counts", async () => {
+  const { pass } = await openLiveVoice({ data: { liveId } });
+  expect(h.saved.at(-1)).toEqual({ fn: "wc108_sound", args: { p_user: "me", p_live: liveId, p_session: "main", p_sound: "sound-1" } });
+  h.main = "newer"; h.sound = "sound-1";
+  expect((await receiveLiveTracks({ data: { liveId, personId, pass } })).tracks).toHaveLength(2);
+  expect(await (await handleLiveVoice(new Request("https://x/api/live-voice", { method: "POST", body: JSON.stringify({ pass }) }))).json()).toEqual({ ok: true });
+  h.sound = "sound-9";
+  await expect(receiveLiveTracks({ data: { liveId, personId, pass } })).rejects.toThrow();
+});
+it("sends your voice once, however often it's asked to", async () => {
+  const voice = new AppVoice(liveId, async () => undefined, vi.fn());
+  await Promise.all([voice.send(), voice.send()]);
+  expect(h.asked.filter(([a]) => a === "Send")).toHaveLength(1);
+  expect(voice.sent).toBe(true); expect(voice.pass).toBeTruthy();
+  voice.close();
 });
 it("keeps somebody in while the page sleeps, until they're out", async () => {
   const { pass } = await openLiveVoice({ data: { liveId } });

@@ -59,7 +59,7 @@ it("asks the database before opening a session, and never sends ids or the key t
   await expect(openLiveSession({ data: { liveId } })).rejects.toThrow("This live is over.");
   expect(net).not.toHaveBeenCalled();
   answers.wc70_can_watch = true; net.mockResolvedValue(reply({ sessionId: "secret-session" }));
-  expect(await openLiveSession({ data: { liveId } })).toEqual({ ok: true });
+  expect(await openLiveSession({ data: { liveId } })).toMatchObject({ ok: true });
   expect(net.mock.calls[0]![0]).toBe("https://rtc.live.cloudflare.com/v1/apps/app/sessions/new");
   expect(net.mock.calls[0]![1].headers.authorization).toBe("Bearer shh");
 });
