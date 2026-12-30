@@ -164,7 +164,7 @@ it("starts a picture the phone held back with a tap anywhere", async () => {
   const held = new DOMException("no", "NotAllowedError"), play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(held);
   const still = vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockReturnValue(true);
   try {
-    room(state());
+    room(state({}, { stage: [{ ...state({}).stage[0]!, id: "p2" }] }));
     expect(await screen.findByText("Tap to see @nova")).toBeInTheDocument();
     play.mockResolvedValue(undefined);
     fireEvent.click(document.body);
