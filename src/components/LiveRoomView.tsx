@@ -74,7 +74,7 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
   const sound = useSound(own ? null : stream, p.user_id, onBlocked), screen = useSound(own ? null : screenSound, p.user_id, onBlocked);
   const [hushed, setHushed] = useState(false);
   const [big, setBig] = useState(false);
-  /** The phone won't start this picture by itself (Low Power Mode does that). Any tap on the page is enough for it. */
+  /** The phone won't start this picture by itself (a hot phone or Low Power Mode does that). Any tap on the page is enough for it. */
   const [waiting, setWaiting] = useState(false);
   const view = stream?.getVideoTracks()[0] ?? stream;
   useEffect(() => {
@@ -85,6 +85,13 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
     const play = () => { if (document.visibilityState === "visible") void node.play()?.then(() => setWaiting(false), (e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") setWaiting(true); }); };
     play();
     const tapped = () => { if (node.paused) play(); };
+    // Whatever the reason, and even when the phone never says no: keep trying a stopped picture, and ask for a tap if that doesn't do it.
+    let stopped = 0;
+    const watching = setInterval(() => {
+      if (document.visibilityState !== "visible" || !stream.getVideoTracks().length || !node.paused) { stopped = 0; if (!node.paused) setWaiting(false); return; }
+      play();
+      if (++stopped >= 2) setWaiting(true);
+    }, 2000);
     window.addEventListener("click", tapped, true); window.addEventListener("touchend", tapped, true);
     // Phones pause the picture when you leave the app, and nothing starts it again by itself: you'd come back to black.
     let looking: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +102,7 @@ function Tile({ mini, lit, tight, royal, focused, aside, onFocus, glow, voicesOf
     };
     document.addEventListener("visibilitychange", back);
     const stop = keepPlaying(node, stream, play);
-    return () => { clearTimeout(looking); document.removeEventListener("visibilitychange", back); window.removeEventListener("click", tapped, true); window.removeEventListener("touchend", tapped, true); stop(); };
+    return () => { clearTimeout(looking); clearInterval(watching); setWaiting(false); document.removeEventListener("visibilitychange", back); window.removeEventListener("click", tapped, true); window.removeEventListener("touchend", tapped, true); stop(); };
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const silent = p.muted || quiet, showing = !!stream && !off && !(p.screen && (p.share_off || !shareAllowed));
   // The glow around them follows their voice.

@@ -492,4 +492,5 @@ The owner wants phones to share their screen with sound, and keep the mic on in 
 - People who have the app in the background don't hear these. The DJ booth still doesn't work with App sound.
 
 ## The play button over cameras (2026-12-29, branch fix/app-soundboard)
-- iPhones that won't start a video by themselves (Low Power Mode, for one) put their own play button on it. The "make big" button covered it, so tapping it did nothing. Now any tap starts every held-back picture, and the tile says "Tap to see @name" instead.
+- iPhones that won't start a video by themselves (the phone is hot, or it's in Low Power Mode) put their own play button on it. The "make big" button covered it, so tapping it did nothing. Now any tap starts every held-back picture, and the tile says "Tap to see @name" instead.
+- A picture that sits stopped for about four seconds gets the same "Tap to see" words, even if the phone never gave an error. Calls start on any tap too.

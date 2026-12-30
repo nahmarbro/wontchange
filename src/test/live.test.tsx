@@ -172,6 +172,22 @@ it("starts a picture the phone held back with a tap anywhere", async () => {
   } finally { play.mockRestore(); still.mockRestore(); }
 });
 
+it("asks for a tap when a picture just sits there, even if the phone never says why", () => {
+  vi.useFakeTimers();
+  const camera = { kind: "video" } as MediaStreamTrack, tracks = vi.spyOn(MediaStream.prototype, "getVideoTracks").mockReturnValue([camera]);
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => new Promise(() => undefined));
+  const still = vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockReturnValue(true);
+  try {
+    room(state({}, { stage: [{ ...state({}).stage[0]!, id: "p2" }] }));
+    expect(screen.queryByText("Tap to see @nova")).toBeNull();
+    act(() => { vi.advanceTimersByTime(4100); });
+    expect(screen.getByText("Tap to see @nova")).toBeInTheDocument();
+    still.mockReturnValue(false);
+    act(() => { vi.advanceTimersByTime(2100); });
+    expect(screen.queryByText("Tap to see @nova")).toBeNull();
+  } finally { tracks.mockRestore(); play.mockRestore(); still.mockRestore(); vi.useRealTimers(); }
+});
+
 it("gives people who can only watch no way to chat or join", () => {
   room(state({ can_talk: false }, { is_public: true }));
   expect(screen.queryByLabelText("Say something")).toBeNull();

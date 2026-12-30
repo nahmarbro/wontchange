@@ -61,8 +61,11 @@ function Picture({ stream, mirror = false, className }: { stream: MediaStream | 
     const play = () => { if (document.visibilityState === "visible") void node.play()?.catch(() => undefined); };
     play();
     document.addEventListener("visibilitychange", play);
+    // A hot phone, or one in Low Power Mode, won't start a picture until there's a tap. Any tap will do.
+    const tapped = () => { if (node.paused) play(); };
+    window.addEventListener("click", tapped, true); window.addEventListener("touchend", tapped, true);
     const stop = keepPlaying(node, stream, play);
-    return () => { document.removeEventListener("visibilitychange", play); stop(); };
+    return () => { document.removeEventListener("visibilitychange", play); window.removeEventListener("click", tapped, true); window.removeEventListener("touchend", tapped, true); stop(); };
   }, [stream]);
   return <video ref={ref} autoPlay playsInline muted className={`${className} ${mirror ? "-scale-x-100" : ""}`} />;
 }
