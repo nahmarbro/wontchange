@@ -4,6 +4,7 @@
 @keyframes wc-ny-turn { to { --wc-ny-turn: 360deg; } }
 .wc-ny-face { position: relative; overflow: hidden; border-radius: calc(1.75rem - 2px); background: #050507; container-type: inline-size; }
 .wc-ny-fireworks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.wc-ny-sky { position: fixed; left: 0; top: 0; z-index: -10; width: 100%; height: 100vh; height: 100lvh; opacity: 0.45; pointer-events: none; animation: wc-ny-in 1.5s; }
 .wc-ny-face > .wc-ny-fireworks { height: 24rem; }
 .wc-ny-front { position: relative; padding: 9.5rem 1.25rem 1rem; }
 .wc-ny-card h2 { font-size: 1.125rem; font-weight: 500; }
@@ -41,4 +42,4 @@
 @keyframes wc-ny-hit { 0% { opacity: 0; scale: 1.5; } 25%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.92; } }
 @keyframes wc-ny-ring { to { stroke-dashoffset: 1; } }
 @keyframes wc-ny-roll { to { transform: translateY(-100%); } }
-@media (prefers-reduced-motion: reduce) { .wc-ny-card, .wc-ny-card *, .wc-ny-last, .wc-ny-last *, .wc-ny-show, .wc-ny-show * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .wc-ny-last > b, .wc-ny-show { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wc-ny-sky { display: none; } .wc-ny-card, .wc-ny-card *, .wc-ny-last, .wc-ny-last *, .wc-ny-show, .wc-ny-show * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .wc-ny-last > b, .wc-ny-show { animation: none; } }

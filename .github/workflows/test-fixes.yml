@@ -72,6 +72,7 @@ on:
       - fix/live-alerts
       - fix/live-return
       - fix/app-soundboard
+      - feature/new-year-sky
   workflow_dispatch:
 
 permissions:

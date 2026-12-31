@@ -1,14 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NewYearCard, NewYearMidnight } from "@/components/NewYear";
+import { NewYearCard, NewYearMidnight, NewYearSky } from "@/components/NewYear";
 import { clockParts, midnightMoment, newYearOn, secondsLeft, setFireworks } from "@/lib/new-year";
 import { addUp, recapRows } from "@/lib/recap";
 
+const where = vi.hoisted(() => ({ path: "/" }));
 vi.mock("@/components/Composer", () => ({ Composer: () => <p>composer</p> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@tanstack/react-router", () => ({ Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>, useRouterState: () => "/" }));
+vi.mock("@tanstack/react-router", () => ({ Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>, useRouterState: () => where.path }));
 
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); setFireworks(true); vi.useFakeTimers(); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); where.path = "/"; setFireworks(true); vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 it("only December 31 and January 1 count, on this phone's clock", () => {
@@ -39,6 +40,31 @@ it("nothing at midnight when it's turned off", () => {
   setFireworks(false);
   const { container } = render(<NewYearMidnight />);
   expect(container.textContent).toBe("");
+});
+
+it("the card's button turns the fireworks behind the page off and on", () => {
+  vi.setSystemTime(new Date(2026, 11, 31, 12));
+  render(<><NewYearSky /><NewYearCard /></>);
+  expect(screen.getByTestId("sky")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Turn off fireworks" }));
+  expect(screen.queryByTestId("sky")).toBeNull();
+  expect(screen.queryByTestId("sparks")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Turn on fireworks" }));
+  expect(screen.getByTestId("sky")).toBeTruthy();
+});
+
+it("no fireworks behind chats, lives, or any other day", () => {
+  vi.setSystemTime(new Date(2026, 11, 31, 12));
+  for (const path of ["/messages", "/live/abc", "/auth"]) {
+    where.path = path;
+    render(<NewYearSky />);
+    expect(screen.queryByTestId("sky")).toBeNull();
+    cleanup();
+  }
+  where.path = "/";
+  vi.setSystemTime(new Date(2027, 0, 2));
+  render(<NewYearSky />);
+  expect(screen.queryByTestId("sky")).toBeNull();
 });
 
 it("the card changes at midnight and is gone on the 2nd", () => {

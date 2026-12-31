@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clockParts, firstLook, RECAP_TAG, secondsLeft, setFireworks, useFireworks, useMidnight, useNewYear, type NewYearDay } from "@/lib/new-year";
@@ -14,6 +14,17 @@ function Fireworks({ calm = false }: { calm?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => (canvas.current ? runFireworks(canvas.current, { calm }) : undefined), [calm]);
   return <canvas ref={canvas} aria-hidden data-testid={calm ? "sparks" : "fireworks"} className="wc-ny-fireworks" />;
+}
+
+/** Faint fireworks behind the page, the same ones as the card's. Chats, lives and calls stay clear. The card's button turns these off too. */
+export function NewYearSky() {
+  const day = useNewYear(), on = useFireworks();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const busy = [useLiveDock().id, useCallDock()].some((x) => x !== null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const show = !!day && on && !busy && path !== "/auth" && !path.startsWith("/messages") && !path.startsWith("/live/");
+  useEffect(() => (show && canvas.current ? runFireworks(canvas.current, { sky: true }) : undefined), [show]);
+  return show ? <canvas ref={canvas} aria-hidden data-testid="sky" className="wc-ny-sky" /> : null;
 }
 
 /** 2026 rolling over into 2027. */

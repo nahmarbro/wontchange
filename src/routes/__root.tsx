@@ -19,7 +19,7 @@ import { BagProvider } from "../lib/bag";
 import { AgeCheck } from "@/components/AgeCheck";
 import { CallDock } from "@/components/CallDock";
 import { ChristmasDecor } from "@/components/Christmas";
-import { NewYearMidnight } from "@/components/NewYear";
+import { NewYearMidnight, NewYearSky } from "@/components/NewYear";
 import { InviteClaim } from "@/components/Circle";
 import { LiveDock } from "@/components/LiveDock";
 import { SiteHeader, SiteFooter } from "../components/SiteHeader";
@@ -188,6 +188,7 @@ function RootComponent() {
         <div className="flex min-h-screen flex-col">
           <SiteHeader />
           <ChristmasDecor />
+          <NewYearSky />
           <div className="flex-1">
             <Outlet />
           </div>

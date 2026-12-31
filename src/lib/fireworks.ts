@@ -6,26 +6,29 @@ const pick = <T,>(list: readonly T[], r: number) => list[Math.floor(r * list.len
 
 /**
  * Fireworks that leave light behind them, like a long exposure photo. They draw on nothing, so put something dark behind.
- * `calm` is one at a time, for inside a card. Gives back a function that stops it.
+ * `calm` is one at a time, for inside a card. `sky` is smaller and slower, all over the page, for behind everything. Gives back a function that stops it.
  */
-export function runFireworks(el: HTMLCanvasElement, { calm = false }: { calm?: boolean } = {}) {
+export function runFireworks(el: HTMLCanvasElement, { calm: card = false, sky = false }: { calm?: boolean; sky?: boolean } = {}) {
+  const calm = card || sky;
   const ctx = el.getContext("2d");
   if (!ctx || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return () => {};
   let w = 0, h = 0, frame = 0, fade = 0, last = 0, next = 0, seen = true, sparks: Spark[] = [];
   const fit = () => {
-    const s = Math.min(calm ? 1.5 : 2, devicePixelRatio || 1);
+    // Phones say "resize" when the address bar slides away. Same size, so don't wipe the picture.
+    if (w && w === el.clientWidth && h === el.clientHeight) return;
+    const s = Math.min(sky ? 1 : calm ? 1.5 : 2, devicePixelRatio || 1);
     w = el.clientWidth; h = el.clientHeight; el.width = w * s; el.height = h * s;
     ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineCap = "round";
   };
   const launch = () => {
-    const to = h * (calm ? 0.16 + Math.random() * 0.2 : 0.14 + Math.random() * 0.32);
-    const x = w * (calm ? 0.45 + Math.random() * 0.42 : 0.14 + Math.random() * 0.72);
-    const life = calm ? 0.9 : 0.75;
+    const to = h * (sky ? 0.12 + Math.random() * 0.45 : calm ? 0.16 + Math.random() * 0.2 : 0.14 + Math.random() * 0.32);
+    const x = w * (sky ? 0.08 + Math.random() * 0.84 : calm ? 0.45 + Math.random() * 0.42 : 0.14 + Math.random() * 0.72);
+    const life = sky ? 1.3 : calm ? 0.9 : 0.75;
     sparks.push({ kind: "rocket", x, y: h, vx: (Math.random() - 0.5) * 30, vy: (to - h) / life, age: 0, life, color: GOLD, to });
   };
   const burst = (x: number, y: number) => {
-    const willow = Math.random() < 0.4, color = willow ? GOLD : pick(COLORS, Math.random()), n = calm ? 60 : 90;
-    const power = Math.min(w, h, 620) * (calm ? 1.5 : 1.35) * (0.8 + Math.random() * 0.4);
+    const willow = Math.random() < 0.4, color = willow ? GOLD : pick(COLORS, Math.random()), n = sky ? 44 : calm ? 60 : 90;
+    const power = Math.min(w, h, 620) * (sky ? 0.95 : calm ? 1.5 : 1.35) * (0.8 + Math.random() * 0.4);
     for (let i = 0; i < n; i++) {
       // Even over a ball, seen flat: that's what gives a real one its depth.
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - (Math.random() * 2 - 1) ** 2), v = power * r * (willow ? 0.8 : 1);
@@ -37,7 +40,7 @@ export function runFireworks(el: HTMLCanvasElement, { calm = false }: { calm?: b
     frame = requestAnimationFrame(draw);
     if (calm && now - last < 30) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; next -= dt;
-    if (next <= 0) { launch(); if (!calm && Math.random() < 0.35) launch(); next = calm ? 2 + Math.random() * 1.2 : 0.35 + Math.random() * 0.45; }
+    if (next <= 0) { launch(); if (!calm && Math.random() < 0.35) launch(); next = sky ? 2.4 + Math.random() * 1.8 : calm ? 2 + Math.random() * 1.2 : 0.35 + Math.random() * 0.45; }
     // Fading a little every frame never quite reaches nothing and leaves gray streaks, so fade more, less often.
     fade += dt;
     if (fade > 0.06) { ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = `rgba(0,0,0,${1 - Math.exp(-4.5 * fade)})`; ctx.fillRect(0, 0, w, h); fade = 0; }
